@@ -1,0 +1,62 @@
+{
+  "broken-bridge": {
+    "landmarkOnlyMetersBlenderZUp": [
+      [
+        -4.404,
+        -4.3235,
+        -0.4
+      ],
+      [
+        4.404,
+        4.3235,
+        2.9083
+      ]
+    ],
+    "fullSceneMetersBlenderZUp": [
+      [
+        -247.0,
+        -17.2085,
+        -0.4
+      ],
+      [
+        206.0,
+        314.0,
+        32.4572
+      ]
+    ],
+    "gltfUp": "Y",
+    "origin": "Bridge center or tower foundation center",
+    "meshFaces": 19058,
+    "bytes": 2888164
+  },
+  "leifeng-pagoda": {
+    "landmarkOnlyMetersBlenderZUp": [
+      [
+        -28.6403,
+        -28.6403,
+        0.0
+      ],
+      [
+        28.6403,
+        28.6403,
+        71.6
+      ]
+    ],
+    "fullSceneMetersBlenderZUp": [
+      [
+        -104.0,
+        -120.0,
+        -14.7296
+      ],
+      [
+        104.0,
+        96.0,
+        71.6
+      ]
+    ],
+    "gltfUp": "Y",
+    "origin": "Bridge center or tower foundation center",
+    "meshFaces": 44887,
+    "bytes": 6677592
+  }
+}

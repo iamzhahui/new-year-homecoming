@@ -305,6 +305,99 @@ def sports():
     m.finish(6,14)
 
 
+def lagoon_studies():
+    # Tapered growth with a warm skeleton, branchlets and pale axial polyps.
+    m = Prop("Acropora")
+    def grow(p, axis, length, radius, depth):
+        normal = axis.normalized()
+        side = normal.cross(Vector((.1,0,1))).normalized()
+        front = normal.cross(side)
+        last = []
+        for i in range(6):
+            t = i/5
+            q = p + normal * length*t + up*length*t*t*.24
+            r = radius*(1-.54*t) * (.35 if i==5 and not depth else 1)
+            ring = []
+            for j in range(8):
+                a = tau*j/8
+                ray = side*cos(a)+front*sin(a)
+                shade = ("fff3bd" if i>=4 else "ff8960") if not depth else ("ef533d" if depth==1 else "aa2639")
+                ring.append(m.pt(q+ray*r*u(.91,1.09),tint(shade,u(.73,1))))
+            if last: m.join(last,ring)
+            last=ring
+        m.f.append(tuple(last))
+        if depth:
+            for j in range(3):
+                a = j*tau/3+u(-.4,.4)
+                grow(q-normal*length*j*.13,normal*.52+up*.68+(side*cos(a)+front*sin(a))*u(.42,1.16),
+                     length*u(.5,.8),radius*.6,depth-1)
+    for j in range(8):
+        a = j*2.4
+        grow(Vector((.09*cos(a),-.05,.09*sin(a))),Vector((cos(a),u(.3,1.8),sin(a))),u(.39,.6),.084,3)
+    m.finish(-8,7)
+    m=Prop("Montipora")
+    for j in range(10):
+        a=j*2.4
+        r=.59-.026*j
+        last=[]
+        for k in range(9):
+            t=.025+.975*k/8
+            row=[]
+            for i in range(48):
+                b=i*tau/48
+                radius=r*t*(1+.13*sin(5*b+j)+.04*cos(11*b))
+                y=.06+j*.071+t*t*(.19+.055*sin(7*b+j)+.031*sin(13*b))
+                row.append(m.pt((cos(a)*r*.66+cos(b)*radius,y,sin(a)*r*.66+sin(b)*radius),
+                                "ffe4a0" if k==8 else tint("ef8540",.34+.6*t+.09*cos(19*b))))
+            if last:m.join(row,last)
+            last=row
+    m.finish(-6,7)
+    m=Prop("Silverjack")
+    last=[]
+    for i in range(19):
+        t=i/18
+        fat=(sin(pi*t)**.72)*(.71+.6*t)+.11*(1-t)
+        row=[]
+        for j in range(16):
+            a=tau*j/16
+            c="116289" if cos(a)>.38 else ("ffcc49" if j in [4,12] else "d9faff")
+            row.append(m.pt((.74*t-.34,.127*cos(a)*fat,.077*sin(a)*fat),c))
+        if last:m.join(last,row)
+        last=row
+    for side in (-1,1):
+        for coords in [[(-.31,0),(-.49,.153),(-.43,.024),(-.35,0)],[(.09,.1),(-.11,.17),(-.17,.092),(-.16,.068)]]:
+            m.f.append(tuple(m.pt((x,y*side,0),"ffb927" if x<-.3 else "498caa") for x,y in coords))
+        m.oval((.267,.027,side*.058),(.031,.031,.012),"122138",8,5)
+    m.finish(-4,7)
+    m=Prop("Regatta")
+    last=[]
+    for j in range(23):
+        t=j/22
+        z=-3.55+7.1*t
+        w=(1-t**2)**.75*1.12
+        row=[]
+        for side,y,c in [(-.4,-.3,"113e59"),(-.96,.16,"1b637a"),(-1,.27,"d89537"),(-1,.62,"fff8da"),
+                         (1,.62,"fff8da"),(1,.27,"d89537"),(.96,.16,"1b637a"),(.4,-.3,"113e59")]:
+            row.append(m.pt((w*side,y+.19*t*t,z),c))
+        if last:m.join(last,row)
+        last=row
+    m.tube((0,.5,.55),(0,9,.55),.066,"cfa275",.036)
+    for side in (-1,1):
+        last=[]
+        for j in range(21):
+            t=j/20
+            row=[]
+            for i in range(13):
+                h=i/12
+                row.append(m.pt((sin(h*pi)*(1-t)*.77,1.18+t*(7.72 if side<0 else 6.39)+h*.19,
+                                 .55+side*(.11+h*(1-t)*(3.76 if side<0 else 2.5))),
+                                "e3421f" if j in [4,5,15] or i==12 else "fff4d3"))
+            if last:m.join(row,last,False)
+            last=row
+    for z in [-3.3,3.26]:m.tube((0,8,.55),(0,.69,z),.018,"74513b")
+    m.finish(2,9)
+
+
 if '--export-only' not in sys.argv:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     paint = bpy.data.materials.new("Sanya pigments")
@@ -320,6 +413,7 @@ if '--export-only' not in sys.argv:
     garden()
     vessel()
     sports()
+    lagoon_studies()
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND),compress=True)
 else:

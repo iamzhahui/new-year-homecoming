@@ -60,7 +60,7 @@ export function pier(art, x1, x2, z, width, isBridge = false) {
       end = x2;
     if (!isBridge) {
       if (x1 < -15) {
-        start = -37.4;
+        start = x1 + 5.6;
         if (s === 1) end -= 9;
       } else {
         end = 10;
@@ -88,7 +88,7 @@ export function pier(art, x1, x2, z, width, isBridge = false) {
     railing(art, [x1, 1, z - width / 2], [x1, 1, z + width / 2], 2, 0.93, 0xfff4d4);
     return;
   }
-  const entry = x1 < -15 ? -32 : 7;
+  const entry = x1 < -15 ? x1 + 11 : 7;
   for (const s of [-1, 1]) {
     const side = z + s * (width * 0.5 - 0.1);
     beam(0x703e2f, [entry, 0.9, side], [entry, 5.8, side], 0.144);

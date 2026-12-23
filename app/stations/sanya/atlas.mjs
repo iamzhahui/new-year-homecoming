@@ -18,7 +18,7 @@ export function random(seed) {
 }
 
 export const REGIONS = {
-  coast: { name: '海棠湾|Haitang Bay', scene: 'bay', home: 'pier', bounds: [-63, -37, -18, 37] },
+  coast: { name: '海棠湾|Haitang Bay', scene: 'bay', home: 'pier', bounds: [-223, -37, -178, 37] },
   island: { name: '蜈支洲岛|Wuzhizhou', scene: 'bay', home: 'landing', bounds: [-8, -34, 65, 30] },
   park: {
     name: '亚特兰蒂斯水世界|Aquaventure',
@@ -323,7 +323,7 @@ const places = [
 export const STOPS = places.map(([id, region, x, z, degrees, name, verb, host, greeting]) => ({
   id,
   region,
-  x,
+  x: region === 'coast' ? x - 160 : x,
   z,
   yaw: (degrees * Math.PI) / 180,
   name,
@@ -342,7 +342,7 @@ export const transfers = {
   townGate: 'west',
 };
 export const dock = {
-  coast: [-43, -2.45, -22, 2.45],
+  coast: [-203, -2.45, -182, 2.45],
   island: [-6, -10.3, 16, -5.7],
   bridge: [1, 2.6, 14, 5.4],
 };
@@ -351,7 +351,7 @@ export const inside = ([a, b, c, d], x, z, margin = 0) =>
 export const dockAt = (x, z) =>
   inside(dock.coast, x, z) || inside(dock.island, x, z) || inside(dock.bridge, x, z);
 
-export const mainland = (z) => -36.5 + 1.68 * Math.sin(0.16 * z) + 0.91 * Math.cos(0.32 * z);
+export const mainland = (z) => -196.5 + 1.68 * Math.sin(0.16 * z) + 0.91 * Math.cos(0.32 * z);
 export function islandEdge(x, z) {
   const dx = (x - 32) / 27.8,
     dz = (z + 2) / 23.7;
@@ -383,7 +383,7 @@ export function floorAt(scene, x, z) {
 }
 export function canStand(scene, x, z, blocks) {
   if (scene === 'bay') {
-    if (x < -59 || x > 61 || Math.abs(z) > 33) return false;
+    if (x < -219 || x > 61 || Math.abs(z) > 33) return false;
     if (!(
       inside(dock.coast, x, z, -0.19) ||
       inside(dock.island, x, z, -0.19) ||

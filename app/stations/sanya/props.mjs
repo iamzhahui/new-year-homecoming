@@ -5,9 +5,7 @@ import { floorAt, TAU, BY_ID, distance } from './atlas.mjs';
 export async function loadKit(signal) {
   const response = await fetch('/places/sanya/bay-kit.bin', { signal });
   if (!response.ok) throw new Error('Sanya prop library ' + response.status);
-  const bytes = await new Response(
-    response.body.pipeThrough(new DecompressionStream('gzip'))
-  ).arrayBuffer();
+  const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const { scene } = await new GLTFLoader().parseAsync(bytes, '');
   const models = {};
   scene.traverse((o) => {
@@ -108,7 +106,13 @@ export function workshop(root, scene, kit, low) {
   const height = (x, z) => floorAt(scene, x, z);
   function instance(shape, color, x, y, z, w, h, d, angle = 0, rx = 0, rz = 0, glow = false) {
     const key = glow ? shape + 'Light' : shape;
-    const material = glow ? light : shape === 'shade' ? shadow : kit[shape] ? paint : natural;
+    const material = glow
+      ? light
+      : shape === 'shade'
+        ? shadow
+        : shapes[shape].attributes.color
+          ? paint
+          : natural;
     if (!batches.has(key)) batches.set(key, { shape, material, list: [] });
     o.position.set(x, y, z);
     o.scale.set(w, h, d);
@@ -175,8 +179,7 @@ export function workshop(root, scene, kit, low) {
   }
   function lantern(x, y, z, s = 0.31) {
     instance('egg', red, x, y, z, s, s * 1.06, s, 0, 0, 0, true);
-    for (const dir of [-1, 1])
-      instance('pole', gold, x, y + dir * 0.93 * s, z, 0.53 * s, 0.23 * s, 0.53 * s);
+    for (const dir of [-1, 1]) instance('pole', gold, x, y + dir * 0.93 * s, z, 0.53 * s, 0.23 * s, 0.53 * s);
     for (let i = 0; i < 6; i++) {
       const a = (i * TAU) / 6;
       beam(
@@ -218,6 +221,45 @@ export function workshop(root, scene, kit, low) {
     return model;
   }
   function finish() {
+    if (emitters.length) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute(
+        'position',
+        new T.Float32BufferAttribute(
+          emitters.flatMap(([x, y, z]) => [x, y, z]),
+          3
+        )
+      );
+      geo.setAttribute(
+        'radius',
+        new T.Float32BufferAttribute(
+          emitters.map((p) => p[3]),
+          1
+        )
+      );
+      const halo = new T.Points(
+        geo,
+        new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          uniforms: { night: { value: 0 } },
+          vertexShader: `attribute float radius; varying float power;
+        void main(){
+          vec4 p=modelViewMatrix*vec4(position,1.);
+          power=smoothstep(.5,3.,-p.z)*(1.-smoothstep(55.,130.,-p.z));
+          p.z+=radius*1.13;
+          gl_Position=projectionMatrix*p;
+          gl_PointSize=clamp(4800.*radius/max(.2,-p.z),3.,238.);
+        }`,
+          fragmentShader: `varying float power;uniform float night;
+        void main(){float r=length(gl_PointCoord-.5)*2.;
+          gl_FragColor=vec4(1.,.39,.072,power*night*.44*exp(-6.*r*r));}`,
+        })
+      );
+      root.add(halo);
+      light.userData.halo = halo.material.uniforms.night;
+    }
     for (const { shape, material, list } of batches.values()) {
       const batch = new T.InstancedMesh(shapes[shape], material, list.length);
       list.forEach(([matrix, color], i) => {

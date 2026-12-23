@@ -71,6 +71,10 @@ test('the station kit is a complete GLB within the publishing limit', () => {
     'Waterbike',
     'Float',
     'Board',
+    'Acropora',
+    'Montipora',
+    'Silverjack',
+    'Regatta',
   ]) {
     const { color, position } = kit[key].attributes;
     assert.equal(position.count, color.count);
@@ -442,4 +446,97 @@ test('the coconut stand changes orders, accepts help and saves your own toppings
   seats = placeBowl(seats, 0, 2);
   assert.deepEqual(seats, [2, null, null]);
   assert.deepEqual(placeBowl(seats, 0, 2), [null, null, null]);
+});
+
+test('a wide shipping lane separates two usable docks with a real offshore detour', () => {
+  for (const long of [false, true]) {
+    const a = sailing(0, false, long),
+      b = sailing(1, false, long);
+    assert.ok(b.x - a.x > 180);
+    assert.ok(Math.abs(a.x - BY_ID.pier.x) < 10);
+    assert.ok(b.x > dock.island[0] && b.x < dock.island[2] && Math.abs(b.z - dock.island[3]) < 3);
+    const mid = sailing(0.5, false, long);
+    assert.ok(shore('bay', mid.x, mid.z) < -70);
+    assert.ok(long ? mid.z > 45 : Math.abs(mid.z) < 5);
+  }
+});
+test('night shells launch, illuminate the sea and sound once after the visual burst', async () => {
+  const { fireworks } = await import('../../../app/stations/sanya/fireworks.mjs');
+  const root = new T.Group(),
+    cam = new T.PerspectiveCamera(),
+    sounds = [];
+  const show = fireworks(root, false),
+    audio = { firework: (kind) => sounds.push(kind) };
+  const step = (t, on = true) => show.frame(t, cam, on, audio);
+  step(0, false);
+  assert.deepEqual(sounds, []);
+  step(1);
+  assert.deepEqual(sounds, ['rise']);
+  const anchor = root.children[0].position.clone();
+  cam.position.x += 4;
+  step(2.1);
+  assert.ok(show.glow.r > 0 && show.reflection.equals(anchor));
+  assert.deepEqual(sounds, ['rise']);
+  step(2.23);
+  step(2.24);
+  assert.deepEqual(sounds, ['rise', 'boom']);
+  step(3, false);
+  assert.ok(root.children.every((o) => !o.visible));
+  assert.equal(show.glow.r, 0);
+  release(root);
+});
+
+test('firework synthesis is gesture gated and respects both mute and ambience', async () => {
+  const { soundscape } = await import('../../../app/stations/sanya/sound.mjs');
+  const starts = [];
+  const param = () => ({
+    setValueAtTime() {},
+    setTargetAtTime() {},
+    exponentialRampToValueAtTime(v) {
+      assert.ok(v > 0);
+    },
+  });
+  const source = () => ({
+    gain: param(),
+    frequency: param(),
+    Q: param(),
+    connect(dest) {
+      return dest;
+    },
+    start(t) {
+      starts.push(t);
+    },
+    stop() {},
+  });
+  class Audio {
+    sampleRate = 100;
+    currentTime = 10;
+    createGain = source;
+    createBufferSource = source;
+    createBiquadFilter = source;
+    createOscillator = source;
+    createBuffer() {
+      return { getChannelData: () => new Float32Array(300) };
+    }
+  }
+  const sound = soundscape({ mute: false });
+  const before = [globalThis.window, globalThis.AudioContext];
+  try {
+    globalThis.window = { AudioContext: Audio };
+    globalThis.AudioContext = Audio;
+    sound.firework('rise');
+    assert.equal(starts.length, 0);
+    sound.unlock();
+    sound.firework('rise');
+    sound.firework('boom');
+    assert.ok(starts.length > 14 && starts.some((t) => t > 10.1));
+    const count = starts.length;
+    sound.settings(true, 0.8, 0.4);
+    sound.firework('boom');
+    sound.settings(false, 0, 0.4);
+    sound.firework('rise');
+    assert.equal(starts.length, count);
+  } finally {
+    [globalThis.window, globalThis.AudioContext] = before;
+  }
 });

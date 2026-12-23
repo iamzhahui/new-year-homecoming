@@ -68,6 +68,33 @@ export function soundscape(prefs) {
       unlock();
       adjust();
     },
+    firework(kind) {
+      if (!ctx || muted || !level) return;
+      const now = ctx.currentTime;
+      function burst(delay, hz, end, gain, length, type) {
+        const source = ctx.createBufferSource(),
+          band = ctx.createBiquadFilter(),
+          env = ctx.createGain();
+        source.buffer = noise.buffer;
+        const at = now + delay;
+        band.type = type;
+        band.Q.value = type === 'bandpass' ? 8 : 0.8;
+        band.frequency.setValueAtTime(hz, at);
+        band.frequency.exponentialRampToValueAtTime(end, at + length);
+        env.gain.setValueAtTime(0.00001, at);
+        env.gain.exponentialRampToValueAtTime(gain * level, at + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.00001, at + length);
+        source.connect(band).connect(env).connect(output);
+        source.start(at, Math.random() * 0.5, length);
+      }
+      if (kind === 'rise') burst(0, 660, 2950, 0.46, 1.08, 'bandpass');
+      else {
+        burst(0, 1860, 74, 1.36, 1.91, 'lowpass');
+        burst(0.19, 420, 60, 0.81, 2.34, 'lowpass');
+        tone(72, 0.01, 0.23 * level, 0.85);
+        for (let i = 0; i < 13; i++) burst(0.09 + Math.random() * 0.79, 3200, 970, 0.27, 0.13, 'highpass');
+      }
+    },
     step(wood) {
       tone(wood ? 138 : 82, 0.001, 0.08, 0.113, output, 'triangle');
     },

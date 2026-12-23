@@ -40,6 +40,9 @@
 }
 .hem-world button {
   appearance: none;
+  min-height: 0;
+  box-shadow: none;
+  transform: none;
   border: 0;
   background: none;
   color: inherit;
@@ -59,6 +62,27 @@
     background-color 0.18s,
     filter 0.18s,
     box-shadow 0.18s;
+}
+/* The atlas styles native strong elements as stamps and inputs as text boxes. */
+.hem-world :where(strong) {
+  display: inline;
+  transform: none;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+}
+.hem-world :where(button) {
+  border-radius: 0;
+}
+.hem-world :where(input[type="range"]) {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 .hem-world button:disabled {
   opacity: 0.48;
@@ -138,7 +162,7 @@
   display: block;
   white-space: nowrap;
 }
-.hem-place strong span {
+.hem-place strong span:not(.hem-prefix) {
   font-size: 0.88em;
   letter-spacing: 0.03em;
 }
@@ -379,25 +403,119 @@
   z-index: 4;
 }
 .hem-loading {
-  color: #f6e7c5;
-  gap: 18px;
-  background: linear-gradient(160deg, #132941, #2c5565);
+  color: #fff6db;
+  align-items: flex-start;
+  background:
+    linear-gradient(90deg, #091f32ab, transparent 54%),
+    linear-gradient(0deg, #081c304d, transparent 31%),
+    #142f42 url("/places/hemu/welcome.webp") 53% 63% / cover no-repeat;
+  z-index: 10;
+  isolation: isolate;
+  transition: opacity 0.67s ease-in 0.49s;
 }
-.hem-loading h2 {
-  font: 700 29px var(--serif);
-  letter-spacing: 0.14em;
+.hem-loading::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.67;
+  background-image:
+    radial-gradient(3px 3px at 38% 76%, white, transparent),
+    radial-gradient(1.8px 1.8px at 81% 12%, white, transparent),
+    radial-gradient(1px 1px at 30% 40%, white, transparent);
+  background-size:
+    238px 282px,
+    129px 146px,
+    71px 94px;
+  animation: hem-flurry 6s infinite linear;
 }
-.hem-loading i {
-  width: 124px;
-  height: 3px;
-  border-radius: 10px;
-  background: linear-gradient(90deg, transparent, #ffd385, transparent);
-  background-size: 200%;
-  animation: hem-drift 1.8s linear infinite;
-}
-@keyframes hem-drift {
+@keyframes hem-flurry {
   to {
-    background-position: 200% 50%;
+    background-position:
+      0 282px,
+      0 146px,
+      0 94px;
+  }
+}
+.hem-arrival {
+  opacity: 0;
+  cursor: pointer;
+}
+.hem-opening {
+  margin: 0 var(--right) 0 max(var(--left), 8vw);
+  text-shadow: 0 3px 16px #052135b0;
+  display: grid;
+  justify-items: start;
+  gap: clamp(12px, 3vh, 27px);
+}
+.hem-opening .hem-location {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  letter-spacing: 0.3em;
+  font-size: clamp(13px, 1.2vw, 17px);
+  font-weight: 600;
+}
+.hem-world .hem-opening h2 {
+  font: 700 clamp(40px, min(5.5vw, 11vh), 104px)/1.12 var(--serif);
+  letter-spacing: 0.12em;
+  color: #fff8e4;
+}
+.hem-en .hem-opening h2 {
+  letter-spacing: 0;
+  max-width: 7em;
+  font-family: Georgia, serif;
+}
+.hem-road {
+  width: 100%;
+  min-width: 202px;
+  position: relative;
+  padding-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(13px, 1.1vw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+.hem-road:before,
+.hem-road i {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #eaf8ff66;
+}
+.hem-road i {
+  background: #ffdb92;
+  box-shadow: 0 0 8px #ffd3878f;
+  transform-origin: left;
+  transition: transform 0.32s;
+}
+@media (max-aspect-ratio: 1/1) {
+  .hem-loading {
+    background:
+      linear-gradient(#0b1a2fdb, transparent 49%),
+      #142f42 url("/places/hemu/welcome.webp") 81% 58% / cover no-repeat;
+    justify-content: flex-start;
+  }
+  .hem-opening {
+    margin-top: max(var(--top), 8vh);
+    gap: 15px;
+  }
+  .hem-world .hem-opening h2 {
+    font-size: clamp(32px, min(12vw, 7vh), 72px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hem-loading,
+  .hem-loading:before,
+  .hem-road i {
+    animation: none;
+    transition: none;
   }
 }
 .hem-overlay {
@@ -429,7 +547,7 @@
   gap: 18px;
 }
 .hem-page-top,
-.hem-line {
+.hem-info-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -468,8 +586,7 @@
   line-height: 1.66;
 }
 .hem-options,
-.hem-row,
-.hem-swatches {
+.hem-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -512,25 +629,7 @@
   min-width: 80px;
   accent-color: var(--seal);
 }
-.hem-paper .hem-swatches {
-  gap: 14px;
-  padding: 2px 3px;
-}
-.hem-world .hem-swatches button {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--swatch);
-  color: white;
-}
-.hem-world .hem-swatches button[aria-pressed="true"] {
-  box-shadow:
-    0 0 0 2px var(--paper),
-    0 0 0 4px var(--swatch);
-}
-.hem-swatches span,
-.hem-line small {
+.hem-info-line small {
   color: var(--text);
   font-size: 13px;
 }
@@ -791,6 +890,17 @@
     font-size: 14px;
   }
 }
+@media (max-width: 378px) {
+  .hem-place .hem-prefix,
+  .hem-place .hem-mark {
+    display: none;
+  }
+}
+@media (max-width: 450px) {
+  .hem-en .hem-place .hem-prefix {
+    display: none;
+  }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   .hem-world .hem-stick {
     width: 96px;
@@ -817,7 +927,7 @@
   }
 }
 .hem-still *,
-.hem-still .hem-loading i {
+.hem-still .hem-loading::before {
   animation: none !important;
   transition: none !important;
 }
@@ -829,43 +939,8 @@
   text-underline-offset: 4px;
   padding: 6px;
 }
-.hem-world .hem-course {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 15px 14px;
-  gap: 9px;
-  border-radius: 15px;
-  background: linear-gradient(125deg, #1a394a, #286674);
-  color: var(--paper);
-  font-size: 15px;
-}
-.hem-world .hem-course:nth-of-type(2) {
-  background: linear-gradient(125deg, #74312a, #b94d33);
-}
-.hem-course span {
-  margin-left: auto;
-  color: #ffedbd;
-  font-size: 13px;
-}
-.hem-figures {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  text-align: center;
-}
-.hem-figures div {
-  font-size: 13px;
-  color: var(--text);
-  flex: 1;
-}
-.hem-figures b {
-  display: block;
-  font:
-    700 26px/1.5 Georgia,
-    serif;
-  color: var(--ink);
-}
 .hem-history {
+  width: min(314px, 89vw);
   padding: 8px 10px;
   background: #efe7d6;
   border-radius: 15px;
@@ -948,7 +1023,6 @@
 }
 .hem-next,
 .hem-tilt,
-.hem-start-run,
 .hem-ascend,
 .hem-ski-pad {
   position: absolute;
@@ -968,23 +1042,6 @@
 .hem-next small {
   font-size: 13px;
   color: #ffda92;
-}
-.hem-start-run {
-  bottom: var(--bottom);
-  width: min(410px, calc(100% - 32px));
-  padding: 20px 22px;
-  text-align: center;
-}
-.hem-start-run h3 {
-  justify-content: center;
-}
-.hem-start-run p {
-  margin: 6px 0 14px;
-  font-size: 14px;
-}
-.hem-start-run small {
-  display: block;
-  margin-top: 12px;
 }
 .hem-ski-pad {
   bottom: var(--bottom);
@@ -1070,20 +1127,6 @@
     font-size: 14px;
   }
 }
-@media (max-height: 500px) {
-  .hem-start-run {
-    padding: 13px 18px;
-  }
-  .hem-start-run p {
-    font-size: 12px;
-    margin: 3px 0 7px;
-  }
-  .hem-start-run .hem-row button {
-    min-height: 36px;
-    padding: 8px;
-  }
-}
-
 .hem-scene-top {
   position: absolute;
   top: var(--top);
@@ -1108,172 +1151,19 @@
   font-weight: 700;
   font-size: 18px;
 }
-.hem-dock {
-  position: absolute;
-  right: var(--right);
-  bottom: var(--bottom);
-  width: min(366px, calc(100% - var(--left) - var(--right)));
-  padding: 23px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-height: calc(100% - var(--top) - var(--bottom) - 69px);
-}
-.hem-dock.hem-wide {
-  width: min(465px, calc(100% - var(--left) - var(--right)));
-}
-.hem-dock p {
-  font-size: 14px;
-  line-height: 1.6;
-}
-.hem-dock .hem-options button {
-  padding-inline: 9px;
-  gap: 4px;
-}
 .hem-ribbon {
   display: block;
   width: 100%;
   height: auto;
 }
-.hem-loom {
-  background: repeating-linear-gradient(to right, #e4cfad 0 3px, #f2e4cc 3px 6px);
-  position: relative;
-  padding: 4px 0;
-  border-block: 5px solid #92512b;
-  cursor: ew-resize;
-  touch-action: none;
-  flex: none;
-}
-.hem-loom i {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #f4dfbba8;
-  border-top: 2px dashed #8e4233;
-  pointer-events: none;
-}
-.hem-clothes,
-.hem-cups {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
-.hem-world .hem-clothes button {
-  border-radius: 14px;
-  border: 1px solid #d8c9ac;
-  display: grid;
-  justify-items: center;
-  width: 43%;
-  min-height: 108px;
-  position: relative;
-  gap: 1px;
-}
-.hem-world .hem-clothes button[aria-pressed="true"] {
-  background: #f9d1a0;
-  border-color: #b84a25;
-}
-.hem-clothes svg.lucide {
-  position: absolute;
-  right: 9px;
-  bottom: 7px;
-  color: var(--seal);
-}
-.hem-cups > div {
-  background: #e7eae6;
-  border: 4px solid #7f9da4;
-  color: #18374a;
-  position: relative;
-  width: 113px;
-  height: 79px;
-  border-radius: 5px 5px 43px 43px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 3px #fff;
-}
-.hem-cups > div.hem-pouring {
-  border-color: #285666;
-}
-.hem-cups > div > div {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  background: #c88956;
-  border-top: 4px solid #fad2a7;
-}
-.hem-cups > div i {
-  position: absolute;
-  bottom: 64%;
-  height: 26%;
-  border-block: 2px dashed #986309;
-  background: #ffc53c33;
-  width: 100%;
-  left: 0;
-}
-.hem-cups span {
-  font-weight: 700;
-  position: absolute;
-  text-align: center;
-  bottom: 15%;
-  width: 100%;
-  text-shadow: 0 0 6px white;
-}
-.hem-world .hem-hold {
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-.hem-world .hem-hold:active {
-  background: #2e625a;
-}
 @media (max-width: 600px) {
-  .hem-world .hem-dock {
-    padding: 18px 19px;
-    gap: 11px;
-  }
-  .hem-dock .hem-options button {
-    font-size: 13px;
-    padding-inline: 6px;
-  }
   .hem-scene-top b {
     font-size: 16px;
   }
-  .hem-paper .hem-swatches {
-    gap: 11px;
+  .hem-world .hem-scene-top {
+    gap: 8px;
+    padding-right: 13px;
   }
-  .hem-world .hem-swatches button {
-    width: 34px;
-    height: 34px;
-  }
-}
-
-.hem-roll {
-  position: relative;
-  flex: none;
-  width: 100%;
-  height: 53px;
-  touch-action: none;
-  cursor: ew-resize;
-  background: linear-gradient(#a8c3d5, #d9e8f0 71%, #acc8d7 73%, #fafcfd);
-  border-radius: 28px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px #3865812f;
-}
-.hem-roll i {
-  position: absolute;
-  top: 6px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 65% 27%, #fff 24%, #d1e4f3 70%, #91b6d2);
-  box-shadow: 0 4px 6px #416e853b;
-}
-.hem-roll b {
-  position: absolute;
-  top: 14px;
-  left: 44%;
-  color: #204361;
 }
 .hem-aim {
   position: absolute;
@@ -1294,67 +1184,144 @@
 .hem-world .hem-fight .hem-ski-pad button + button {
   background: var(--seal);
 }
-.hem-world .hem-indoors ~ .hem-toast,
-.hem-world:has(.hem-indoors) .hem-toast {
-  top: calc(var(--top) + 70px);
-  bottom: auto;
-}
 .hem-photo-controls {
   position: absolute;
   bottom: var(--bottom);
   left: 50%;
   transform: translateX(-50%);
-  width: min(470px, calc(100% - 25px));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 18px;
+  width: min(510px, 95vw);
   text-align: center;
+  color: var(--paper);
+  pointer-events: none;
+}
+.hem-photo-controls button,
+.hem-framing {
+  pointer-events: auto;
+}
+.hem-world .hem-pose button,
+.hem-world .hem-tune,
+.hem-framing,
+.hem-phases {
+  color: var(--paper);
   box-shadow: var(--depth);
   background: var(--glass);
-  color: var(--paper);
-  border-radius: 21px;
   border: var(--goldline);
-  padding: 10px 13px;
+  border-radius: 28px;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 650;
 }
-.hem-framing,
 .hem-phases {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  position: absolute;
+  right: var(--right);
+  top: var(--top);
+  padding: 4px;
+  gap: 5px;
 }
 .hem-world .hem-phases button {
-  padding: 9px;
-  border-radius: 16px;
-  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  font-size: 14px;
 }
-.hem-world .hem-phases button[aria-pressed="true"] {
+.hem-world .hem-phases button[aria-pressed="true"],
+.hem-world .hem-tune[aria-expanded="true"] {
   background: var(--cream);
   color: var(--ink);
 }
+.hem-pose {
+  justify-self: end;
+  display: flex;
+  gap: 8px;
+}
+.hem-pose.hem-adjust {
+  justify-self: start;
+}
+.hem-world .hem-pose button[aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+.hem-world .hem-pose button {
+  white-space: nowrap;
+}
+.hem-framing {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: min(94vw, 362px);
+}
 .hem-framing label {
-  min-width: 0;
   font-size: 12px;
+  flex: 1;
+  min-width: 0;
 }
 .hem-framing input {
   display: block;
   width: 100%;
-  max-width: 138px;
   height: 25px;
   accent-color: var(--cream);
+  margin: 1px 0 0;
 }
 .hem-world .hem-shutter {
-  margin: 8px 0;
-  flex-shrink: 0;
   border-radius: 50%;
-  width: 52px;
-  height: 52px;
+  width: 65px;
+  height: 65px;
   background: var(--seal);
   border: 3px solid var(--cream);
+  box-shadow:
+    inset 0 0 0 4px #b53b2c,
+    inset 0 0 0 5px #f3c886,
+    0 4px 18px #21112166;
 }
-.hem-world .hem-photo-controls > button {
-  font-size: 14px;
-  color: var(--cream);
-  padding: 7px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.hem-shutter svg {
+  width: 25px;
+  height: 25px;
+}
+@media (max-width: 745px) {
+  .hem-phases {
+    top: calc(var(--top) + 54px);
+    right: auto;
+    left: var(--left);
+    max-width: calc(100% - var(--left) - var(--right));
+  }
+  .hem-world .hem-phases button {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+  .hem-world .hem-pose button,
+  .hem-world .hem-tune {
+    flex-direction: column;
+    padding: 8px 3px;
+    width: 49px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .hem-pose {
+    gap: 4px;
+  }
+  .hem-photo-controls {
+    gap: 10px;
+  }
+}
+@media (max-height: 420px) {
+  .hem-world .hem-shutter {
+    width: 51px;
+    height: 51px;
+  }
+  .hem-world .hem-phases button {
+    padding: 7px 9px;
+  }
 }
 .hem-world .hem-journal {
   width: min(510px, 100%);
@@ -1425,96 +1392,6 @@
     width: 51px;
     height: 51px;
   }
-}
-.hem-lamps {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  position: relative;
-}
-.hem-world .hem-lamps button {
-  height: 48px;
-  width: 44px;
-  border-radius: 44% 44% 48% 48%;
-  color: #ffdaa1;
-  border: 2px solid #ffde94;
-  box-shadow: 0 0 0 1px #a2835a;
-}
-.hem-world .hem-lamps button[aria-pressed="true"] {
-  box-shadow: 0 0 0 4px #233d4e;
-}
-.hem-world .hem-lamps .hem-lit-0 {
-  background: #ac332a;
-}
-.hem-world .hem-lamps .hem-lit-1 {
-  background: #b35a1f;
-}
-.hem-world .hem-lamps .hem-lit-2 {
-  background: #2b6766;
-}
-.hem-world .hem-lamps .hem-lit-3 {
-  background: #7d4361;
-}
-.hem-bread {
-  width: 154px;
-  height: 108px;
-  align-self: center;
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: 50%;
-  border: 6px double #a557276b;
-  background: radial-gradient(ellipse at 45% 35%, var(--bread), #9c431a);
-  box-shadow:
-    inset 0 0 0 9px #ffffff1c,
-    0 4px 0 #743d21,
-    0 7px 9px #4a281934;
-}
-.hem-world .hem-bread svg.lucide {
-  width: 68px;
-  height: 68px;
-  color: #6c300e9c;
-  stroke-width: 1.36;
-}
-.hem-gauge {
-  height: 20px;
-  position: relative;
-  flex: none;
-  border-radius: 12px;
-  background: linear-gradient(to right, #e6dfce 52%, #efac41 52%, #efac41 87%, #96372c 87%);
-}
-.hem-gauge i {
-  position: absolute;
-  top: -4px;
-  width: 5px;
-  height: 28px;
-  background: var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px #fff9eb;
-}
-
-.hem-world .hem-post-start {
-  gap: 5px;
-  background: #244f52;
-  color: var(--paper);
-  border: 1px solid #d0a361;
-  display: grid;
-  grid-template-columns: 1fr max-content;
-  justify-items: start;
-  text-align: left;
-  padding: 13px 18px;
-  border-radius: 17px;
-}
-.hem-post-start span {
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-.hem-world .hem-post-start small {
-  color: #ffe5a4;
-}
-.hem-post-start svg {
-  grid-column: 2;
-  grid-row: 1 / span 2;
 }
 .hem-post-directions {
   position: absolute;

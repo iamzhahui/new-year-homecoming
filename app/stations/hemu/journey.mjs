@@ -22,7 +22,7 @@ export function newJourney() {
     pos: spawn.pos,
     yaw: spawn.yaw,
     heading: spawn.yaw,
-    pitch: 0.078,
+    pitch: 0.024,
     radius: 6.23,
     moving: 0,
     ride: null,
@@ -48,7 +48,7 @@ export function jump(j, id) {
   cancelGuide(j);
   j.pos = place.pos;
   j.heading = j.yaw = place.yaw;
-  j.pitch = id === "haden" ? 0.27 : 0.088;
+  j.pitch = id === "haden" ? 0.195 : 0.056;
   j.moving = 0;
   j.crossed = false;
   j.longRide = false;
@@ -114,7 +114,7 @@ export function advance(j, dt, f, s, orbit, emit) {
       cancelGuide(j);
       if (id) {
         j.yaw = byId[id].yaw;
-        j.pitch = id === "haden" ? 0.27 : 0.088;
+        j.pitch = id === "haden" ? 0.195 : 0.056;
         emit("arrive", id);
       }
     }

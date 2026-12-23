@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   ArrowLeft,
   BookOpen,
+  PawPrint,
   Camera,
   Check,
   ChevronRight,
@@ -22,17 +23,24 @@ import {
   X,
 } from "lucide-react";
 import TrailMap, { Atlas } from "./TrailMap.jsx";
-import { Joystick, Panel, Peak, Swatches } from "./Controls.jsx";
+import { Joystick, Panel, Peak } from "./Controls.jsx";
 import { start } from "./engine.mjs";
 import { byId, distance, homeStops, spawn } from "./valley.mjs";
 import { lights } from "./solar.mjs";
-import { horseColours } from "./figures.mjs";
+import { groom } from "./stable.mjs";
 import { emptyBook, readBook, journalKey, updateBook } from "./journal.mjs";
+import Hands from "./Hands.jsx";
+import { pack, playDog } from "./dogs.mjs";
+import { feedLamb, searches } from "./flock.mjs";
 import PostRide from "./PostRide.jsx";
 import SkiGame from "./SkiGame.jsx";
 import Inn from "./Inn.jsx";
 import Snow from "./Snow.jsx";
-import { Observe, MatchLights, Bake, Pack } from "./VillageGames.jsx";
+import { catching } from "./riverside.mjs";
+import { tracks } from "./tracks.mjs";
+import { lanterns } from "./lanterns.mjs";
+import { packing } from "./baskets.mjs";
+import { baking } from "./bakery.mjs";
 import { Journal, PhotoStation } from "./Journal.jsx";
 import "./hemu.css";
 
@@ -41,51 +49,8 @@ const iconOf = { live: Clock3, day: Sun, night: Moon, dawn: Sunrise, dusk: Sunse
 const cn = (s) => s.split("|")[0];
 const en = (s) => s.split("|")[1] || cn(s);
 
-function Stable({ tr, book, mount, post, close, plan }) {
-  const [pick, horse] = useState(book.horse?.index ?? 0);
-  const [colour, blanket] = useState(book.horse?.blanket ?? 0);
-  return (
-    <Panel title={tr("挑一匹马|Choose a horse")} tag={tr(byId.stable.host)} {...{ tr, close }}>
-      <p>
-        {tr(
-          plan === "postRoute"
-            ? "带上三份礼物，沿两座桥绕村一圈。|Carry three gifts across the bridges."
-            : byId.stable.hint,
-        )}
-      </p>
-      <div className="hem-options">
-        {horseColours.map(([name, c], i) => (
-          <button key={i} aria-pressed={pick === i} onClick={() => horse(i)}>
-            <i style={{ background: "#" + c.toString(16) }} />
-            {tr(name)}
-          </button>
-        ))}
-      </div>
-      <h3>{tr("挂一块新春鞍毯|Pick a saddle blanket")}</h3>
-      <Swatches tr={tr} value={colour} change={blanket} />
-      {plan !== "postRoute" && (
-        <div className="hem-row">
-          <button onClick={() => mount(pick, colour, false)} className="hem-plain">
-            {tr("自由骑行|Free ride")}
-          </button>
-          <button onClick={() => mount(pick, colour, true)} className="hem-red">
-            {tr("跟队上哈登|Ride to Haden")} <ChevronRight />
-          </button>
-        </div>
-      )}
-      {plan !== "ridgeRoute" && (
-        <button className="hem-post-start" onClick={() => post(pick, colour)}>
-          <span>{tr("马拉爬犁送年礼|Sleigh deliveries")}</span>
-          <small>{tr("过两座桥 · 访三户人家|Two bridges · Three homes")}</small>
-          <ChevronRight />
-        </button>
-      )}
-    </Panel>
-  );
-}
-
 function preference(mute, low, still) {
-  return { light: "live", mute, volume: 0.52, low, still, flakes: true };
+  return { light: "live", mute, volume: 0.52, low, still, flakes: true, fireworks: true };
 }
 export default function Hemu({
   tr: translate,
@@ -109,8 +74,11 @@ export default function Hemu({
     [focus, select] = useState(null);
   const [prefs, setPrefs] = useState(() => preference(mute, low, still));
   const [book, setBook] = useState(emptyBook);
+  const [percent, progress] = useState(0);
+  const [entered, enter] = useState(false);
   const [failure, fail] = useState(null),
     [retry, restart] = useState(0);
+  const search = status.search;
   const near = byId[status.near],
     dest = byId[status.destination],
     Light = iconOf[status.phase];
@@ -171,10 +139,16 @@ export default function Hemu({
     open(mode === "ride" ? "ridgeRoute" : "postRoute");
   }
   function go(id, jump) {
+    api.current.endTrail();
     close();
     if (status.near === id) return interact(id);
     if (jump) api.current.jump(id);
     else api.current.guide([id]);
+  }
+  function meet(i) {
+    api.current.jump(searches[i].place);
+    select(i);
+    open("dog");
   }
   function post(index, blanket) {
     save("stable", { horse: { index, blanket } });
@@ -191,9 +165,31 @@ export default function Hemu({
     close();
   }
   const receive = useEffectEvent((type, id) => {
+    if (type === "lamb") {
+      api.current.halt();
+      select(id);
+      open("lamb");
+    }
+    if (type === "returned") {
+      const saved = bookRef.current.lambs;
+      save(null, { lambs: [...new Set([...saved, id])] });
+      note(
+        cn(searches[id].name) + "到家啦，去马厩旁看它吧！|" + en(searches[id].name) + " is home by the stables!",
+      );
+    }
+    if (type === "dog") {
+      api.current.halt();
+      select(id);
+      open("dog");
+    }
     if (type === "map") showMap();
     if (type === "interact") interact(id);
-    if (type === "lost") fail("画面连接已断开|The view was interrupted");
+    if (type === "lost") {
+      clearTimeout(messageTimer.current);
+      say("");
+      open(null);
+      fail("画面连接已断开|The view was interrupted");
+    }
     if (type === "blocked") note("这条路走不通，试试旁边的雪径|Try the nearby path");
     if (type === "ridge") {
       save("pass");
@@ -210,16 +206,18 @@ export default function Hemu({
     const ac = new AbortController();
     let data;
     try {
-      data = readBook(localStorage);
+      data = retry ? bookRef.current : readBook(localStorage);
     } catch {
       data = emptyBook();
     }
-    start(canvas.current, ac.signal, view, receive, init())
+    bookRef.current = data;
+    start(canvas.current, ac.signal, view, receive, init(), progress)
       .then((game) => {
         if (ac.signal.aborted || !game) return;
-        bookRef.current = data;
         setBook(data);
         api.current = game;
+        // Activity controllers belong to the previous WebGL scene after a restart.
+        open(null);
         loaded(true);
       })
       .catch((e) => {
@@ -235,11 +233,17 @@ export default function Hemu({
     };
   }, [retry]);
   useEffect(() => {
+    if (!ready || failure || entered) return;
+    const timer = setTimeout(() => enter(true), prefs.still ? 0 : 1240);
+    return () => clearTimeout(timer);
+  }, [ready, failure, entered, prefs.still]);
+  useEffect(() => {
     if (!ready) return;
     api.current?.set({
       ...prefs,
       paused: !!panel,
       parcels: book.parcels,
+      lambs: book.lambs,
       snowman: book.snowman,
       lit: book.done.includes("east"),
     });
@@ -264,27 +268,61 @@ export default function Hemu({
   return (
     <div className={"hem-world" + (english ? " hem-en" : "") + (prefs.still ? " hem-still" : "")}>
       <canvas key={retry} ref={canvas} className="hem-view" aria-label={tr("阿勒泰禾木雪村|Hemu snow village")} />
-      {(!ready || failure) && (
-        <div className="hem-loading">
-          <Peak />
-          <h2>{tr(failure || "雪落禾木|Snow over Hemu")}</h2>
-          {failure ? (
-            <button
-              className="hem-red"
-              onClick={() => {
-                loaded(false);
-                fail(null);
-                restart(retry + 1);
-              }}
-            >
-              {tr("重新进入|Retry")}
-            </button>
-          ) : (
-            <i />
-          )}
+      {(!entered || failure) && (
+        <div
+          className={"hem-loading" + (ready && !failure ? " hem-arrival" : "")}
+          onPointerDown={() => {
+            if (ready && !failure) enter(true);
+          }}
+        >
+          <div className="hem-opening">
+            <div className="hem-location">
+              <Peak />
+              {tr("新疆  ·  阿勒泰|Altay  ·  Xinjiang")}
+            </div>
+            <h2>{tr("雪落禾木|Snow over Hemu")}</h2>
+            {failure ? (
+              <>
+                <p>{tr(failure)}</p>
+                <button
+                  className="hem-red"
+                  onClick={() => {
+                    loaded(false);
+                    fail(null);
+                    progress(0);
+                    enter(false);
+                    restart(retry + 1);
+                  }}
+                >
+                  {tr("重新进入|Retry")}
+                </button>
+              </>
+            ) : (
+              <div
+                className="hem-road"
+                role="progressbar"
+                aria-label={tr("进入禾木|Entering Hemu")}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+              >
+                <i style={{ transform: "scaleX(" + percent / 100 + ")" }} />
+                <span>
+                  {tr(
+                    ready
+                      ? "奶盖来接你啦|Welcome to the village"
+                      : percent >= 69
+                        ? "点亮木屋的灯|Lighting the cabins"
+                        : "沿着雪道进村|Following the snow trail",
+                  )}
+                </span>
+                <span>{percent}%</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
-      {ready && !failure && !panel && (
+      {ready && entered && !failure && !panel && (
         <>
           <div className="hem-place">
             {leave && (
@@ -295,8 +333,8 @@ export default function Hemu({
             <Peak />
             <div>
               <strong>
-                {tr("禾木|Hemu")}
-                <span> · {tr(near?.name || "雪径|Snow trail")}</span>
+                <span className="hem-prefix">{tr("禾木|Hemu")} · </span>
+                <span>{tr(near?.name || "雪径|Snow trail")}</span>
               </strong>
               <button onClick={() => open("light")}>
                 <Light size={14} />
@@ -327,7 +365,31 @@ export default function Hemu({
             </span>
           </button>
           <div className="hem-way">
-            {status.guide ? (
+            {search ? (
+              <>
+                <button onClick={() => api.current.endTrail()} aria-label={tr("结束寻羊|Leave search")}>
+                  <X />
+                  {tr("结束寻羊|Leave search")}
+                </button>
+                <button
+                  onClick={() =>
+                    status.guide ? api.current.halt() : search.ready ? open("lamb") : api.current.catchUp()
+                  }
+                >
+                  <PawPrint />
+                  {tr(
+                    status.guide
+                      ? "停下|Pause"
+                      : search.ready
+                        ? "喂小羊|Feed"
+                        : search.back
+                          ? "一起回家|Walk home"
+                          : "跟上它|Catch up",
+                  )}
+                  <small>{search.metres} m</small>
+                </button>
+              </>
+            ) : status.guide ? (
               <button onClick={() => api.current.halt()}>
                 <X />
                 {tr("停止带路|Stop")}
@@ -346,6 +408,19 @@ export default function Hemu({
                 <ChevronRight />
               </button>
             ) : null}
+            {!search && status.dog != null && !status.guide && (
+              <button
+                className="hem-dog"
+                onClick={() => {
+                  select(status.dog);
+                  open("dog");
+                }}
+              >
+                <PawPrint />
+                {tr(pack[status.dog].name)}
+                <small>F</small>
+              </button>
+            )}
             {status.ride && (
               <button onClick={() => api.current.dismount()}>
                 <Flag />
@@ -354,7 +429,28 @@ export default function Hemu({
             )}
           </div>
           <Joystick {...{ api, tr }} />
-          {!status.guide && near && (
+          {search && (
+            <div className="hem-interact">
+              <span>
+                {tr(pack[search.i].name)} ·{" "}
+                {tr(search.back ? "把小羊送回马厩旁|Walk to the stables" : searches[search.i].where)}
+              </span>
+              {search.ready && (
+                <button
+                  className="hem-red"
+                  onClick={() => {
+                    select(search.i);
+                    open("lamb");
+                  }}
+                >
+                  <kbd>E</kbd>
+                  {tr("递一把干草|Offer hay")}
+                  <ChevronRight />
+                </button>
+              )}
+            </div>
+          )}
+          {!search && !status.guide && near && (
             <div className="hem-interact">
               <span>{tr(near.host)}</span>
               <button className="hem-red" onClick={() => interact(near.id)}>
@@ -364,33 +460,79 @@ export default function Hemu({
               </button>
             </div>
           )}
-          {!toast && (
+          {!search && !toast && (
             <div className="hem-help">
-              {tr("点地面或 WASD 移动 · 拖动环顾|Click or WASD to walk · Drag to look")}
+              {[
+                status.phase === "night" && prefs.fireworks && !prefs.still
+                  ? tr("点天空放烟花|Tap sky for fireworks")
+                  : tr("点地面或 WASD 移动|Tap or WASD to move"),
+                !prefs.still && !status.ride && tr("点树枝打落雪|Tap snowy branches"),
+                tr("拖动环顾|Drag to look"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           )}
         </>
       )}
-      {panel && (
+      {panel && !failure && (
         <div
           className="hem-overlay"
           onClick={(e) => {
             if (e.target === e.currentTarget) close();
           }}
         >
+          {panel === "lamb" && search && (
+            <Hands
+              game={feedLamb}
+              mode={search.i}
+              {...{ api, tr, close }}
+              action={() => {
+                close();
+                api.current.bringHome();
+              }}
+            />
+          )}
+          {panel === "dog" && (
+            <Hands
+              game={playDog}
+              mode={focus}
+              {...{ api, tr, book, save, close }}
+              action={(follow, name) => {
+                if (follow === "search") {
+                  api.current.findLamb(name);
+                  close();
+                  return;
+                }
+                note(
+                  follow
+                    ? cn(name) + "跟上来啦！|" + en(name) + " is walking with you"
+                    : cn(name) + "回去等你了|" + en(name) + " is heading home",
+                );
+                close();
+              }}
+            />
+          )}
           {panel === "map" && (
-            <TrailMap setup={setup} {...{ tr, status, close, go }} initial={focus || hint.id} done={book.done} />
+            <TrailMap
+              meet={meet}
+              lambs={book.lambs}
+              setup={setup}
+              {...{ tr, status, close, go }}
+              initial={focus || hint.id}
+              done={book.done}
+            />
           )}
           {(panel === "stop" || panel === "slope") && (
             <SkiGame tr={tr} api={api} save={save} book={book} fur={panel === "slope"} close={close} />
           )}
           {(panel === "bridge" || panel === "birch") && (
-            <Observe id={panel} {...{ tr, api, save, close, book }} />
+            <Hands game={panel === "bridge" ? catching : tracks} {...{ tr, api, save, close, book }} />
           )}
-          {panel === "east" && <MatchLights {...{ tr, api, save, close }} />}
-          {panel === "oven" && <Bake {...{ tr, api, save, close }} />}
-          {panel === "hut" && <Pack {...{ tr, api, save, close }} />}
-          {panel === "book" && <Journal {...{ tr, book, close, showMap }} />}
+          {panel === "east" && <Hands game={lanterns} {...{ tr, api, save, close }} />}
+          {panel === "oven" && <Hands game={baking} {...{ tr, api, save, close }} />}
+          {panel === "hut" && <Hands game={packing} {...{ tr, api, save, close }} />}
+          {panel === "book" && <Journal {...{ tr, book, close, showMap, meet }} />}
           {panel === "haden" && (
             <PhotoStation
               {...{
@@ -413,7 +555,12 @@ export default function Hemu({
           {panel === "snow" && <Snow {...{ tr, book, save, api, close, note }} />}
           {panel === "inn" && <Inn {...{ tr, book, save, api, close, note }} />}
           {["stable", "ridgeRoute", "postRoute"].includes(panel) && (
-            <Stable plan={panel} {...{ tr, book, mount, post, close }} />
+            <Hands
+              game={groom}
+              mode={panel}
+              {...{ api, book, tr, close }}
+              action={(kind, i, c) => (kind === "post" ? post(i, c) : mount(i, c, kind === "ride"))}
+            />
           )}
           {panel === "post" && <PostRide {...{ api, book, tr, save, close }} />}
           {panel === "light" && (
@@ -457,6 +604,7 @@ export default function Hemu({
                 />
                 {[
                   ["flakes", "飘雪|Snowfall"],
+                  ["fireworks", "雪夜烟花|Night fireworks"],
                   ["still", "减少动态|Reduce motion"],
                   ["low", "省电画质|Low graphics"],
                 ].map(([key, text]) => (
@@ -467,9 +615,16 @@ export default function Hemu({
                 ))}
                 <button onClick={() => language(!english)}>{english ? "简体中文" : "English"}</button>
               </div>
+              {!prefs.still && (
+                <p>
+                  {tr(
+                    "步行时点近处树枝，用雪球打落积雪。雪夜里轻点天空，还能放烟花。|Tap a nearby branch on foot to throw a snowball. Tap the night sky for fireworks.",
+                  )}
+                </p>
+              )}
               <p>
                 {tr(
-                  "WASD 行走，左右方向键转身。E 互动，M 打开地图。|WASD to walk, arrows to turn, E to interact, M for map.",
+                  "WASD 行走，方向键转身，E 互动，F 摸狗，M 打开地图。|WASD to walk, arrows to turn, E to interact, F for dogs, M for map.",
                 )}
               </p>
             </Panel>

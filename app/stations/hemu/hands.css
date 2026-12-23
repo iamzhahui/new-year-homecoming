@@ -1,0 +1,298 @@
+.hem-hands {
+  user-select: none;
+  touch-action: none;
+  isolation: isolate;
+}
+.hem-surface {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  overflow: hidden;
+  cursor: grab;
+}
+.hem-surface:active {
+  cursor: grabbing;
+}
+.hem-world .hem-surface button.hem-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #fff7d8;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  line-height: 1.25;
+  min-height: 34px;
+  padding: 7px 13px;
+  gap: 7px;
+  touch-action: none;
+  border: 1px solid #ffe6a78f;
+  background: #102d3de6;
+  border-radius: 100px;
+  box-shadow: 0 2px 9px #08162547;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+  will-change: transform;
+}
+.hem-world .hem-surface button[hidden] {
+  display: none;
+}
+.hem-world .hem-surface button.hem-anchor::before {
+  content: "";
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe089;
+  box-shadow:
+    0 0 0 3px #ffa73b44,
+    0 0 13px #ffb445;
+}
+.hem-world .hem-surface button.hem-anchor-tag::after,
+.hem-world .hem-surface button.hem-anchor-done::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  width: 1px;
+  height: 10px;
+  background: linear-gradient(#ffe6a7e0, #ffe6a748);
+}
+.hem-world .hem-surface button.hem-anchor-done::before {
+  background: #98efc5;
+  box-shadow: 0 0 0 3px #33997a88;
+}
+.hem-world .hem-surface button.hem-anchor-goal {
+  background: #a33720e8;
+  border-color: #ffdf8a;
+}
+.hem-world .hem-surface button:is(.hem-anchor-spot, .hem-anchor-clear) {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.hem-world .hem-surface button.hem-anchor-spot::before {
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+}
+.hem-world .hem-surface button.hem-anchor-clear:not(:focus-visible)::before {
+  opacity: 0;
+}
+.hem-world .hem-surface button:is(:hover, :focus-visible, .hem-grabbed) {
+  border-color: #ffecb5;
+  filter: brightness(1.15);
+}
+.hem-world .hem-surface button.hem-grabbed {
+  opacity: 0.73;
+}
+.hem-live-top {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+.hem-hands .hem-scene-top {
+  position: static;
+  min-width: 0;
+}
+.hem-hands .hem-scene-top button {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+.hem-hands .hem-scene-top b {
+  line-height: 1.26;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hem-tally,
+.hem-line,
+.hem-action-row {
+  background: var(--glass);
+  border: var(--goldline);
+  color: var(--paper);
+  box-shadow: var(--depth);
+  border-radius: 23px;
+}
+.hem-tally {
+  flex-shrink: 0;
+  font: 700 16px/1.5 var(--serif);
+  padding: 9px 18px;
+  pointer-events: none;
+}
+.hem-cue {
+  position: absolute;
+  bottom: var(--bottom);
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  pointer-events: none;
+}
+.hem-line {
+  padding: 10px 20px;
+  text-align: center;
+  line-height: 1.5;
+  max-width: 42em;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+}
+.hem-action-row {
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hem-world .hem-action-row button {
+  border-radius: 22px;
+  font-weight: 630;
+  font-size: 14px;
+  padding: 10px 18px;
+  min-height: 38px;
+}
+.hem-world .hem-action-row button[aria-pressed="true"],
+.hem-world .hem-action-row button:only-child {
+  background: #bd4028;
+  color: white;
+  box-shadow: inset 0 0 0 1px #ffc8878f;
+}
+.hem-world .hem-action-row button:hover {
+  background: #547382;
+}
+.hem-world .hem-action-row i {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  box-shadow: inset 0 0 0 1px #ffefc3ad;
+  border-radius: 9px;
+}
+@media (max-width: 640px), (max-height: 505px) {
+  .hem-world .hem-surface button.hem-anchor {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 6px 10px;
+  }
+  .hem-world .hem-tally {
+    font-size: 14px;
+    padding: 8px 12px;
+    max-width: 42vw;
+  }
+  .hem-cue {
+    gap: 5px;
+  }
+  .hem-line {
+    font-size: 13px;
+    padding: 8px 14px;
+  }
+  .hem-world .hem-action-row button {
+    font-size: 13px;
+    padding: 7px 10px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 374px) {
+  .hem-world .hem-live-top .hem-scene-top {
+    gap: 5px;
+    padding-right: 10px;
+  }
+  .hem-world .hem-live-top .hem-scene-top b {
+    font-size: 14px;
+  }
+  .hem-world .hem-live-top .hem-scene-top button {
+    padding: 8px;
+    gap: 3px;
+  }
+  .hem-world .hem-tally {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+.hem-souvenir {
+  background: #0b1f2c;
+}
+/* Leave the place and local time printed on a postcard visible. */
+.hem-souvenir .hem-cue {
+  bottom: max(var(--bottom), calc(min(7.8vw, 9vh) + 8px));
+}
+.hem-souvenir img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hem-lens {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.hem-lens:active {
+  cursor: grabbing;
+}
+.hem-lens-tip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom) + 79px);
+  color: #fff8de;
+  pointer-events: none;
+  font-weight: 550;
+  font-size: 14px;
+  text-shadow: 0 1px 6px #0b1f2c;
+  background: #0b1f2c99;
+  padding: 8px 15px;
+  border-radius: 24px;
+  white-space: nowrap;
+  animation: hem-tip-out 0.46s 4.6s both;
+}
+@keyframes hem-tip-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (max-width: 640px) {
+  .hem-lens-tip {
+    font-size: 12px;
+  }
+}
+
+.hem-world .hem-pack {
+  grid-template-columns: 1fr;
+  align-content: center;
+}
+.hem-world .hem-pack button small {
+  margin-left: auto;
+  font-size: 0.93em;
+  opacity: 0.81;
+}
+@media (max-width: 395px) {
+  .hem-world .hem-route-switch button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+}
+.hem-lens-tip.hem-posing {
+  top: calc(var(--top) + 62px);
+  bottom: auto;
+}
+@media (max-width: 745px) {
+  .hem-lens-tip.hem-posing {
+    top: calc(var(--top) + 104px);
+  }
+}

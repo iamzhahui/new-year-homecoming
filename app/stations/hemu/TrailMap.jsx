@@ -1,10 +1,14 @@
 import { memo, useId, useState } from "react";
-import { ArrowRight, Footprints, MapPin, Navigation, Signpost, X } from "lucide-react";
+import { ArrowRight, PawPrint, Check, Footprints, MapPin, Navigation, Signpost, X } from "lucide-react";
 import { bridges, buildings, byId, distance, places, river, route, trails, trunks } from "./valley.mjs";
 
 import { rideStops, through } from "./valley.mjs";
 import { deliveries, initialDistance, sample } from "./post.mjs";
 
+import { pack } from "./dogs.mjs";
+import { searches, searchPath, corral } from "./flock.mjs";
+
+const dogTrails = searches.map((_, i) => searchPath(i));
 const pathLength = (line) => Math.round(line.slice(1).reduce((sum, p, i) => sum + distance(line[i], p), 0));
 const tours = {
   post: {
@@ -130,8 +134,10 @@ const Country = memo(function Country({ uid, mini, tr }) {
 export function Atlas({ status, selected, choose, done = [], mini = false, tr, tour }) {
   const uid = useId().replaceAll(":", "");
   const dest = byId[selected];
-  const line = tour?.line || (dest && !mini ? route(status.pos, dest.pos) : []);
-  const here = !mini && places.find((p) => distance(p.pos, status.pos) < 5);
+  const live = mini ? status.search : null;
+  const pup = tour?.pup ?? live?.i;
+  const line = tour?.line || (live ? dogTrails[pup] : dest && !mini ? route(status.pos, dest.pos) : []);
+  const here = pup == null && !mini && places.find((p) => distance(p.pos, status.pos) < 5);
   const marker = here ? here.pos : status.pos;
   return (
     <svg
@@ -162,51 +168,97 @@ export function Atlas({ status, selected, choose, done = [], mini = false, tr, t
           strokeDasharray={tour ? "4.2 1.07" : "1.5 1.4"}
         />
       )}
-      {places.map((p, i) => {
-        const name = tr(p.name),
-          active = tour ? tour.ids.includes(p.id) : p.id === selected;
-        return mini ? (
-          <circle
-            key={p.id}
-            cx={p.pos[0]}
-            cy={p.pos[1]}
-            r={active ? 4 : 2.3}
-            fill={active ? "#c73924" : "#704735"}
-            stroke="#fff8de"
-            strokeWidth="1.2"
-          />
-        ) : (
-          <g
-            key={p.id}
-            className="hem-map-pin"
-            transform={`translate(${p.pos[0]},${p.pos[1]})`}
-            role="button"
-            opacity={tour && !active ? 0.42 : 1}
-            tabIndex={0}
-            aria-pressed={active}
-            aria-label={name}
-            onClick={() => choose(p.id)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                choose(p.id);
-              }
-            }}
-          >
-            <circle r="5.8" fill="transparent" />
-            {active && tour && <circle r="5" fill="#ffefbd" stroke="#ae3e19" strokeWidth=".38" />}
+      {pup == null &&
+        places.map((p, i) => {
+          const name = tr(p.name),
+            active = tour ? tour.ids.includes(p.id) : p.id === selected;
+          return mini ? (
             <circle
-              r={active ? pinSize + 0.57 : pinSize}
-              fill={active ? "#b73320" : done.includes(p.id) ? "#357467" : "#213e51"}
-              stroke="#fff5d9"
-              strokeWidth=".54"
+              key={p.id}
+              cx={p.pos[0]}
+              cy={p.pos[1]}
+              r={active ? 4 : 2.3}
+              fill={active ? "#c73924" : "#704735"}
+              stroke="#fff8de"
+              strokeWidth="1.2"
             />
-            <text fill="#fff7e0" textAnchor="middle" y="1.13" fontSize="3.2" fontWeight="700">
-              {tour ? (active ? tour.ids.indexOf(p.id) + 1 : "") : i + 1}
-            </text>
+          ) : (
+            <g
+              key={p.id}
+              className="hem-map-pin"
+              transform={`translate(${p.pos[0]},${p.pos[1]})`}
+              role="button"
+              opacity={tour && !active ? 0.42 : 1}
+              tabIndex={0}
+              aria-pressed={active}
+              aria-label={name}
+              onClick={() => choose(p.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  choose(p.id);
+                }
+              }}
+            >
+              <circle r="5.8" fill="transparent" />
+              {active && tour && <circle r="5" fill="#ffefbd" stroke="#ae3e19" strokeWidth=".38" />}
+              <circle
+                r={active ? pinSize + 0.57 : pinSize}
+                fill={active ? "#b73320" : done.includes(p.id) ? "#357467" : "#213e51"}
+                stroke="#fff5d9"
+                strokeWidth=".54"
+              />
+              <text fill="#fff7e0" textAnchor="middle" y="1.13" fontSize="3.2" fontWeight="700">
+                {tour ? (active ? tour.ids.indexOf(p.id) + 1 : "") : i + 1}
+              </text>
+            </g>
+          );
+        })}
+      {pup != null && (
+        <>
+          <g transform={`translate(${corral.join(",")})`} fill="#2d7667" stroke="#fff5db" strokeWidth=".61">
+            <path d="M-5 0L0-5 5 0V4H-5Z" />
+            <path d="M-1.4 4V0H1.4V4" fill="#fff5db" />
           </g>
-        );
-      })}
+          {(!live || !live.back) && (
+            <g transform={`translate(${searches[pup].lost.join(",")})`}>
+              <circle r="5.65" fill="#edb745" stroke="#fff7e0" strokeWidth=".71" />
+              <path fill="#73432d" d="M-2-1Q-7-3-4 .6L-2.8 1C-2.4 5 2.4 5 2.8 1L4 .6Q7-3 2-1Z" />
+              <path fill="#fff9eb" d="M-2.7-.4C-5-2-2-4-1.5-3.4Q0-5 1.5-3.4C3-4 4-1 2.7-.4Z" />
+            </g>
+          )}
+          <g transform={`translate(${(live?.at || pack[pup].home).join(",")})`}>
+            <circle r="4.99" fill="#154956" stroke="#fff7e0" strokeWidth=".8" />
+            <g fill="#fff1cd">
+              <ellipse cy="1.5" rx="2.4" ry="1.84" />
+              {[-2.76, -0.95, 0.95, 2.76].map((x) => (
+                <ellipse key={x} cx={x} cy={Math.abs(x) > 2 ? -1 : -2.16} rx=".741" ry="1.083" />
+              ))}
+            </g>
+          </g>
+          {!mini &&
+            [
+              [pack[pup].home, pack[pup].name],
+              [searches[pup].lost, searches[pup].name],
+              [corral, "羊圈|Fold"],
+            ].map(([[x, z], name]) => (
+              <text
+                key={name}
+                x={x}
+                y={z - 7.1}
+                fontSize="4.3"
+                fontWeight="700"
+                textAnchor="middle"
+                fill="#213f4a"
+                stroke="#fff6dd"
+                strokeWidth="1.86"
+                paintOrder="stroke"
+              >
+                {tr(name)}
+              </text>
+            ))}
+        </>
+      )}
       <g
         transform={`translate(${marker[0]},${marker[1]}) rotate(${(status.yaw * 180) / Math.PI})`}
         pointerEvents="none"
@@ -227,10 +279,20 @@ export function Atlas({ status, selected, choose, done = [], mini = false, tr, t
   );
 }
 
-export default function TrailMap({ tr, status, done, close, go, initial, setup }) {
+export default function TrailMap({ tr, status, done, close, go, initial, setup, lambs, meet }) {
   const [id, setPlace] = useState(initial || status.destination || "stable");
-  const [mode, setMode] = useState("village");
-  const tour = tours[mode];
+  const [mode, setMode] = useState(status.search ? "find" : "village");
+  const [index, chooseDog] = useState(
+    status.search?.i ??
+      Math.max(
+        0,
+        searches.findIndex((_, i) => !lambs.includes(i)),
+      ),
+  );
+  const hunt = mode === "find";
+  const { place, name, where } = searches[index];
+  const ongoing = hunt && status.search?.i === index;
+  const tour = hunt ? { pup: index, line: dogTrails[index], label: "雪地寻羊|Find lambs" } : tours[mode];
   function select(place) {
     setPlace(place);
     setMode("village");
@@ -249,9 +311,9 @@ export default function TrailMap({ tr, status, done, close, go, initial, setup }
         </button>
       </div>
       <div className="hem-route-switch" role="group" aria-label={tr("游览路线|Routes")}>
-        {["village", "post", "ride"].map((key) => (
+        {["village", "find", "post", "ride"].map((key) => (
           <button key={key} type="button" aria-pressed={key === mode} onClick={() => setMode(key)}>
-            {tr(tours[key]?.label || "自由逛村|Village")}
+            {tr(key === "find" ? "雪地寻羊|Lambs" : tours[key]?.label || "自由逛村|Village")}
           </button>
         ))}
       </div>
@@ -266,7 +328,20 @@ export default function TrailMap({ tr, status, done, close, go, initial, setup }
           </div>
         </div>
         <div className="hem-map-panel">
-          {tour && (
+          {hunt && (
+            <div className="hem-place-list hem-pack">
+              {searches.map((trail, i) => (
+                <button key={trail.place} type="button" onClick={() => chooseDog(i)} aria-pressed={i === index}>
+                  <span>{lambs.includes(i) ? <Check size={15} /> : <PawPrint size={15} />}</span>
+                  {tr(pack[i].name)}
+                  <small>
+                    {tr(byId[trail.place].name)}　·　{tr(trail.name)}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
+          {tour && !hunt && (
             <div className="hem-place-list hem-waypoints">
               {tour.ids.map((place, i) => (
                 <button key={place} onClick={() => select(place)}>
@@ -287,20 +362,46 @@ export default function TrailMap({ tr, status, done, close, go, initial, setup }
             </div>
           )}
           <div className="hem-map-info">
-            <div className="hem-line">
-              <h3>{tr(tour?.title || dest.action)}</h3>
+            <div className="hem-info-line">
+              <h3>{hunt ? tr(pack[index].name) + " · " + tr(where) : tr(tour?.title || dest.action)}</h3>
               <small>{length} m</small>
             </div>
-            <p>{tr(tour?.hint || dest.hint)}</p>
+            <p>
+              {hunt
+                ? tr("跟着爪印找到|Follow the paw prints to ") +
+                  tr(name) +
+                  tr(
+                    "，喂一把草，系上小铜铃，送它回马厩旁过年。|. Offer hay, tie on a bell and walk home to the fold.",
+                  )
+                : tr(tour?.hint || dest.hint)}
+            </p>
             <div className="hem-row">
-              <button className="hem-plain" onClick={() => go(tour ? "stable" : id, false)}>
-                <Footprints />
-                {tr(tour ? "去马厩|To stables" : "带路|Guide me")}
-              </button>
-              <button className="hem-red" onClick={() => (tour ? setup(mode) : go(id, true))}>
-                {status.near === id ? <MapPin /> : <ArrowRight />}
-                {tr(tour ? "选马出发|Choose horse" : status.near === id ? "开始体验|Play" : "直达|Go now")}
-              </button>
+              {hunt ? (
+                <>
+                  <button
+                    className="hem-plain"
+                    onClick={() => (status.near === place || ongoing ? close() : go(place, false))}
+                  >
+                    <Footprints />
+                    {tr(byId[place].name)}
+                  </button>
+                  <button className="hem-red" onClick={() => (ongoing ? close() : meet(index))}>
+                    <PawPrint />
+                    {ongoing ? tr("接着走|Resume") : tr("去找|Meet ") + tr(pack[index].name)}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="hem-plain" onClick={() => go(tour ? "stable" : id, false)}>
+                    <Footprints />
+                    {tr(tour ? "去马厩|To stables" : "带路|Guide me")}
+                  </button>
+                  <button className="hem-red" onClick={() => (tour ? setup(mode) : go(id, true))}>
+                    {status.near === id ? <MapPin /> : <ArrowRight />}
+                    {tr(tour ? "选马出发|Choose horse" : status.near === id ? "开始体验|Play" : "直达|Go now")}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

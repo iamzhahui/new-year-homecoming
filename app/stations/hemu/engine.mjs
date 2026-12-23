@@ -9,6 +9,11 @@ import { riverside } from "./riverside.mjs";
 import { makeSnowman, snowFight } from "./field.mjs";
 import { inn } from "./inn.mjs";
 import { sleigh } from "./sleigh.mjs";
+import { villageDogs, portraitPack } from "./dogs.mjs";
+import { pasture } from "./flock.mjs";
+import { interaction } from "./interaction.mjs";
+import { snowToss } from "./boughs.mjs";
+import { skyShow } from "./fireworks.mjs";
 import { soundscape } from "./sound.mjs";
 
 const locals = [
@@ -27,8 +32,8 @@ const locals = [
 ];
 const sceneKeys = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
-export async function start(canvas, signal, notify, event, initial) {
-  const kit = await loadKit(signal);
+export async function start(canvas, signal, notify, event, initial, progress = () => {}) {
+  const kit = await loadKit(signal, progress);
   if (signal.aborted) {
     dispose(kit.scene);
     return;
@@ -57,17 +62,29 @@ export async function start(canvas, signal, notify, event, initial) {
   scene.add(hearth.room);
   const land = village(valley, kit, initial.low),
     tracks = footprints(valley, initial.low);
+  progress(91);
   const folk = neighbours(valley, kit, locals),
     ponies = stableHorses(valley, kit);
   const audio = soundscape();
+  const spectacle = skyShow(valley, audio);
+  const dogs = villageDogs(valley, kit);
+  const portraits = portraitPack(dogs, player, audio);
+  const boughs = snowToss(valley, land, player, dogs, audio);
+  const flock = pasture(valley, kit, dogs, audio, event);
+  let activity = null;
+  const keep = new Set();
+  kit.scene.traverse((o) => {
+    if (o.isMesh) {
+      keep.add(o.geometry);
+      keep.add(o.material);
+    }
+  });
   const snowman = makeSnowman(valley, kit),
     fight = snowFight(valley, kit, audio);
   const watch = riverside(valley, kit);
   const post = sleigh(valley, kit, player, audio);
-  let draft = null,
-    match = null,
-    photo = null,
-    puzzle = null;
+  let match = null,
+    photo = null;
   const j = newJourney(),
     keys = new Set(),
     stick = { x: 0, y: 0 };
@@ -120,9 +137,16 @@ export async function start(canvas, signal, notify, event, initial) {
     if (e.metaKey || e.altKey || e.ctrlKey || e.target.closest?.("input,textarea,select")) return;
     wake();
     if (course) {
+      if (e.target.closest?.("button") && e.code === "Space") return;
       if (sceneKeys.has(e.code) || e.code === "Space") {
         e.preventDefault();
-        if (course.run.phase === "ready" && e.code === "ArrowUp") course.launch();
+        if (
+          course.run.phase === "ready" &&
+          !course.input.paused &&
+          !e.repeat &&
+          ["ArrowUp", "KeyW"].includes(e.code)
+        )
+          course.launch();
         else keys.add(e.code);
       }
       return;
@@ -139,7 +163,15 @@ export async function start(canvas, signal, notify, event, initial) {
       return;
     }
     if (state.paused) return;
-    if (e.code === "KeyE" && !e.repeat) event("interact", nearest(j.pos)?.id);
+    if (flock.current != null) {
+      if (e.code === "KeyE" && !e.repeat) {
+        if (flock.ready) event("lamb", flock.current);
+        else if (!j.guided) flock.go(j);
+      }
+    } else {
+      if (e.code === "KeyF" && !e.repeat && dogs.near(j) != null) event("dog", dogs.near(j));
+      if (e.code === "KeyE" && !e.repeat) event("interact", nearest(j.pos)?.id);
+    }
     if (e.code === "KeyM" && !e.repeat) event("map");
     if (!sceneKeys.has(e.code)) return;
     e.preventDefault();
@@ -169,11 +201,29 @@ export async function start(canvas, signal, notify, event, initial) {
       const rect = canvas.getBoundingClientRect();
       mouse.set((2 * (e.clientX - rect.left)) / rect.width - 1, 1 - (2 * (e.clientY - rect.top)) / rect.height);
       ray.setFromCamera(mouse, cam);
+      const friend = flock.current == null ? dogs.hit(ray, j) : null;
+      if (friend != null) {
+        event("dog", friend);
+        drag = null;
+        return;
+      }
       const hit = ray.intersectObject(land.floor)[0];
+      if (!state.still && !j.ride && flock.current == null && boughs.shoot(ray, hit?.distance)) {
+        drag = null;
+        return;
+      }
+      if (!hit && spectacle.touch(cam, ray.ray.direction)) {
+        drag = null;
+        return;
+      }
       if (hit) {
         const p = [hit.point.x, hit.point.z];
         const place = nearest(p);
-        if (place && place.id === nearest(j.pos)?.id) event("interact", place.id);
+        if (flock.current != null) {
+          if (flock.ready && Math.hypot(p[0] - j.pos[0], p[1] - j.pos[1]) < 4.12) event("lamb", flock.current);
+          else if (!walkTo(j, p)) event("blocked");
+          else j.destination = null;
+        } else if (place && place.id === nearest(j.pos)?.id) event("interact", place.id);
         else if (place) guide(j, [place.id]);
         else if (!walkTo(j, p)) event("blocked");
       }
@@ -195,6 +245,7 @@ export async function start(canvas, signal, notify, event, initial) {
   );
   on(canvas, "webglcontextlost", (e) => {
     e.preventDefault();
+    renderer.setAnimationLoop(null);
     reset();
     event("lost");
   });
@@ -247,7 +298,14 @@ export async function start(canvas, signal, notify, event, initial) {
 
   function updateStatus(solar, force = false) {
     const place = nearest(j.pos);
+    const dog = dogs.near(j),
+      search = flock.status(j);
     const key = [
+      dog,
+      dogs.companion,
+      search?.i,
+      search?.ready,
+      search?.back,
       place?.id,
       j.destination,
       j.ride?.index,
@@ -256,13 +314,21 @@ export async function start(canvas, signal, notify, event, initial) {
       solar.phase,
       j.guided,
     ].join("/");
-    if (!force && lastKey === key && (elapsed - lastStatus < 0.15 || (!j.moving && !drag && !keys.size))) return;
+    if (
+      !force &&
+      lastKey === key &&
+      (elapsed - lastStatus < 0.15 || (!j.moving && !drag && !keys.size && !search))
+    )
+      return;
     lastKey = key;
     lastStatus = elapsed;
     notify({
       pos: [...j.pos],
       yaw: j.yaw,
       near: place?.id,
+      dog,
+      companion: dogs.companion,
+      search,
       ride: j.ride,
       guide: j.guided,
       destination: j.destination,
@@ -277,18 +343,19 @@ export async function start(canvas, signal, notify, event, initial) {
     if (document.hidden && frame) return;
     const busy =
       post.moving || !!match || (!!course && ["ski", "climb"].includes(course.run.phase) && !course.input.paused);
-    const active = busy || drag || j.guided || keys.size || j.moving || stick.x || stick.y || puzzle || draft;
+    const active = busy || drag || j.guided || keys.size || j.moving || stick.x || stick.y || activity;
     const maxDelay = state.paused && !active ? 55 : active ? (state.low ? 31 : 16) : 32;
     if (frame && now - prev < maxDelay) return;
     const dt = Math.max(0.001, Math.min(0.067, (now - prev) / 1000));
     prev = now;
     elapsed += dt;
     resize();
-    if (state.room) {
+    if (activity?.indoors) {
       valley.visible = peaks.visible = player.group.visible = false;
       hearth.room.visible = true;
-      hearth.update(cam, dt, state.still ? 0 : elapsed, state.room);
-      rig.update(cam, state.light, dt, true);
+      const light = rig.update(cam, state.light, dt, true);
+      hearth.update(cam, dt, elapsed, state, light.lamps);
+      activity.frame(dt, elapsed);
       flurry(elapsed, cam.position, false);
       audio.frame(state.mute, true, 0, false, false, state.volume);
       renderer.render(scene, cam);
@@ -328,25 +395,23 @@ export async function start(canvas, signal, notify, event, initial) {
     player.group.rotation.y = Math.PI - j.heading;
     player.animate(dt, elapsed, j.moving, ride, 0, false, post.active);
     if (j.moving > 0.38) tracks(j.pos, j.heading, ride);
-    folk(elapsed, x, z, match ? 8 : undefined);
+    folk(elapsed, x, z, match ? 8 : photo ? 4 : activity?.hideLocal);
     ponies.forEach((horse, i) => {
       horse.visible = j.ride?.index !== i;
     });
     camera(dt);
-    snowman(state.snowman, draft);
-    watch(cam, player, elapsed, puzzle, state.lit, rig.light);
+    dogs.walk(dt, elapsed, j, !post.active && !match && !photo && !activity?.hideDogs);
+    flock.update(dt, state.still ? 0 : elapsed, j, state, !match && !activity && !photo && !post.active);
+    snowman.show(activity?.meadow ? null : state.snowman);
+    watch(state.lit, rig.light, activity?.lit?.());
     post.frame(cam, dt, elapsed, pose, state.parcels, state.still);
     if (match) fight.update(dt, cam, player, match);
-    if (draft) {
-      player.group.visible = false;
-      cam.position.set(14.48, 1.96, cam.aspect < 0.79 ? 29.5 : 29.1);
-      cam.lookAt(15.85, cam.aspect < 0.79 ? 0.41 : 1.16, 25.1);
-    }
     if (photo) {
       player.group.visible = photo.shown;
       if (photo.shown) {
         player.group.rotation.y = Math.PI + (ride ? 0.51 : 0.08);
         player.group.position.set(-2, 18.18, -51);
+        portraits.frame(dt, elapsed, photo.dogs, ride, state.still);
       }
       const x = -2;
       const z = photo.shown ? -56.8 : -46.7;
@@ -354,12 +419,28 @@ export async function start(canvas, signal, notify, event, initial) {
       const distance = photo.shown ? 5.8 : 74;
       cam.position.set(x, height, z);
       const pan = photo.pan * (photo.shown ? 0.41 : 1);
-      cam.lookAt(x + Math.sin(pan) * distance, photo.shown ? 20.03 : 6.2, z + Math.cos(pan) * distance);
-      cam.zoom = photo.shown ? Math.min(1.28, photo.zoom) : photo.zoom;
+      cam.lookAt(
+        x + Math.sin(pan) * distance,
+        (photo.shown ? 20.51 : 9.82) + (photo.lift || 0) * distance,
+        z + Math.cos(pan) * distance,
+      );
+      cam.zoom = photo.shown
+        ? photo.zoom *
+          (cam.aspect < 1 && photo.dogs.length
+            ? Math.min(1, cam.aspect * (photo.dogs.length === 3 ? (ride ? 1.653 : 1.84) : ride ? 1.95 : 2.32))
+            : 1)
+        : photo.zoom;
       cam.updateProjectionMatrix();
     }
+    if (activity) {
+      player.group.visible = false;
+      activity.frame(dt, elapsed);
+    }
     const solar = rig.update(cam, state.light, dt);
-    land.update(state.still ? 0 : elapsed, rig.light);
+    land.update(state.still ? 0 : elapsed, rig.light, cam, state.low);
+    boughs.frame(dt, state);
+    const afterglow = spectacle.frame(cam, dt, solar.weights[0], state, canvas.height);
+    if (afterglow) rig.reflect(afterglow);
     flurry(elapsed, cam.position, state.flakes && !state.still);
     audio.frame(state.mute, false, j.moving, ride, onBridge(x, z), state.volume);
     renderer.render(scene, cam);
@@ -368,6 +449,46 @@ export async function start(canvas, signal, notify, event, initial) {
   }
   const api = {
     reset,
+    play(factory, element, info) {
+      reset();
+      const deck = interaction(element, cam, info.tr);
+      const root = new T.Group();
+      const game = factory({ ...info, root, cam, deck, audio, kit, dogs, hearth, player, state, j, ponies });
+      (game.indoors ? hearth.room : valley).add(root);
+      deck.bind(game);
+      let stopped = false;
+      function stop() {
+        if (stopped) return;
+        stopped = true;
+        deck.dispose();
+        game.dispose?.();
+        if (game.indoors) hearth.reset();
+        root.removeFromParent();
+        dispose(root, keep);
+        activity = null;
+        cam.zoom = 1;
+        cam.updateProjectionMatrix();
+        lastKey = "";
+      }
+      activity = {
+        stop,
+        indoors: game.indoors,
+        lit: game.lit,
+        hideDogs: game.hideDogs,
+        hideLocal: game.hideLocal,
+        meadow: game.meadow,
+        command: game.command,
+        frame(dt, t) {
+          deck.begin();
+          game.frame(dt, t);
+          deck.finish();
+        },
+      };
+      return stop;
+    },
+    command(id) {
+      return activity?.command?.(id);
+    },
     moveStick(x, y) {
       stick.x = x;
       stick.y = y;
@@ -391,9 +512,17 @@ export async function start(canvas, signal, notify, event, initial) {
       valley.visible = true;
       rig.sun.shadow.needsUpdate = true;
     },
+    firework(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      mouse.set(((x - rect.left) * 2) / rect.width - 1, 1 - ((y - rect.top) * 2) / rect.height);
+      ray.setFromCamera(mouse, cam);
+      if (photo?.shown && portraits.touch(ray)) return true;
+      return spectacle.touch(cam, ray.ray.direction);
+    },
     photo(value) {
+      if (!value || photo?.shown !== value.shown || photo?.dogs?.length !== value.dogs.length) portraits.reset();
       photo = value;
-      portraitLight.intensity = value?.shown ? 7.8 : 0;
+      portraitLight.intensity = value?.shown ? 21 : 0;
       if (!value) {
         cam.zoom = 1;
         cam.updateProjectionMatrix();
@@ -421,9 +550,6 @@ export async function start(canvas, signal, notify, event, initial) {
       g.fillText(label + "  " + time, w - size, h - size, w * 0.28);
       return card.toDataURL("image/jpeg", 0.86);
     },
-    observe(value) {
-      puzzle = value;
-    },
     post(horse, report) {
       reset();
       cancelGuide(j);
@@ -446,12 +572,6 @@ export async function start(canvas, signal, notify, event, initial) {
       lastKey = "";
     },
     postAction: post.action,
-    room(value) {
-      state.room = value;
-    },
-    roll(value) {
-      draft = value;
-    },
     match(callback) {
       fight.reset();
       match = callback;
@@ -463,7 +583,10 @@ export async function start(canvas, signal, notify, event, initial) {
       fight.dodge();
     },
     set(patch) {
-      if (patch.paused) reset();
+      if (patch.paused) {
+        reset();
+        boughs.clear();
+      }
       if ("low" in patch && patch.low !== state.low) {
         width = 0;
         renderer.shadowMap.enabled = !patch.low;
@@ -473,8 +596,27 @@ export async function start(canvas, signal, notify, event, initial) {
       Object.assign(state, patch);
       if (gesture && patch.mute === false) wake();
     },
+    findLamb(i) {
+      reset();
+      orbitUntil = 0;
+      flock.begin(j, i);
+    },
+    bringHome() {
+      orbitUntil = 0;
+      flock.home(j);
+    },
+    catchUp() {
+      orbitUntil = 0;
+      flock.go(j);
+    },
+    endTrail() {
+      flock.end(j);
+    },
     jump(id) {
+      boughs.clear();
+      flock.end(j);
       jump(j, id);
+      dogs.jump();
       yaw = j.yaw;
       pitch = j.pitch;
       eye = ground(...j.pos);
@@ -483,6 +625,7 @@ export async function start(canvas, signal, notify, event, initial) {
       lastKey = "";
     },
     guide(ids) {
+      flock.end(j);
       orbitUntil = 0;
       if (!guide(j, ids)) event("blocked");
     },
@@ -515,6 +658,7 @@ export async function start(canvas, signal, notify, event, initial) {
     "abort",
     () => {
       renderer.setAnimationLoop(null);
+      activity?.stop();
       api.stopSki();
       audio.close();
       dispose(scene);
@@ -525,5 +669,6 @@ export async function start(canvas, signal, notify, event, initial) {
   );
   render(performance.now());
   renderer.setAnimationLoop(render);
+  progress(100);
   return api;
 }

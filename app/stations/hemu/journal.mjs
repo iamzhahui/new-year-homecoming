@@ -4,6 +4,8 @@ import { courses } from "./course.mjs";
 export const journalKey = "nian:hemu:dingwei:v1";
 export const emptyBook = () => ({
   done: [],
+  dogs: [],
+  lambs: [],
   stamps: [],
   parcels: [],
   snowman: null,
@@ -53,6 +55,8 @@ export function readBook(storage) {
     book.done = subset(raw.done, Object.keys(byId));
     book.parcels = subset(raw.parcels, ["hut", "inn", "oven"]);
     book.stamps = subset(raw.stamps, ["valley", "ski"]);
+    book.dogs = subset(raw.dogs, [0, 1, 2]);
+    book.lambs = subset(raw.lambs, [0, 1, 2]);
     book.prints = subset(raw.prints, [0, 1, 2]);
     if (slot(raw.leaf, 3)) book.leaf = raw.leaf;
     const { horse, gift, snowman, bread, photo } = raw;

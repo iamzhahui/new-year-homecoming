@@ -9,6 +9,7 @@ from math import sin, cos, pi, tau, sqrt
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
 from studio import (at, group, clear, u, pick, box, mesh, beam, orb, profile,
                     stroke, torus, export, ROOT)
 
@@ -121,6 +122,52 @@ def snow_roof(width, length, eave, rise, full):
     ball(snow,0,0,eave+rise+.34,.4,length+.04,.23,16)
 
 
+def winter_doors():
+    # Twin sliding barn doors. Recessed transoms, crossed timber braces,
+    # strap hinges, sliding rail and a pair of pulls on the meeting stile.
+    iron="Metal/3b3430"
+    paints=["Timber/30504f","Timber/395d5a","Timber/476865"]
+    box(dark,0,-3.737,1.32,3.07,.106,2.64)
+    box(iron,0,-3.892,2.48,3.224,.092,.084)
+    for s in [-1,1]:
+        x=.702*s
+        for j in range(7):
+            box(paints[(j+1)%3],s*(.111+j*.196),-3.821,1.243,.191,.081,2.306)
+        box(trim,x,-3.853,1.875,1.197,.052,.658)
+        box(window,x,-3.891,1.875,1.084,.045,.552)
+        for i in [-1,1]:
+            box(dark,x+i*.177,-3.934,1.875,.041,.055,.551)
+            box(wood,x+i*.632,-3.89,1.255,.109,.079,2.276)
+            box(iron,x+i*.44,-3.959,2.366,.065,.054,.32)
+            rod(iron,(x+i*.44,-3.963,2.48),(x+i*.44,-4,2.48),.072,n=10)
+            ball(gold,x+i*.44,-4.009,2.48,.028,.012,.028,7)
+            rod(bark,(x-.569*i,-3.906,.347),(x+.569*i,-3.906,1.336),.07,n=4)
+            rod(trim,(x-.569*i,-3.962,.347),(x+.569*i,-3.962,1.336),.026,n=4)
+        for z in [.275,1.406,2.284]:
+            box(bark,x,-3.917,z,1.378,.077,.141)
+            box(iron,s*1.193,-3.97,z,.48,.06,.094)
+            for j in range(3):
+                ball(gold,s*(1.029+.147*j),-4.003,z,.024,.016,.024,7)
+        box(iron,s*.155,-3.98,1.259,.101,.061,.302)
+        wire(gold,[(.155*s,-4,1.16),(.155*s,-4.096,1.16),
+                   (.155*s,-4.096,1.369),(.155*s,-4,1.369)],.018)
+
+
+def paper_cut():
+    # Square red paper on the diagonal, a ram with double-curled horns.
+    for i,(c,r) in enumerate([(red,.405),(gold,.352),(red,.323)]):
+        y=-3.843-.004*i
+        mesh(c,[(-r,y,.938),(0,y,.938-r),(r,y,.938),(0,y,.938+r)],[(0,1,2,3)])
+    ball(gold,0,-3.863,.935,.082,.014,.103)
+    for s in [-1,1]:
+        wire(gold,[(s*(.116+.067*cos(a)*(1-j*.048)),-3.866,.961+.088*sin(a)*(1-j*.048))
+                   for j,a in enumerate([pi-j*.5 for j in range(14)])],.014)
+        ball(dark,s*.036,-3.879,.954,.012,.008,.012,7)
+    wire(gold,[(0,-3.873,.572),(0,-3.873,.49)],.012)
+    rod(red,(0,-3.875,.522),(0,-3.875,.337),.034,.059)
+    rod(gold,(0,-3.875,.502),(0,-3.875,.53),.038)
+
+
 def cabin(name, pos, full=True, shed=False):
     with at(*pos), group(name):
         # Log ends protrude at alternating heights, with pale end grain.
@@ -149,20 +196,35 @@ def cabin(name, pos, full=True, shed=False):
                     pane(side*1.91,-3.66,1.55,1.21,1.21)
         box(dark,0,-3.619,1.27,1.81,.22,2.54)
         if shed:
-            box("2a2023",0,-3.8,1.2,3.3,.12,2.4)
+            winter_doors()
         else:
             for i in range(-3,4):
                 box("Timber/3d6768",i*.203,-3.77,1.14,.199,.09,2.26)
             box(window,0,-3.825,1.79,.94,.04,.56)
             for i in [-1,0,1]:
                 box(bark,i*.32,-3.86,1.79,.05,.041,.56)
-            box(red,0,-3.84,.95,.47,.04,.46)
+            paper_cut()
             ball(gold,.53,-3.86,.98,.058)
         if full:
             for s in [-1,1]:
-                box(red,s*.84,-3.795,1.21,.17,.06,2.1)
-                box(trim,s*.84,-3.84,2.31,.2,.055,.054)
+                if not shed:
+                    box(red,s*.84,-3.795,1.21,.17,.06,2.1)
+                    box(trim,s*.84,-3.84,2.31,.2,.055,.054)
+                    for j in range(8):
+                        ball(gold,s*.84,-3.831,.34+.248*j,.031,.009,.051,6)
                 lantern(s*1.2,-4.19,2.53,.85)
+            for s in [-1,1]:
+                rod(trim,(0,-4.51,5.63),(s*4.61,-4.51,2.73),.068,.084,9)
+                for j in range(15):
+                    x=.14+j*.31
+                    z=5.53-.64*x
+                    rod("5c3627",(x*s,-4.51,z),((x+.31)*s,-4.51,z-.2),.014,n=4)
+                    rod(dark,(x*s,-4.51,z),(x*s,-4.51,z-.084),.019,n=5)
+                    orb("Fairy/ffdf84",x*s,-4.51,z-.092,.054,.051,.072,n=7,bands=4)
+                for j in range(6):
+                    x=s*(2.81+j*.291)
+                    z=5.54-.64*abs(x)
+                    rod("Ice/d6ebef",(x,-4.442,z),(x,-4.442,z-u(.153,.48)),.038,.003,n=6)
             for i in range(2):
                 box(wood,0,-3.99-.235*i,.085-i*.05,2.45,.39,.16)
             for j in range(4):
@@ -191,71 +253,13 @@ cabin("Lodge", (0,0,0))
 cabin("Shed", (12,0,0), shed=True)
 cabin("Distant", (24,0,0), full=False)
 
-# A practical number of faces for forests. Unique branch fans are batched by
-# colour channel. The tree line gets its own much cheaper distant silhouette.
-def birch():
-    with at(-8,0,0), group("Birch"):
-        white="d6d9d5"
-        for i in range(6):
-            rod(white,(i*.048,0,i*1.39),((i+1)*.048,0,(i+1)*1.39),
-                .185-i*.025,.16-i*.025,8)
-        for i in range(30):
-            a = u(-pi,pi)
-            z = u(.05,7.5)
-            r = .185-z*.017
-            spread=u(.15,1.4)
-            v=[(.034*z+r*cos(a+d),r*sin(a+d),z+h) for d,h in
-                [(-spread,-.01),(.05,-.028),(spread,.006),(0,u(.025,.083))]]
-            mesh("433d41", v, [(0,1,2,3)])
-        for i in range(13):
-            a=i*2.4
-            z=2.4+i*.4
-            with at(z*.034,0,z,a):
-                length=(1.35-i*.057)*u(.85,1.3)
-                rod("777071",(0,0,0),(length,0,.84),.069-i*.003,.034,5)
-                rod("eee9df",(.18,0,.186),(length,.0,.87),.037,.024,4)
-                for s in [-1,1]:
-                    rod("675b5b",(length*.86,0,.74),
-                        (length*u(1.35,1.84),s*u(.17,.6),u(1.1,2.15)),.031,.004,4)
-                rod("82787a",(length*.5,0,.42),
-                    (length*.8,-.09,u(1.34,1.9)),.027,.003,4)
-        rod("5e5457",(.25,0,7.5),(.44,0,9.07),.048,.01,5)
+from forest import forest
+from dogs import village_dog
+from flock import flock
+forest()
+village_dog()
+flock()
 
-def spruce(name, x, near):
-    with at(x,-10,0), group(name):
-        rod("503e33",(0,0,-.24),(0,0,6.82),.186,.038,7)
-        # Snow follows each bough, leaving the dark scalloped underside exposed.
-        for i in range(8 if near else 5):
-            t=i/(8 if near else 5)
-            z=1.98+t*5.71
-            r=(1-t)*1.77+.16
-            count=(10 if near else 7)
-            for j in range(count):
-                with at(0,0,z+u(-.15,.15),j*tau/count+i*2.4):
-                    w=r*u(.85,1.14)
-                    h=u(.65,1)
-                    if not near:
-                        v=[(0,0,.7),(w*.61,-w*.47,-h*.48),(w,0,-h),
-                           (w*.61,w*.47,-h*.48),(.42*w,0,.16)]
-                        mesh("224444",v,[(3,2,1,0)])
-                        mesh("d4e4eb",v,[(0,1,4),(4,1,2),(4,2,3),(0,4,3)])
-                        continue
-                    leaves=pick(["234449","2d5150","234347","25464a"])
-                    for k,c in enumerate([leaves,pick(["e1edf3","dceaf0","f3f7fc"])]):
-                        l=w*(1-.058*k)
-                        b=(.31 if k else .37)*w
-                        with at(0,0,.145*k):
-                            v=[(.01,0,.46),(.55*l,-b,.05-h*.44),(.92*l,-.48*b,-.76*h),
-                               (l,0,-h),(.88*l,.7*b,-.79*h),(.45*l,b,.01-.45*h),
-                               (.57*l,0,.16-.3*h),(.86*l,0,.065-.68*h)]
-                            f=[(0,1,6),(1,2,7,6),(2,3,7),(7,3,4),(6,7,4,5),(0,6,5)]
-                            if not k: f.extend([(0,5,4,3,2,1)])
-                            mesh(c,v,f,True)
-        rod("c9dce5",(0,0,6.77),(0,0,7.98),.235,.022,7)
-
-birch()
-spruce("Spruce",0,True)
-spruce("Fir",5,False)
 with at(13,-11,0), group("Lamp"):
     rod(dark,(0,0,-.33),(0,0,3.45),.119,.081)
     rod(wood,(-.25,0,3.26),(.99,0,3.26),.089)
@@ -300,21 +304,96 @@ with at(25,-14,0), group("Bridge"):
             rod(wood,(s*1.9,y,-1.48),(s*.55,y,-.33),.122)
 
 with at(-15,-12,0), group("Shuttle"):
-    box("23545e",0,0,.98,2.54,7.2,1.31)
-    box("f6dfac",0,0,2,2.55,7.28,1.32)
-    box("244253",0,0,2.12,2.6,7.31,1.03)
-    box(red,0,0,1.35,2.59,7.32,.22)
+    # Two-tone enamel, soft corners, brass mouldings, frost and a roof rack.
+    enamel, cream, chrome = "196065", "ffe4ad", "Metal/b3a59a"
+
+    def coach(c, width, depth, bottom, top, radius):
+        points = []
+        for j in range(4):
+            sx, sy = (1 if j in (0,3) else -1), (1 if j < 2 else -1)
+            for k in range(7):
+                a = (j+k/6)*pi*.5
+                points.append((sx*(width/2-radius)+radius*cos(a),
+                               sy*(depth/2-radius)+radius*sin(a)))
+        n = len(points)
+        mesh(c, [(x,y,h) for h in (bottom,top) for x,y in points],
+             [(j,(j+1)%n,(j+1)%n+n,j+n) for j in range(n)] +
+             [tuple(reversed(range(n))),tuple(range(n,n*2))])
+
+    coach(enamel,2.59,7.29,.36,1.35,.29)
+    coach(cream,2.608,7.31,1.20,2.765,.30)
+    coach(red,2.625,7.34,1.31,1.43,.30)
+    coach(gold,2.642,7.36,1.265,1.30,.30)
+    coach("234253",2.619,7.32,1.572,2.597,.304)
+    coach("a53d29",2.704,7.4,2.66,2.784,.39)
+    coach(chrome,2.71,7.41,2.634,2.686,.38)
     for s in [-1,1]:
+        box(chrome,s*1.304,0,.435,.048,6.799,.048)
         for i in range(-3,4):
-            box("d0bd96",s*1.301,i*1.154,2.12,.09,.099,1.09)
+            yy=i*1.092
+            box(cream,s*1.316,yy,2.099,.062,.083,1.149)
+            box(chrome,s*1.348,yy,2.092,.019,.012,.998)
+            ball("Fairy/ffb54d",s*1.358,yy,2.658,.041,.047,.037)
+            if i == 3: continue
+            mid=yy+.546
+            box("45788a",s*1.317,mid,2.095,.016,.97,.931)
+            box("274b5e",s*1.326,mid,2.076,.011,.934,.802)
+            box(chrome,s*1.338,mid,2.388,.018,1.013,.022)
+            box("40697a",s*1.334,mid,2.461,.008,.929,.119)
+            for k in [-1,1]:
+                for n in range(3):
+                    rod(["9f5136","bd6646","ea9664"][n],
+                        (s*1.345,mid+(.313+.065*n)*k,2.484),
+                        (s*1.347,mid+(.421+.028*n)*k,1.873),.043,.016)
+                ball(snow,s*1.33,mid+.272*k,1.584,.055,.236,.044)
+                rod("6990a1",(s*1.334,mid+.08*k-.044,1.862),
+                    (s*1.334,mid+.08*k+.123,2.259),.017 if k>0 else .008)
+            if abs(mid)<2:
+                # Scalloped mountain motif painted along the skirt.
+                wire(cream,[(s*1.308,mid-.42,.655),(s*1.308,mid-.06,1.008),
+                       (s*1.308,mid+.27,.666)],.022)
+                ball(gold,s*1.308,mid+.201,.973,.019,.071,.071)
         for t in [-1,1]:
-            rod(coals,(s*1.18,t*2.43,.48),(s*1.41,t*2.43,.48),.5,n=14)
-            rod("999398",(s*1.39,t*2.43,.48),(s*1.42,t*2.43,.48),.27,n=12)
-            ball(window,t*.84,s*3.673,.92,.176,.036,.126)
-            box(steel,0,s*3.68,.56,2.58,.19,.16)
-        box("d0bd96",0,s*3.69,2.12,.109,.082,1.09)
-    box("b14736",0,0,2.74,2.68,7.3,.23)
-    ball(snow,0,0,2.88,1.53,4,.231,14)
+            yy=t*2.43
+            rod(coals,(s*1.118,yy,.491),(s*1.42,yy,.491),.502,n=32)
+            for dx,r,c in [(1.427,.44,"303447"),(1.437,.324,chrome),
+                           (1.451,.272,"6d675e"),(1.463,.224,enamel),(1.48,.13,chrome)]:
+                rod(c,(s*(dx-.04),yy,.491),(s*dx,yy,.491),r,n=28)
+            for j in range(7):
+                a=tau*j/7
+                ball(gold,s*1.473,yy+.18*sin(a),.491+.18*cos(a),.026)
+            for j in range(21):
+                a=tau*j/21
+                rod("242735",(s*1.39,yy+.474*sin(a),.491+.474*cos(a)),
+                    (s*1.422,yy+.508*sin(a-.05),.491+.508*cos(a-.05)),.025)
+            arch=[(s*1.361,yy+.573*cos(k*pi/24),.496+.573*sin(k*pi/24)) for k in range(25)]
+            wire(enamel,arch,.065)
+            wire(cream,[(x+s*.069,y,z) for x,y,z in arch],.018)
+            ball(chrome,t*.84,s*3.659,.92,.219,.069,.214,16)
+            ball(window,t*.84,s*3.703,.92,.17,.049,.166,16)
+            box(red,t*1.012,s*3.654,.699,.129,.075,.07)
+            wire(steel,[(t*.132,s*3.684,1.618),(t*.681,s*3.682,1.943)],.022)
+        for k in range(5):
+            box(chrome,0,s*3.658,.694+k*.078,1,.047,.034)
+        box(steel,0,s*3.661,.526,2.448,.232,.165)
+        box(chrome,0,s*3.763,.561,2.316,.088,.076)
+        box(cream,0,s*3.69,2.101,.094,.082,1.067)
+        # Rearview mirrors on arms.
+        rod(steel,(s*1.18,-3.345,2.48),(s*1.621,-3.55,2.42),.036)
+        ball(steel,s*1.612,-3.534,2.232,.124,.063,.243)
+        rod(steel,(s*.961,-2.722,2.865),(s*.961,2.722,2.865),.042)
+        for i in range(-2,3):
+            ball(snow,s*1.103,i*1.327,2.802,.243,.829,.079)
+    ball(snow,0,0,2.782,1.296,3.653,.154,22)
+    # Skis and two strapped canvas bags.
+    for i in [-1,1]:
+        rod("d37332",(i*.143+.581,-2.728,2.969),(i*.143+.581,.442,2.969),.063)
+        rod("ffc479",(i*.143+.581,-2.728,2.969),(i*.143+.581,-2.927,3.064),.067,.045)
+        with at(-.34,i*1.26,2.913):
+            orb(enamel if i==1 else red,0,0,.121,.524,.86,.247,18,9)
+            for j in [-1,1]:
+                wire(dark,[(-.481,j*.38,0),(-.394,j*.38,.254),(0,j*.38,.351),
+                           (.394,j*.38,.254),(.481,j*.38,0)],.033)
 
 # Animated joints are exported as separate named empties with local pivots.
 # A horse faces -Y, with a sprung hock behind and a forward knee in front.
@@ -323,39 +402,65 @@ with at(-4,-14,0), group("Horse"):
     shade = "Horsehair/8c4931"
     mane = "36262a"
     saddle = "Saddle/ab1e26"
-    ball(coat,0,.02,1.245,.415,.943,.471,16)
-    ball(coat,0,.582,1.314,.439,.462,.474,14)
-    ball(shade,0,-.606,1.27,.382,.484,.482,14)
-    rod(coat,(0,-.58,1.37),(0,-1.086,2.22),.385,.194,14)
-    ball(coat,0,-.91,1.82,.272,.301,.383,14)
+    # Rump, barrelling ribs and raised withers. Offset the rings of the neck
+    # to curve smoothly into the shoulder without a faceted cone at its base.
+    orb(coat,0,.048,1.239,.421,.953,.469,26,14)
+    orb(coat,0,.583,1.314,.435,.474,.464,26,14)
+    orb(shade,0,-.579,1.297,.386,.462,.474,24,12)
+    profile(coat,0,0,0,[(1.147,.178,.222,-.592),(1.296,.327,.393,-.608),
+       (1.493,.347,.446,-.622),(1.637,.321,.423,-.68),(1.828,.271,.369,-.762),
+       (2.019,.237,.311,-.89),(2.193,.209,.29,-.996),(2.278,.168,.233,-1.051),
+       (2.321,.098,.201,-1.109)],24)
     for j in range(11):
-        z=1.68+j*.069
-        y=-.36-j*.066
-        ball(mane,-.086,y,z,.165,.145,.152,9)
-        rod(mane,(-.14,y,z),(-.276,y-.136,z-.27),.087,.015)
+        h=1.676+j*.063
+        y=-.284-j*.052+.014*sin(j)
+        orb(mane,0,y,h,.113,.118,.115,13,7)
+        for s in [-1,1]:
+            with at(s*.141,y,h):
+                profile(mane if j%3 else "50302b",0,0,0,[
+                    (-.24-.037*cos(j),.008,.011,-.12),(-.16,.047,.065,-.104),
+                    (-.08,.077,.093,-.069),(.025,.067,.071,-.031),(.076,.011,.021,0)
+                ],10)
     ball("Timber/4f2923",0,.066,1.666,.468,.542,.136,14)
     for s in [-1,1]:
-        box(saddle,s*.406,.015,1.426,.082,.914,.596)
+        box(saddle,s*.421,.015,1.426,.071,.914,.596)
+        for j in range(14):
+            y=(j-6.5)*.056+.014
+            rod("ffa755",(s*.449,y,1.168),(s*.449,y,1.093+.024*(j%2)),.009,.017)
+            orb("ffe298",s*.46,y,1.523,.009,.014,.014,7,4)
+        for y in [.16,.27,.38,-.238,-.333]:
+            wire("f6dea5",[(s*.462,y-.048,1.462),(s*.462,y,1.404),(s*.462,y+.048,1.462)],.009)
+        box("a23622",s*.462,.199,1.337,.012,.099,.113)
+        orb("ffde99",s*.478,.197,1.35,.008,.032,.037,9,5)
         for k in [-1,1]:
-            box(gold,s*.453,.405*k,1.433,.014,.052,.591)
-        box(gold,s*.451,.015,1.178,.019,.84,.054)
-        rod(dark,(s*.42,-.148,1.69),(s*.46,-.148,1.02),.021)
+            box(gold,s*.462,.405*k,1.433,.014,.052,.591)
+        box(gold,s*.462,.015,1.178,.019,.84,.054)
+        rod(dark,(s*.482,-.148,1.69),(s*.482,-.148,1.02),.021)
         rod(gold,(s*.384,-.148,1.02),(s*.54,-.148,1.02),.042)
         for dx in [-1,1]:
-            rod(gold,(s*.455,.2,1.25),(s*.455,.2+dx*.087,1.347),.016)
-            rod(gold,(s*.455,.2,1.446),(s*.455,.2+dx*.087,1.347),.016)
+            rod(gold,(s*.469,.2,1.25),(s*.469,.2+dx*.087,1.347),.016)
+            rod(gold,(s*.469,.2,1.446),(s*.469,.2+dx*.087,1.347),.016)
     for y in [-.39,.45]:
         ball("5b3326",0,y,1.774,.34,.123,.106)
     with group("HorseHead",(0,-1.033,2.081),"Horse"):
-        ball(coat,0,-1.16,2.204,.221,.32,.254,14)
-        rod(coat,(0,-1.256,2.24),(0,-1.63,1.953),.202,.135,12)
-        ball("684039",0,-1.649,1.935,.157,.189,.134,12)
-        wire("dfc4a3",[(0,-1.34,2.368),(0,-1.55,2.214),(0,-1.72,2.057)],.03)
+        orb(coat,0,-1.17,2.181,.222,.315,.257,26,14)
+        profile(coat,0,0,0,[(1.89,.103,.116,-1.59),(1.976,.147,.217,-1.529),
+          (2.059,.164,.235,-1.444),(2.13,.178,.267,-1.345),
+          (2.22,.19,.219,-1.294),(2.294,.169,.159,-1.269),(2.358,.118,.108,-1.26)],22)
+        orb("754c42",0,-1.65,1.947,.168,.196,.142,22,12)
+        orb("49272a",0,-1.624,1.865,.135,.149,.076,16,8)
+        wire("f6dbb8",[(0,-1.381,2.363),(0,-1.494,2.267),(0,-1.624,2.129),(0,-1.725,2.049)],.028)
+        for j in range(-2,3):
+            orb(mane,.053*j,-1.328,2.378+.023*cos(j*2),.046,.091,.056,10,6)
         for s in [-1,1]:
             rod(coat,(s*.12,-1.106,2.345),(s*.183,-1.089,2.663),.083,.011)
             rod("683d35",(s*.12,-1.159,2.367),(s*.184,-1.102,2.641),.042,.007)
-            ball(coals,s*.183,-1.313,2.232,.049,.056,.047)
-            ball("fff6d8",s*.212,-1.34,2.251,.012)
+            orb("4b2a21",s*.192,-1.305,2.23,.048,.071,.058,15,8)
+            orb(coals,s*.207,-1.323,2.232,.044,.056,.054,15,8)
+            ball("fff6d8",s*.244,-1.34,2.251,.013)
+            ball("e2ac75",s*.246,-1.331,2.21,.006)
+            for k in range(3):
+                ball("3d2d2c",s*(.135+.003*k),-1.747+.057*k,1.927-.017*(k%2),.009)
             ball("291d21",s*.089,-1.791,1.957,.03,.026,.046)
             wire(dark,[(s*.123,-1.04,2.415),(s*.229,-1.145,2.207),
                        (s*.176,-1.541,1.961),(s*.12,-1.663,2.079),(0,-1.703,2.1)],.02)
@@ -363,9 +468,12 @@ with at(-4,-14,0), group("Horse"):
             wire("432827",[(s*.179,-1.531,1.978),(s*.311,-.97,1.659),
                             (s*.265,-.34,1.946)],.012)
     with group("Tail",(0,.923,1.512),"Horse"):
-        rod(mane,(0,.876,1.584),(0,1.228,1.165),.113,.115)
-        for i in [-1,0,1]:
-            rod(mane,(i*.053,1.199,1.24),(i*.082,1.387,.49+i*.094),.083,.037)
+        profile(mane,0,0,0,[(.536,.036,.067,1.412),(.701,.082,.103,1.363),
+                (1.07,.145,.133,1.202),(1.36,.131,.176,1.087),(1.563,.091,.123,.941)],14)
+        for j in range(7):
+            x=(j-3)*.036
+            profile(mane if j%3 else "4e3129",x,0,0,[(.41+.092*cos(j*2.371),.008,.006,1.422),
+               (.654,.034,.054,1.42),(1.083,.045,.096,1.301),(1.399,.036,.072,1.098)],11)
     for s in [-1,1]:
         for t in [-1,1]:
             x,y = s*.235,t*.587
@@ -373,11 +481,13 @@ with at(-4,-14,0), group("Horse"):
             knee=y+(.202 if not front else -.068)
             label=("Fore" if front else "Hind")+("R" if s>0 else "L")
             with group(label,(x,y,1.334),"Horse"):
-                rod(coat,(x,y,1.363),(x,knee,.673),.179,.081,9)
+                profile(coat,x,0,0,[(.66,.083,.083,knee),(.83,.093,.127,knee),
+                        (1.049,.145,.195,y),(1.27,.161,.198,y),(1.365,.142,.16,y)],14)
                 ball(coat,x,y+(0 if front else .025),1.128,.179,.224,.304,10)
                 ball(shade,x,knee,.673,.097,.107,.099,9)
                 with group(label+"Knee",(x,knee,.666),label):
-                    rod(shade,(x,knee,.679),(x,y+.056,.204),.076,.055,8)
+                    profile(shade,x,0,0,[(.166,.062,.065,y+.06),(.244,.067,.076,y+.046),
+                      (.343,.047,.053,y+.029),(.591,.061,.068,knee),(.68,.081,.088,knee)],14)
                     rod("e1c7a2",(x,y+.056,.247),(x,y,.115),.062,.081)
                     ball("322628",x,y-.029,.072,.094,.144,.082,9)
 
@@ -395,8 +505,14 @@ with at(0,-15,0), group("Walker"):
     for j in range(3):
         ball(gold,.05,-.235,1.04+j*.086,.023)
     ball(scarf,0,0,1.353,.33,.278,.109,14)
+    for s in [-1,1]:
+        wire("713d2e",[(.213*s,.235,1.213),(.245*s,.134,1.336),(.224*s,-.105,1.305),
+                (.205*s,-.175,1.202),(.177*s,-.192,.924)],.024)
+        box(gold,.205*s,-.177,1.171,.055,.022,.046)
+        box("d4a667",.167*s,-.194,.904,.14,.024,.026,s*.18)
     # Wind-blown scarf and a tiny canvas pack.
     box("ac5d39",0,.212,1.07,.424,.157,.434)
+    ball(dark,0,.295,1.235,.18,.027,.048,12)
     ball("d69456",0,.27,1.207,.227,.075,.126,12)
     for s in [-1,1]:
         box(dark,s*.118,.301,1.065,.036,.045,.406)
@@ -407,19 +523,38 @@ with at(0,-15,0), group("Walker"):
         rod(fleece,(.436,.699,1.281),(.455,.743,1.3),.078)
     with group("Head",(0,0,1.42),"Walker"):
         ball("443038",0,.015,1.599,.258,.254,.262,16)
-        ball(skin,0,-.053,1.562,.234,.226,.227,16)
+        orb(skin,0,-.053,1.562,.234,.226,.227,24,12)
+        ball(skin,0,-.273,1.534,.026,.019,.019,12)
+        for j in range(9):
+            a=(j-4)*.26
+            orb("443038",.221*sin(a),-.043-.203*cos(a),1.725+.017*sin(j*.94),
+                .059,.045,.069,11,7)
+        with group("Eyes",(0,-.265,1.576),"Head"):
+            for s in [-1,1]:
+                orb("6b3f2b",s*.091,-.257,1.576,.035,.017,.044,14,8)
+                orb("261f2a",s*.091,-.269,1.582,.024,.012,.034,14,8)
+                ball("fff5e6",s*.091-.009,-.281,1.597,.008)
+                ball("ffdc99",s*.091+.009,-.28,1.566,.004)
         for s in [-1,1]:
-            ball(coals,.094*s,-.256,1.589,.027,.02,.038)
-            ball("fff8dd",.098*s,-.273,1.602,.007)
+            wire("623f32",[(s*.058,-.264,1.639),(s*.086,-.257,1.65),(s*.121,-.238,1.644)],.008)
+            for j in range(3):
+                orb("d57554",(.118+j*.013)*s,-.247+j*.008,1.52+.011*sin(j*2),.004,n=6,bands=4)
             ball("ee9477",.143*s,-.225,1.526,.047,.018,.024)
             ball(fleece,.231*s,-.012,1.552,.061,.127,.106)
-        wire("9c4936",[(-.055,-.263,1.484),(0,-.268,1.463),(.055,-.263,1.484)],.01)
-        ball(scarf,0,.021,1.797,.282,.275,.232,16)
-        profile(scarf,0,0,1.682,[(0,.277),(.048,.286),(.123,.279)],18)
-        for j in range(14):
-            a=tau*j/14
-            ball(fleece,.285*cos(a),.285*sin(a),1.75,.019,.019,.03,6)
-        ball(fleece,0,.083,2.029,.105,.102,.099,11)
+        wire("8f372d",[(i*.013,-.262+.00041*i*i,1.467+.00116*i*i) for i in range(-4,5)],.0065)
+        with group("Cap",(0,0,1.696),"Head"):
+            orb(scarf,0,.021,1.797,.282,.275,.232,24,10)
+            profile(scarf,0,0,1.682,[(0,.266),(.012,.284),(.048,.289),(.119,.28),(.127,.273)],30)
+            for h in [1.702,1.788]:torus("e6b782",0,0,h,.283,.006,25)
+            for j in range(22):
+                a=tau*j/22
+                with at(0,0,0,a):
+                    wire(fleece,[(-.025,-.286,1.746),(0,-.292,1.773),(.025,-.286,1.746),
+                            (0,-.292,1.716),(-.025,-.286,1.746)],.006)
+            orb(fleece,0,.083,2.029,.105,.102,.099,14,9)
+            for j in range(10):
+                a=tau*j/10
+                ball(fleece,.072*cos(a),.084+.072*sin(a),2.027+.041*cos(j*2),.039,n=7)
     for s in [-1,1]:
         side="R" if s>0 else "L"
         with group("Arm"+side,(s*.277,0,1.242),"Walker"):
@@ -437,75 +572,67 @@ with at(0,-15,0), group("Walker"):
                 ball("573e34",s*.15,-.063,.105,.126,.192,.112)
                 ball(coals,s*.15,-.068,.038,.128,.202,.045)
 
-# Playable inn interior, centred on the same axes as its exterior.
-with at(14,-22,0), group("Hearth"):
-    for i in range(29):
-        box(pick([bark,wood,"Timber/774334"]),0,-3.5+i*.25,-.058,8.05,.247,.108)
-    for s in [-1,1]:
-        for j in range(13):
-            rod(bark,(-4,s*3.58,.128+j*.29),(4,s*3.58,.128+j*.29),.156,n=8)
-            rod(wood,(s*4.04,-3.6,.128+j*.29),(s*4.04,3.6,.128+j*.29),.156,n=8)
-        with at(s*3.865,0,0,-s*pi/2):
-            pane(.47,0,1.84,1.76,1.32)
-        rod(dark,(s*2.67,-3.52,2.96),(s*2.67,3.52,2.96),.155)
-        lantern(s*2.68,1.88,2.5,.62)
-    box(dark,0,0,3.58,8.12,7.34,.23)
-    for y in [-2.8,0,2.8]:
-        rod(wood,(-4,y,3.23),(4,y,3.23),.17)
-    box("274353",0,-3.322,1.201,1.97,.15,2.406)
-    box(window,0,-3.215,1.85,.81,.054,.59)
-    box(dark,0,-3.163,1.85,.047,.063,.61)
-    ball(gold,.632,-3.167,.984,.067)
-    # Woven rug with stepped diamonds.
-    box("943b31",0,0,.01,4.47,4.01,.02)
-    for i in [-1,1]:
-        for d in [1.88,1.79]:
-            box("d69654",0,d*i,.024,4.43,.035,.015)
-            box("d69654",(d+.24)*i,0,.024,.035,4.01,.015)
-        for j in range(-5,6):
-            box("e8b364",j*.345,1.56*i,.028,.194,.194,.014,pi/4)
-            box("5d3844",j*.345,1.56*i,.037,.114,.114,.014,pi/4)
-    # Cast iron stove, flue, kettle and stacked kindling.
-    with at(-2.45,2.44,0):
-        box("29303b",0,0,.72,1.123,1,1.197)
-        box(steel,0,0,1.36,1.245,1.139,.09)
-        rod(steel,(0,.26,1.3),(0,.26,3.66),.15,n=12)
-        box("Ember/ff6026",0,-.51,.729,.81,.063,.698)
-        for i in range(-2,3):
-            rod(steel,(i*.144,-.549,.342),(i*.144,-.549,1.12),.016)
-        for i in range(4):
-            for j in range(5-i):
-                x=.89+j*.202+i*.101
-                z=.107+i*.178
-                rod(wood,(x,.28,z),(x,-.338,z),.113)
-                rod(trim,(x,-.33,z),(x,-.36,z),.086)
-        profile("557685",.04,-.18,1.4,[(0,.155),(.093,.227),(.26,.185),(.282,.135)],16)
-        wire(steel,[(.04+.21*cos(i*pi/9),-.18,1.59+.289*sin(i*pi/9)) for i in range(10)],.022)
-        rod("657d87",(.193,-.18,1.54),(.375,-.18,1.689),.076,.036)
-    # The table with a pot of tea and bread.
-    for x in [-.78,.78]:
-        for y in [.21,1.05]:
-            box(dark,x,y,.37,.127,.127,.74)
-    box(wood,0,.63,.754,1.96,1.19,.108)
-    for s in [-1,1]:
-        profile("f5e1b0",s*.52,.41,.811,[(0,.08),(.144,.153),(.15,.141),(.075,.091)],16)
-        rod("cc935c",(s*.52,.41,.932),(s*.52,.41,.942),.135,n=16)
-    ball("e8be77",0,.83,.851,.373,.27,.057,14)
-    for i in [-1,0,1]:
-        ball("da893f",i*.178,.83,.916,.101,.154,.076)
-    # Spools of wool, already woven samples and two little stools.
-    with at(2.73,2.06,0):
-        box(dark,0,0,.443,1.94,.78,.886)
-        box(trim,0,0,.908,2.04,.858,.094)
-        for j,c in enumerate(["b73725","237473","e2a355","835069"]):
-            x=-.65+j*.416
-            rod(wood,(x,0,.953),(x,0,1.37),.053)
-            rod(c,(x,0,.976),(x,0,1.314),.146,n=14)
-            box(c,x,-.431,.576,.289,.042,.623)
-            for y in [.39,.66]:
-                box(gold,x,-.462,y,.141,.039,.141)
-    for x in [-1.41,1.41]:
-        rod(bark,(x,.55,.01),(x,.55,.391),.223,n=10)
-        rod("8f3728",(x,.55,.391),(x,.55,.462),.303,n=12)
+from lodge import room, tools, bakery
+room(lantern)
+tools()
+bakery()
+
+# The Haden floor and balustrade respect the exact walking surface, two
+# side approaches and the open central gap used by the photograph.
+from lodge import board
+
+def lookout():
+    with at(39,0,0),group("Lookout"):
+        ink="Wood/523129"
+        planks=["Wood/996139","Wood/9d5b3c","Wood/ab7041","Wood/b67446"]
+        board(ink,0,0,-.146,14.016,7.02,.112)
+        for j in range(23):
+            y=(j-11)*7/23
+            split=2.18*sin(j*3.23)+.79*cos(j*1.266)
+            for a,b in [(-6.986,split),(split,6.986)]:
+                board(planks[(j+int(b))%4],(a+b)/2,y,-.052,b-a-.013,7/23-.009,.103,.018,2)
+                for x in [a+.093,b-.093]:
+                    rod("Metal/584637",(x,y,-.007),(x,y,.002),.018,n=7)
+        for s in [-1,1]:
+            board(ink,0,3.42*s,-.041,14.051,.16,.158)
+            for i in range(18):
+                x=s*(2.364+i*.247)
+                ball(snow,x,-3.229,.004,.351,u(.179,.358),u(.067,.171))
+            for i in range(18):
+                ball(snow,u(-6.847,6.847),3.309,.012,.496,u(.112,.297),u(.051,.116),8)
+            # Each lantern above the railing is fixed to its own cantilever.
+            with at(2*s,-3,0):
+                rod(ink,(0,0,-.031),(0,0,2.391),.103,.094,10)
+                rod(trim,(0,0,1.538),(s*.429,0,2.113),.05,n=8)
+                rod(wood,(-s*.14,0,2.134),(s*.906,0,2.134),.08,n=8)
+                for h in [.178,.252,1.108,1.415,1.463,2.279]:
+                    rod(gold,(0,0,h),(0,0,h+.043),.111,n=10)
+                ball(snow,0,0,2.414,.171,.163,.136)
+                ball(snow,s*.45,0,2.209,.619,.125,.085)
+                lantern(s*.691,.033,1.753,.758)
+                rod(red,(-s*.01,0,.509),(-s*.01,0,.784),.111,n=10)
+            for v in [-3,3]:
+                for j in [2,4,6]:
+                    x=s*j
+                    if v>0 or j!=2:
+                        rod(ink,(x,v,-.021),(x,v,1.11),.093,n=9)
+                        rod(trim,(x,v,1.067),(x,v,1.193),.115,n=9)
+                        ball(snow,x,v,1.211,.155,.143,.088)
+                    if j==2 and v<0: continue
+                    a,b=s*(j-2),x
+                    for h in [.322,.973]:
+                        board(ink,(a+b)/2,v,h,2.038,.115,.111,.017,2)
+                    board(snow,(a+b)/2,v,1.057,2.056,.141,.078,.024,2)
+                    for i in range(1,5):
+                        cx=a+s*.4*i
+                        rod(bark,(cx,v,.37),(cx,v,.933),.035,n=7)
+                        rod(gold,(cx,v,.561),(cx,v,.697),.048,n=7)
+                    if v<0:
+                        p=[(a+.25*s*i,v+.094,.946-.183*sin(pi*i/8)) for i in range(9)]
+                        wire("302824",p,.013)
+                        for x,y,z in p[1:-1]:
+                            ball("Fairy/ffcd60",x,y,z-.017,.033,.034,.046,8)
+
+lookout()
 
 export(HERE, "valley", ROOT / "public" / "places" / "hemu")

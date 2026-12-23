@@ -1,7 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { meshIn } from "./art.mjs";
-import { glowTexture } from "./weather.mjs";
+import { meshIn, texture } from "./art.mjs";
 import { ground, mix } from "./valley.mjs";
 
 export const horseColours = [
@@ -16,7 +15,7 @@ export const threads = [
   ["葡萄紫|Plum", 0x92557a],
 ];
 
-function joints(root) {
+export function joints(root) {
   const parts = {};
   root.traverse((o) => {
     if (o.name) parts[o.name] = o;
@@ -24,12 +23,15 @@ function joints(root) {
   return parts;
 }
 
-function tint(model, name, base) {
+export function tint(model, name, base) {
+  return fabric(model, name, base).color;
+}
+export function fabric(model, name, base) {
   const mat = new T.MeshLambertMaterial({ vertexColors: false, color: base });
   model.traverse((o) => {
     if (o.isMesh && o.material.name === name) o.material = mat;
   });
-  return mat.color;
+  return mat;
 }
 
 export function shadow(parent, radius = 1) {
@@ -38,7 +40,21 @@ export function shadow(parent, radius = 1) {
     new T.PlaneGeometry(2 * radius, 1.36 * radius),
     new T.MeshBasicMaterial({
       color: 0x263454,
-      map: glowTexture(),
+      map: texture(64, 64, (ctx) => {
+        const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        // Broad contact patch under shoes and paws, feathered at the edge.
+        for (const [p, a] of [
+          [0, 1],
+          [0.28, 0.905],
+          [0.51, 0.53],
+          [0.78, 0.102],
+          [1, 0],
+        ]) {
+          gradient.addColorStop(p, "rgba(255,255,255," + a + ")");
+        }
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 64, 64);
+      }),
       transparent: true,
       opacity: 0.64,
       depthWrite: false,
@@ -87,6 +103,7 @@ export function walker(kit, outfit) {
     body.position.y = (ride ? 0.978 : skis ? -0.09 : 0) + bob * (ride ? 0.82 : 1);
     body.rotation.set(torsoPitch(skis, ride, gain), 0, lean * 0.32 + stride * 0.029);
     p.Head.rotation.set(-body.rotation.x + 0.041 * Math.sin(t * 1.9), 0.09 * Math.sin(t * 0.93), 0);
+    p.Eyes.scale.y = t % 4.6 < 0.127 ? 0.09 : 1;
     p.Scarf.rotation.set(gain * 0.44, 0.14 * Math.cos(t * 4), Math.sin(t * 3) * 0.09);
     h.Tail.rotation.x = 0.15 * Math.sin(t * 2) + gain * 0.35;
     h.Tail.rotation.z = 0.16 * Math.sin(t * 2.7);
@@ -123,7 +140,7 @@ export function walker(kit, outfit) {
       hk.rotation.x = -Math.max(0, -Math.cos(phase + 0.38)) * 0.65 * gain;
     }
   }
-  return { group, body, horse, animate, hair, saddle };
+  return { group, body, horse, animate, hair, saddle, skeleton: p };
 }
 function torsoPitch(skis, ride, gain) {
   return skis ? 0.22 : ride ? 0.043 : 0.087 * gain;
@@ -199,4 +216,26 @@ export function stableHorses(root, kit) {
     foot.scale.y = 1.28;
     return horse;
   });
+}
+
+// Palm centre is the grip. The sleeve points towards the player's elbow, so
+// the thumb and wool cuff can turn with the tool without a loose wrist.
+export function mitten(parent, kit, direction, roll = 0, scale = 0.83) {
+  const hand = new T.Group(),
+    glove = kit.parts.Mitten.clone();
+  glove.position.y = 0.24;
+  hand.add(glove);
+  const sleeve = new T.MeshLambertMaterial({ color: 0x234e6c });
+  meshIn(hand, new T.CylinderGeometry(0.22, 0.129, 3.12, 16), sleeve, 0, 1.795, 0, false);
+  const trim = new T.MeshStandardMaterial({ color: 0xe8bf71, roughness: 0.693 });
+  for (const h of [0.29, 0.342])
+    meshIn(hand, new T.CylinderGeometry(0.138, 0.138, 0.016, 16), trim, 0, h, 0, false);
+  hand.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...direction).normalize());
+  hand.rotateY(roll);
+  hand.scale.setScalar(scale);
+  hand.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
+  parent.add(hand);
+  return hand;
 }

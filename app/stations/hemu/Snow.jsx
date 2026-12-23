@@ -1,99 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Crosshair, Hand, RotateCcw, Shield, Snowflake } from "lucide-react";
-import { Panel, Swatches } from "./Controls.jsx";
-import { clamp } from "./valley.mjs";
-
-function Roll({ tr, book, api, save, close, note, back }) {
-  const [colour, pick] = useState(book.snowman?.colour ?? 0);
-  const [hat, wear] = useState(book.snowman?.hat ?? 0);
-  const [amount, roll] = useState(0);
-  const last = useRef(null);
-  useEffect(() => {
-    api.current.roll({ colour, hat, amount });
-  }, [api, colour, hat, amount]);
-  useEffect(() => {
-    const game = api.current;
-    return () => game.roll(null);
-  }, [api]);
-  const done = amount >= 2;
-  function finish() {
-    save("snow", { snowman: { colour, hat } });
-    api.current.cue("win");
-    note("团圆雪人留在空地，随时能回来找它|Your snow friend will stay here");
-    close();
-  }
-  return (
-    <div className="hem-immersive">
-      <div className="hem-scene-top">
-        <button onClick={back}>
-          <ArrowLeft />
-          {tr("回空地|Back")}
-        </button>
-      </div>
-      <div className="hem-dock hem-paper">
-        <h3>
-          {tr(
-            done
-              ? "穿戴好过新年|Dress for New Year"
-              : amount < 1
-                ? "先滚一个大雪球|Roll a big snowball"
-                : "再滚一个小脑袋|Roll a little head",
-          )}
-        </h3>
-        {!done ? (
-          <>
-            <p>
-              {tr("在雪道上来回滑动，或用下面的按钮滚球。|Swipe back and forth on the strip or use the button.")}
-            </p>
-            <div
-              className="hem-roll"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                last.current = e.clientX;
-              }}
-              onPointerMove={(e) => {
-                if (last.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                const d = Math.abs(last.current - e.clientX) / e.currentTarget.clientWidth;
-                last.current = e.clientX;
-                roll((n) => clamp(n + d * 0.59, 0, 2));
-              }}
-              onLostPointerCapture={() => {
-                last.current = null;
-              }}
-            >
-              <i style={{ left: (amount < 1 ? amount : 2 - amount) * 83 + "%" }} />
-              <b>{Math.round(amount * 50)}%</b>
-            </div>
-            <button
-              className="hem-plain"
-              onClick={() => {
-                roll(Math.min(2, amount + 0.334));
-                api.current.cue("snow");
-              }}
-            >
-              <Snowflake />
-              {tr("滚一滚|Roll")}
-            </button>
-          </>
-        ) : (
-          <>
-            <Swatches tr={tr} value={colour} change={pick} />
-            <div className="hem-options">
-              {["绒球帽|Pom-pom", "小礼帽|Top hat"].map((s, i) => (
-                <button key={s} aria-pressed={hat === i} onClick={() => wear(i)}>
-                  {tr(s)}
-                </button>
-              ))}
-            </div>
-            <button className="hem-red" onClick={finish}>
-              {tr("系好围巾|Tie the scarf")}
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
+import { ArrowLeft, Crosshair, Shield } from "lucide-react";
+import Hands from "./Hands.jsx";
+import { meadow } from "./meadow.mjs";
 
 function Fight({ api, tr, book, save, back, close }) {
   const [match, set] = useState({ score: [0, 0] });
@@ -102,6 +10,7 @@ function Fight({ api, tr, book, save, back, close }) {
   useEffect(() => {
     finished.current = false;
     const game = api.current;
+    if (!game) return;
     game.match(set);
     return () => game.match(null);
   }, [api, round]);
@@ -114,36 +23,34 @@ function Fight({ api, tr, book, save, back, close }) {
   }, [book, done, save, you]);
   if (done)
     return (
-      <Panel
-        title={tr(you >= 3 ? "你先命中三球！|Three hits for you!" : "多多赢了这一局|Duoduo won this round")}
-        {...{ tr, close }}
-      >
-        <div className="hem-figures">
-          <div>
-            <b>{you}</b>
-            {tr("你|You")}
-          </div>
-          <div>
-            <b>{rival}</b>
-            {tr("多多|Duoduo")}
-          </div>
-        </div>
-        <div className="hem-row">
-          <button className="hem-plain" onClick={back}>
+      <div className="hem-immersive">
+        <div className="hem-scene-top">
+          <button onClick={back}>
+            <ArrowLeft />
             {tr("回空地|Meadow")}
           </button>
-          <button
-            className="hem-red"
-            onClick={() => {
-              set({ score: [0, 0] });
-              next((n) => n + 1);
-            }}
-          >
-            <RotateCcw />
-            {tr("再来一局|Again")}
-          </button>
+          <b>
+            {tr("你|You")} {you}　·　{rival} {tr("多多|Duoduo")}
+          </b>
         </div>
-      </Panel>
+        <div className="hem-cue">
+          <div className="hem-line">
+            {tr(you >= 3 ? "你先命中三球！|Three hits for you!" : "多多赢了这一局|Duoduo won this round")}
+          </div>
+          <div className="hem-action-row">
+            <button onClick={close}>{tr("回村|Return")}</button>
+            <button
+              aria-pressed="true"
+              onClick={() => {
+                set({ score: [0, 0] });
+                next((n) => n + 1);
+              }}
+            >
+              {tr("再来一局|Again")}
+            </button>
+          </div>
+        </div>
+      </div>
     );
   const message = match.duck
     ? "躲好啦！|In cover"
@@ -194,31 +101,7 @@ function Fight({ api, tr, book, save, back, close }) {
   );
 }
 export default function Snow(props) {
-  const { tr, book, close } = props;
-  const [mode, go] = useState(null);
-  const back = () => go(null);
-  if (mode === "roll") return <Roll {...props} back={back} />;
-  if (mode === "fight") return <Fight {...props} back={back} />;
-  return (
-    <Panel
-      tr={tr}
-      title={tr("雪人空地|Snow meadow")}
-      tag={tr("邻家伙伴 · 多多|Duoduo · neighbour")}
-      close={close}
-    >
-      <p>
-        {tr(
-          "这里雪厚，够堆好几个雪人。来和我打一场？我起手的时候，躲到雪堆后面。|Plenty of snow here! Up for a snowball fight? Duck behind the drift when I throw.",
-        )}
-      </p>
-      <button className="hem-plain" onClick={() => go("roll")}>
-        <Snowflake />
-        {tr(book.snowman ? "重堆一个雪人|Rebuild snow friend" : "堆个团圆雪人|Build a snow friend")}
-      </button>
-      <button className="hem-red" onClick={() => go("fight")}>
-        <Hand />
-        {tr("来打雪仗|Snowball fight")}
-      </button>
-    </Panel>
-  );
+  const [mode, go] = useState("field");
+  if (mode === "fight") return <Fight {...props} back={() => go("field")} />;
+  return <Hands {...props} game={meadow} action={go} />;
 }

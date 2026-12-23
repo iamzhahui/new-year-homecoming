@@ -1,0 +1,147 @@
+.lakeview {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  touch-action: none;
+  user-select: none;
+  color: #fff5d9;
+  background: #15373e;
+}
+.lakeview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.lakeview button,
+.lakeMsg small {
+  color: inherit;
+  background: #123535de;
+  border: 1px solid #ffdd9380;
+  box-shadow: 0 2px 9px #10272422;
+  backdrop-filter: blur(8px);
+  border-radius: 14px;
+  padding: 0 15px;
+  font-size: 14px;
+}
+.lakeview button:active,
+.lakeview button:hover {
+  background: #89361f;
+}
+.lakebar,
+.lakeKeys,
+.lakeMsg {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.lakebar {
+  top: max(12px, env(safe-area-inset-top));
+  width: 96%;
+}
+.lakebar button:nth-child(2) {
+  margin-right: auto;
+}
+.lakeKeys {
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+.lakeKeys button {
+  padding: 0;
+  width: 46px;
+  font-size: 22px;
+  touch-action: none;
+}
+.lakeMsg {
+  bottom: 90px;
+}
+.lakeMsg small {
+  padding: 8px 13px;
+}
+.lakeview .lakeMini {
+  position: absolute;
+  top: 74px;
+  right: 2%;
+  display: block;
+  width: clamp(110px, 14vw, 190px);
+  padding: 6px;
+  background: #112b2da6;
+}
+.lakeChart {
+  position: absolute;
+  top: 72px;
+  bottom: 12px;
+  right: 2%;
+  width: min(390px, 96%);
+  padding: 18px;
+  background: #112e30ed;
+  border-radius: 18px;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.lakeChart svg {
+  width: 100%;
+  max-height: 38vh;
+}
+.lakeChart > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.lakeChart button {
+  font-size: 13px;
+  padding: 0 4px;
+}
+@media (max-width: 560px) {
+  .lakebar,
+  .lakeKeys {
+    gap: 4px;
+  }
+  .lakebar button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .lakeKeys button {
+    width: 42px;
+  }
+  .lakeMsg button {
+    padding: 0 9px;
+  }
+}
+.lakeview .lakeMini svg {
+  width: 100%;
+  display: block;
+}
+.lakeview .lakeMini {
+  max-width: 158px;
+}
+.lakeview .greeting {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px;
+  background: #47231ede;
+  color: #ffdfab;
+  border-radius: 12px;
+  width: max-content;
+  max-width: 85%;
+}
+.lakeview .lakebar button:hover,
+.lakeview .lakeKeys button:hover {
+  transform: none;
+}
+@media (max-width: 540px) {
+  .lakeview .lakeMini {
+    width: 96px;
+  }
+  .lakeMsg {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 96%;
+  }
+}

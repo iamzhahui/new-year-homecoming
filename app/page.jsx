@@ -14,6 +14,7 @@ import {
   Copy,
   MapPin,
 } from "lucide-react";
+import "./festival.css";
 import World from "./World";
 import Hangzhou from "./Hangzhou";
 import Roam from "./Roam";
@@ -154,7 +155,7 @@ function Flight({ from, to, done, still }) {
             " Q" +
             (x + a) * 5 +
             " " +
-            (Math.min(y, b) * 10 - 290) +
+            Math.max(25,Math.min(y,b)*10-210) +
             " " +
             a * 10 +
             " " +
@@ -171,6 +172,12 @@ function Flight({ from, to, done, still }) {
       </div>
     </>
   );
+}
+function Countdown({tr}){
+ const [now,set]=useState(0)
+ useEffect(()=>{set(Date.now());const id=setInterval(()=>set(Date.now()),1000);return()=>clearInterval(id)},[])
+ const sec=Math.max(0,Math.floor((Date.parse("2027-02-06T00:00:00+08:00")-now)/1000))
+ return <div className="springtime">{!now?'丁未 · 2027':sec===0?tr("新春快乐|Happy New Year"): <>{tr("距春节 |New Year in ")}<b>{Math.floor(sec/86400)}</b>{tr(" 天 | days ")}{[sec/3600%24,sec/60%60,sec%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')}</>}</div>
 }
 export default function Page() {
   const [walking,walkTo]=useState(null)
@@ -193,20 +200,11 @@ export default function Page() {
     [copied, Y] = useState(false),
     [incoming, I] = useState(null);
   const [vertical, V] = useState(false);
-  const [showAtlas, setShowAtlas] = useState(false);
+  const [origin,setOrigin]=useState(-1);
   const [hangzhouTour, setHangzhouTour] = useState(false);
   const [walk, setWalk] = useState(0), [seat, setSeat] = useState(""), [busy, setBusy] = useState(false);
   const clickGate = useRef(false);
-  const points = vertical
-    ? [
-        [73, 69],
-        [23, 66],
-        [50, 47],
-        [20, 32],
-        [49, 85],
-        [80, 32],
-      ]
-    : stops;
+  const points=vertical?[[72,66],[76,53],[51,42],[21,35],[42,94],[80,34],[75,81],[25,57],[24,77]]:[[83,57],[58,60],[60,38],[20,36],[29,93],[83,29],[75,82],[33,63],[48,84]];
   useEffect(() => {
     if (/^(?:d-)?[0-9a-f]{32}$/.test(new URLSearchParams(location.search).get("westLakeRoom") || "")) setHangzhouTour(true);
   }, []);
@@ -326,66 +324,12 @@ export default function Page() {
   );
   return (
     <main className={still ? "still" : ""}>
-      {hangzhouTour ? <Hangzhou {...{en,still,mute}} onPier={()=>{setHangzhouTour(false);go(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
-        <div className={"atlas " + (!showAtlas && dest < 0 ? "atlas-home" : "")}>
-          <div className="brand">
-            <h1>年到万家</h1>
-            <small>A Thousand New Year Lights</small>
-          </div>
-          {!showAtlas && dest < 0 ? (
-            <div className="journey-home">
-              <header className="journey-intro">
-                <div>
-                  <h2>{tr("九站春节路线|Nine New Year stops")}</h2>
-                  <p>{tr("从西湖码头出发，慢慢把年味带回家。|Start at the West Lake pier and bring the New Year home.")}</p>
-                </div>
-                <button onClick={() => setShowAtlas(true)}><Map />{tr("看巡游地图|Open the atlas")}</button>
-              </header>
-              <ul className="journey-stops">
-                {newYearStops.map(({ id, name, headline, live, status, feature }) => (
-                  <li key={id} className={id === "hangzhou" ? "journey-west" : ""}>
-                    <div>
-                      <small>{tr(status)}</small>
-                      <h3>{tr(name)}</h3>
-                      <p>{tr(headline)}</p>
-                    </div>
-                    {live !== null ? (
-                      <button onClick={() => launchStation(live)}>{tr(feature)}</button>
-                    ) : <span className="journey-planned">{tr(feature)}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : stops.map(([, , name], i) => (
-            <button
-              disabled={dest >= 0}
-              key={i}
-              className={"pin " + (last === i ? "active" : "")}
-              style={{ left: points[i][0] + "%", top: points[i][1] + "%" }}
-              onClick={() => launchStation(i)}
-            >
-              {book & (1 << i) ? <Check /> : <MapPin fill="#bd3020" color="#fff5dc" />}
-              {tr(name)}
-            </button>
-          ))}
-          {dest >= 0 && (
-            <Flight
-              from={last < 0 || last === dest ? [50, 94] : points[last]}
-              to={points[dest]}
-              still={still}
-              done={() => {
-                C(dest);
-                L(dest);
-                D(-1);
-              }}
-            />
-          )}
-          {showAtlas && dest < 0 && <button className="west-itinerary" onClick={() => setShowAtlas(false)}>{tr("返回九站首页|Back to all nine stops")}</button>}
-          {(showAtlas || dest >= 0) && <div className="hint">
-            {dest >= 0
-              ? tr("飞往 |Flying to ") + tr(stops[dest][2])
-              : tr("地图保留已有的六个试玩入口|This map shows the six current demos")}
-          </div>}
+      {hangzhouTour ? <Hangzhou {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
+        <div className="festival">
+          <header><h1>年到万家</h1><Countdown tr={tr}/></header>
+          {newYearStops.map(({name,id,headline},i)=><button className="citySeal" key={id} title={tr(headline)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
+          <MapPin size={16} fill="#b32816"/>{tr(name)}</button>)}
+          {dest>=0&&<><Flight from={origin<0||origin===dest?[9,77]:points[origin]} to={points[dest]} still={still} done={()=>{setOrigin(dest);D(-1);launchStation(dest)}}/><div className="airlabel">{tr("飞往 |Flying to ")}{tr(newYearStops[dest].name)}</div></>}
         </div>
       ) : (
         <>
@@ -398,7 +342,7 @@ export default function Page() {
               onClick={() => {
                 F(0);
                 C(-1);
-                setShowAtlas(false);
+
                 history.replaceState(null, "", location.pathname);
               }}
             >
@@ -532,18 +476,18 @@ export default function Page() {
         </>
       )}
 
-      <nav>
-        <button onClick={() => P("book")}>
+      {!hangzhouTour&&<nav>
+        {city>=0&&<button onClick={() => P("book")}>
           <Stamp />
           <span aria-label={tr("旧版旅程印章|Original journey stamps")}>{book.toString(2).split("1").length - 1}/{stops.length}</span>
-        </button>
+        </button>}
         <button onClick={() => P("room")}>
           <Users />
           {tr(room ? "同游中|Together" : "邀好友|Invite")}
         </button>
         <button onClick={() => E(!en)}>{en ? "中" : "EN"}</button>
         {button("设置|Settings", <Settings2 />, () => P("settings"))}
-      </nav>
+      </nav>}
       {error && room && (
         <div className="warning">
           {tr("同步失败，请稍后重试|Sync failed, retry shortly")}
@@ -622,7 +566,7 @@ export default function Page() {
                 ))}
                 <p>
                   {tr(
-                    "拖动画面转动视角，双击复位。各站光照跟随北京时间。|Drag to look around. Double tap to reset. Lighting follows Beijing time.",
+                    "杭州按北京时间与当地日出日落自动变光。减少闪动会关闭西湖烟花。|West Lake follows local sunrise and sunset. Reduce motion disables its fireworks.",
                   )}
                 </p>
               </>

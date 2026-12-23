@@ -5,13 +5,13 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HANGZHOU_ASSETS, HANGZHOU_ASSET_VERSION } from "./hangzhou-scenes.mjs";
 
-const PALETTES = [
+export const PALETTES = [
   ["#a2b6c0", "#d1cabb", "#e9d2b2", "#374e55", 1.65, 1.1, [-30,45,26]],
   ["#829da9", "#c7d6d1", "#fff5dd", "#4d6266", 2.1, 1.35, [-25,58,26]],
   ["#635f72", "#d3a581", "#ffc188", "#3a424f", 1.9, .91, [-50,20,-30]],
   ["#263953", "#516378", "#c9daee", "#394c61", 1.22, 1.06, [25,35,-45]],
 ];
-function sky(scene, top, horizon, phase, place) {
+export function sky(scene, top, horizon, phase, place) {
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false,
     uniforms: { top: { value: new T.Color(top) }, horizon: { value: new T.Color(horizon) }, dusk:{value:phase===2?1:0}, night:{value:phase===3?1:0}, moon:{value:phase===3&&place==="autumn-moon"?1:0} },
@@ -43,7 +43,7 @@ function sky(scene, top, horizon, phase, place) {
   dome.renderOrder = -9; scene.add(dome);
   return dome;
 }
-function lake(scene, phase, reflections) {
+export function lake(scene, phase, reflections) {
   const p = PALETTES[phase];
   const shader = {
     uniforms: {

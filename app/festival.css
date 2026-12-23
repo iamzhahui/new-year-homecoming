@@ -1,0 +1,119 @@
+.festival {
+  position: absolute;
+  inset: 0;
+  background: url("/festival.png") center/100% 100%;
+  overflow: hidden;
+}
+.festival header {
+  position: absolute;
+  top: 3%;
+  left: 4%;
+  text-align: center;
+  color: #821f13;
+}
+.festival h1 {
+  margin: 0;
+  font:
+    900 clamp(32px, 4.6vw, 86px)/1.12 "Songti SC",
+    serif;
+  letter-spacing: 0.09em;
+  text-shadow: 0 2px 5px #ffedb9;
+}
+.springtime {
+  font: 600 clamp(13px, 1.24vw, 22px)/1.6 system-ui;
+  font-variant-numeric: tabular-nums;
+  background: #fff1cad9;
+  border-radius: 6px;
+  margin-top: 0.4em;
+  padding: 0 9px;
+}
+.citySeal {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffda89;
+  background: linear-gradient(#be3724, #801b10);
+  border-radius: 5px;
+  color: #fff3cd;
+  font:
+    bold clamp(14px, 1.28vw, 27px) "Songti SC",
+    serif;
+  box-shadow:
+    0 4px 9px #47190870,
+    inset 0 0 0 2px #8b2416;
+  padding: 0 0.9em;
+  min-height: 2.15em;
+  white-space: nowrap;
+  transition: scale 0.2s;
+}
+.citySeal:hover,
+.citySeal:focus-visible {
+  transform: translate(-50%, -50%);
+  scale: 1.09;
+  background: #cc4619;
+}
+.festival .route {
+  filter: drop-shadow(0 0 3px #fff);
+  pointer-events: none;
+}
+.airlabel {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  background: #6b1710ed;
+  color: #ffdf9b;
+  border-radius: 30px;
+}
+.festival + nav {
+  top: 12px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .festival {
+    background-image: url("/festival-phone.png");
+  }
+  .festival header {
+    top: 8%;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .festival h1 {
+    font-size: min(11vw, 6vh);
+  }
+  .citySeal {
+    padding: 0 0.55em;
+    gap: 2px;
+    font-size: 14px;
+    min-height: 32px;
+  }
+  .festival + nav {
+    top: 7px;
+    gap: 5px;
+  }
+  .festival + nav button {
+    min-height: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 530px) {
+  .citySeal {
+    min-height: 28px;
+    font-size: 13px;
+  }
+  .festival header {
+    top: 1%;
+  }
+  .springtime {
+    margin-top: 0;
+  }
+}
+.festival .citySeal:disabled {
+  opacity: 0.82;
+  transform: translate(-50%, -50%);
+}

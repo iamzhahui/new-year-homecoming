@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Lake from "./Lake";
 import HangzhouView from "./HangzhouView";
-import { HANGZHOU_LAKE_REGIONS, westLakePhase } from "./hangzhou-scenes.mjs";
+import { westLakePhase } from "./hangzhou-scenes.mjs";
 import {
   applyHangzhouAction, HANGZHOU_SCENES, HANGZHOU_SEALS_KEY,
   hangzhouControls, hangzhouSealIds, initHangzhouPlay, recordHangzhouSeal,
@@ -59,10 +60,10 @@ function chime(id, state, ref, mute) {
     }
   }catch{}
 }
-export default function Hangzhou({ en, still, mute, onClose, onPier }) {
+export default function Hangzhou({ en, still, mute, low, onClose, onPier }) {
   const [play,setPlay]=useState(null), [status,setStatus]=useState("loading"), [seals,setSeals]=useState([]);
-  const [phase,setPhase]=useState(null), [wish,setWish]=useState(""), [savedWish,setSavedWish]=useState("");
-  const [listenUntil,setListenUntil]=useState(0), [route,setRoute]=useState(""), [photo,setPhoto]=useState("");
+  const [phase,setPhase]=useState(null), [wish,setWish]=useState("");
+  const [listenUntil,setListenUntil]=useState(0), [photo,setPhoto]=useState("");
   const capture=useRef(null);
   const audio=useRef(null), gate=useRef(null), latest=useRef(null), header=useRef(null);
   const [boat,setBoat]=useState(null), [boatMessage,setBoatMessage]=useState(""), [boatBusy,setBoatBusy]=useState(false);
@@ -128,7 +129,7 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
   useEffect(()=>{
     try{
       setSeals(hangzhouSealIds(localStorage.getItem(HANGZHOU_SEALS_KEY)));
-      setSavedWish(localStorage.getItem(WISH_KEY)||"");
+
     }catch{}
     return ()=>{const ctx=audio.current;audio.current=null;if(ctx&&ctx.state!=="closed")ctx.close().catch(()=>{});};
   },[]);
@@ -139,14 +140,17 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
   },[listenUntil]);
   useEffect(()=>{header.current?.focus();},[play?.id]);
   const ui=(z,e)=>en?e:z;
-  function start(id){
+  const [silent,setSilent]=useState(mute)
+  function start(id,quiet=silent){
+    setSilent(quiet)
     const p=westLakePhase();
-    setPhase(p);setStatus("loading");setWish("");setPhoto("");setListenUntil(0);
+    setPhase(p);setStatus("loading");setWish("");if(id==="evening-bell"){try{setWish(localStorage.getItem(WISH_KEY)||"")}catch{}}setPhoto("");setListenUntil(0);
     const s=initHangzhouPlay(id,{phase:PHASE_NAMES[p],findSide:Math.random()<.5?"left":"right"});
     latest.current=s;setPlay(s);
   }
   function leave(){stopBoat();latest.current=null;setPlay(null);setListenUntil(0);}
   function click(id){
+    if(!silent&&id==='row')new Audio('/oar.wav').play().catch(()=>{})
     if (currentBoat.current && latest.current?.id==="three-pools" && ["row","lamp","reset"].includes(id)) {
       boatAction(id);return;
     }
@@ -158,7 +162,7 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
     const next=applyHangzhouAction(current,id==="wish"?{id,value:wish}:id);
     latest.current=next;setPlay(next);
     if(id==="listen"){
-      chime(current.id,current,audio,mute);
+      chime(current.id,current,audio,silent);
       if(current.id==="evening-bell")setListenUntil(Date.now()+2500);
     }
     if(id==="reset")setPhoto("");
@@ -170,7 +174,7 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
         return n;
       });
       if (next.view.wish) {
-        setSavedWish(next.view.wish);
+
         try{localStorage.setItem(WISH_KEY,next.view.wish);}catch{}
       }
     }
@@ -180,6 +184,7 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
     setPhase(n);setStatus("loading");
     const next={...latest.current,phase:PHASE_NAMES[n]};latest.current=next;setPlay(next);
   }
+  useEffect(()=>{if(!play)return;const timer=setInterval(()=>changePhase(westLakePhase()),15000);return()=>clearInterval(timer)},[play,phase])
   const metadata=play && sceneById.get(play.id);
   const view=play?.view ?? {};
   const controls=play?hangzhouControls(play).filter(x=>{
@@ -202,10 +207,10 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
     yaw: play?.id==="twin-peaks"?(view.lens===1?0:view.lens===2?.25:-.22):view.side==="left"?-.28:view.side==="right"?.28:(view.lens===1?.22:view.lens===2?-.33:0),
     walk:view.walk,lens:view.lens,lamp:view.lamp,side:view.side, fog:play?.id==="twin-peaks" && view.fog, paper:view.paper, fish:view.fish, strokes:view.strokes
   };
-  return <section className={"hz-shell "+(play?"hz-in-scene":"hz-atlas")} aria-label={ui("杭州西湖十景","Ten Scenes of West Lake")}>
+  return <><Lake paused={!!play} close={onClose} {...{still,mute,en,start,names,seals,low}}/>{play&&<section className={"hz-shell "+(play?"hz-in-scene":"hz-atlas")} aria-label={ui("杭州西湖十景","Ten Scenes of West Lake")}>
     {play && <HangzhouView id={play.id} phase={phase} adjustment={adjustment} still={still} onStatus={setStatus} captureRef={capture}/>}
     <header className="hz-top">
-      <button onClick={play?leave:onClose}>{play?ui("返回十景","Back to ten scenes"):ui("返回九站","Back to nine stops")}</button>
+      <button onClick={play?leave:onClose}>{play?ui("回到湖边","Resume walk"):ui("返回九站","Back to nine stops")}</button>
       <span className="hz-count">{ui("十景手账","Scene journal")} · {seals.length}/10</span>
       {!play && <button onClick={onPier}>{ui("灯船同游","Lantern boat co-op")}</button>}
     </header>
@@ -213,9 +218,7 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
       <div className="hz-place">
         <p>{metadata.district} · {ui(PHASE_TEXT[phase],"Playtime view")} {phase!==westLakePhase() && " · 观景回放"}</p>
         <h2 tabIndex={-1} ref={header}>{ui(metadata.title,EN.get(play.id))}</h2>
-        <div className="hz-phases" aria-label={ui("观景时段回放","Replay lighting")}>
-          {PHASE_TEXT.map((label,n)=><button key={label} aria-pressed={phase===n} onClick={()=>changePhase(n)}>{ui(label,["AM","Day","Dusk","Night"][n])}</button>)}
-        </div>
+
       </div>
       {status!=="ready" && <div className="hz-load" role="status">{status==="loading"?"正在载入 Blender 场景…":"场景暂时无法显示。可返回十景或刷新再试。"}</div>}
       {play.id==="lotus-garden"&&<LotusCut pieces={view.paper}/>}
@@ -243,19 +246,6 @@ export default function Hangzhou({ en, still, mute, onClose, onPier }) {
 
         <div className="hz-controls">{controls.map(x=><button disabled={status!=="ready"||boatBusy||(x.id==="settle"&&!!listenUntil)} key={x.id} onClick={()=>click(x.id)}>{x.label}</button>)}</div>
       </div>
-    </>:<div className="hz-guides">
-      <p className="hz-kicker">杭州站 / WEST LAKE</p>
-      <h2 tabIndex={-1} ref={header}>{ui("沿湖收十景","Ten scenes around the lake")}</h2>
-      <p className="hz-deck">{ui("白堤、苏堤、湖心与南东岸。按真实方位分区，自由选择一景走进去。春节互动为游戏设计。","Pick any scene along the causeways, on the lake or by the shore. Festival activities are designed for the game.")}</p>
-      <nav className="hz-filters" aria-label={ui("按区域筛选","Filter by shore")}>
-        <button onClick={()=>setRoute("")} aria-pressed={!route}>全部</button>
-        {HANGZHOU_LAKE_REGIONS.map(([zh,eng])=><button key={zh} onClick={()=>setRoute(zh)} aria-pressed={route===zh}>{ui(zh,eng)}</button>)}
-      </nav>
-      {HANGZHOU_LAKE_REGIONS.filter(([zh])=>!route||route===zh).map(([zh,eng,ids])=><section className="hz-region" key={zh}>
-        <h3>{ui(zh,eng)}</h3>
-        <ul>{ids.map(id=>{const x=sceneById.get(id);return <li key={id}><button onClick={()=>start(id)}><span className="hz-region-name">{ui(x.title,EN.get(id))}</span><span>{seals.includes(id)?"已收印记":"进入景点"}</span></button></li>})}</ul>
-      </section>)}
-      {savedWish&&<p className="hz-local-note">本机手账 · {savedWish}</p>}
-    </div>}
-  </section>;
+    </>:null}
+  </section>}</>;
 }

@@ -148,7 +148,7 @@ export function tour(plan, options, inform) {
     lens=lens ? lerp(lens,effective,1-Math.exp(-dt*5)) : effective;
     if(Math.abs(lens-effective)<.01)lens=effective;
     return {eye:special?.eye||[...pos,height],look:special?.look||look,lights,
-      angle:special?.angle??wheelAngle,fov:special?.fov||lens};
+      stride:walkTime,moving:motion,angle:special?.angle??wheelAngle,fov:special?.fov||lens};
   }
 
   function updateLights(near,dt) {

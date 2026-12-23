@@ -90,17 +90,19 @@
 }
 .hb-overlay button,.hb-overlay dialog,.hb-overlay input,.hb-overlay a,.hb-stick,.hb-paper,.hb-talk { pointer-events:auto; }
 .hb-loading {
-  background:radial-gradient(ellipse at 50% 105%,#276187,#122f50 72%);
+  background:linear-gradient(180deg,transparent 32%,#03173044 55%,#031730ef 100%),
+    url("/places/harbin/arrival.jpg") center 40% / cover no-repeat #122f50;
+  text-shadow:0 2px 10px #041329;
   display:flex;
   align-items:center;
-  justify-content:center;
-  gap:17px;
+  justify-content:flex-end;
+  gap:6px;
   flex-direction:column;
-  padding:28px;
+  padding:18px 18px max(8svh,var(--bottom));
   text-align:center;
   color:white;
 }
-.hb-loading>svg { width:84px; color:var(--gold); }
+.hb-loading>svg { width:clamp(30px,7svh,62px); color:var(--gold); }
 .hb-loading h1 { font-size:40px; letter-spacing:.16em; }
 .hb-loading p { color:#c9e9ff; }
 .hb-seal {

@@ -20,7 +20,7 @@ async function bundle() {
   const result=await build({
     absWorkingDir:root, write:false, bundle:true, minify:true, legalComments:"none",
     jsx:"automatic", format:"esm", outdir:"dist", entryNames:"harbin", target:"es2022",
-    external:["/atlas.png","/mobile.png"],
+    external:["/atlas.png","/mobile.png","/places/harbin/arrival.jpg"],
     define:{"process.env.NODE_ENV":'"production"'},
     stdin:{loader:"jsx",resolveDir:root,contents:`
       import { createRoot } from "react-dom/client";
@@ -43,8 +43,8 @@ const server=createServer(async (req,res)=>{
       return send("text/html; charset=utf-8",html);
     }
     if (files?.[path]) return send(path.endsWith(".js")?"text/javascript":"text/css",files[path]);
-    if (/^\/places\/harbin\/(ice-park\.bin|park\.json)$/.test(path)) {
-      return send(path.endsWith(".bin")?"application/octet-stream":"application/json",await readFile(join(root,"public",path)));
+    if (/^\/places\/harbin\/(ice-park\.bin|park\.json|arrival\.jpg)$/.test(path)) {
+      return send(path.endsWith(".jpg")?"image/jpeg":path.endsWith(".bin")?"application/octet-stream":"application/json",await readFile(join(root,"public",path)));
     }
     send("text/plain","Not found",404);
   } catch (err) {

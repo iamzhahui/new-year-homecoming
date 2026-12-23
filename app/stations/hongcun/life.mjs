@@ -1,5 +1,8 @@
+import {stalls} from "./bazaar.mjs";
+import {stallAt} from "./street.mjs";
+import {procession,turnTo,greetingPose} from "./motion.mjs";
 import * as T from "three";
-import { rooms, world, room, homes, channels, heightAt, stands, byId } from "./village.mjs";
+import { rooms, world, inside, room, homes, channels, heightAt, stands, byId } from "./village.mjs";
 import { batch, canvasMap, randomStream, vec } from "./matter.mjs";
 import { sculpt, fish, person, disposeGroup } from "./models.mjs";
 import { couplets, sampleLamp } from "./pigments.mjs";
@@ -10,7 +13,7 @@ const residents = [
   ["academy",-25.9,-13.3,5], ["canal",-15.9,-5.2,3],
   ["moon",2,4,1],["corner",14.9,14.4,3],
   ["hall",-2,26,5],["carving",-20,26.5,4],
-  ["trees",-35.1,26.9,4],["market",30.7,26.8,4],
+  ["trees",-35.1,26.9,4],
   ["breakfast",23.3,-15.5,3],["lantern",24.7,-4,1],
   ["paper",-22,8.1,5],["window",24.1,14.9,2],
   ["tea",16.2,36.1,3],["inn",-10.8,-6.5,4],
@@ -54,6 +57,7 @@ function lamps(scene){
     for (const s of [-1,1]){
       const [x,y]=world(r,s*(r.w/2-1.04),-.67);
       add(x,y,r.loft?3.36:3.39,r.id==="hall"?.34:.316);
+      add(...world(r,s*(r.w*.33),1.89),2.81,.223);
       const inside=world(r,s*(r.w*.28),r.d-2.45);
       add(...inside,r.loft?5.32:3.16,.269);
     }
@@ -163,6 +167,7 @@ export function villageLife(scene,low) {
     scene.add(npc.body);
     return {...npc,id,x,y};
   });
+  people.push(...stalls(scene));
   const team=Array.from({length:low?3:5},(_,i)=>{
     const companion=person(i%5+1);
     companion.carry({...sampleLamp,tone:i%4,shape:i%2,scales:[2,i%4,i%4,2]});
@@ -173,12 +178,12 @@ export function villageLife(scene,low) {
   const player=person(),visitor=person(1);
   visitor.body.visible=false;
   scene.add(player.body,visitor.body);
-  let friendPose,seenWave=0,waved=-10,now=0;
+  let friendPose,offset=[0,0],seenWave=0,waved=-10,now=0;
   function animateFriend(t,state,still){
     const friend=state.room?.partner;
     visitor.body.visible=!!friend&&!friend.away;
     if(!visitor.body.visible){
-      friendPose=null;seenWave=0;
+      friendPose=null;offset=[0,0];seenWave=0;
       return;
     }
     const {pos,yaw,walking,lamp,wave}=friend;
@@ -186,24 +191,29 @@ export function villageLife(scene,low) {
     if(seenWave!==wave){seenWave=wave;waved=t;}
     if(!friendPose||distance(pos,friendPose)>3.8||still||!clear(friendPose,pos))friendPose=pos;
     else {
-      const step=1-Math.exp(-Math.min(.13,t-now)*11.5);
+      const step=Math.min(1,Math.max(0,t-now)*(walking?5.1:3.8)/Math.max(.48,distance(pos,friendPose)));
       friendPose=friendPose.map((v,i)=>v+(pos[i]-v)*step);
     }
     now=t;
     let [u,v]=friendPose;
-    if(distance(state.pos,friendPose)<.79){
-      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
-        const q=[u+a,v+b];
-        if(distance(q,state.pos)>.9&&clear(friendPose,q)){[u,v]=q;break;}
-      }
-    }
+    const close=distance(state.pos,friendPose);
+    const space=Math.max(0,1.54-close);
+    const out=close>.08?[(u-state.pos[0])/close,(v-state.pos[1])/close]:[Math.cos(state.yaw),-Math.sin(state.yaw)];
+    const dirs=[out,[1,0],[-1,0],[0,1],[0,-1]];
+    const target=space&&dirs.map(([a,b])=>[a*space,b*space]).find(([a,b])=>
+      distance([u+a,v+b],state.pos)>=Math.max(1.28,close)&&clear(friendPose,[u+a,v+b]));
+    const push=target||[0,0];
+    offset=offset.map((v,i)=>v+(push[i]-v)*(1-Math.exp(-state.dt*10)));
+    if(clear(friendPose,[u+offset[0],v+offset[1]])){u+=offset[0];v+=offset[1];}
+    else offset=[0,0];
     visitor.body.position.copy(vec(u,v,heightAt(u,v)+.035));
-    visitor.body.rotation.y=Math.PI-yaw;
+    if(greeting!=="peer")face(visitor,Math.PI-yaw,state.dt);
     visitor.pose(t,walking,still,t-waved<2.2,t-waved<1.6?.8:0);
   }
   const carriedLight=new T.PointLight(0xff8836,0,5);
   const lit=new T.PointLight(0xff9945,0,6);
-  scene.add(carriedLight,lit);
+  const reading=new T.PointLight(0xffd596,0,7.6,1.52);
+  scene.add(carriedLight,lit,reading);
   const decor=new T.Group();
   scene.add(decor);
   let previous, indoors;
@@ -242,26 +252,55 @@ export function villageLife(scene,low) {
       writing(decor,byId[save.meet].name.split("|")[0],-38.4,27.21,2.68,1.93,.56,true);
     }
   }
-  const footsteps=[];
+  const trail=procession();
+  let greeting=null,start=-10,lastPeerGreeting=0,reply=false;
+  function neighbor(state){
+    const peer=state.room?.partner;
+    if(peer&&!peer.away&&distance(state.pos,peer.pos)<3.45&&clear(state.pos,peer.pos))return "peer";
+    const stall=stallAt(state.pos);
+    if(stall>=0)return "shop"+stall;
+    const candidates=people.filter(n=>n.merchant===undefined&&n.body.visible&&
+      distance(state.pos,[n.x,n.y])<3.4&&Math.abs(heightAt(...state.pos)-heightAt(n.x,n.y))<1.4&&clear(state.pos,[n.x,n.y]));
+    return candidates.sort((a,b)=>distance(state.pos,[a.x,a.y])-distance(state.pos,[b.x,b.y]))[0]?.id;
+  }
+  function greet(id,t,received=false){greeting=id;start=t;reply=received;}
+  let gait=0,lastPos;
+  const face=(actor,angle,dt,rate)=>{actor.body.rotation.y=turnTo(actor.body.rotation.y,angle,dt,rate);};
   function tick(t,state,night,still) {
     const {pos,yaw,heading,moving,firstPerson,parading,photo,save}=state;
     const [x,y]=pos;
+    const dt=state.dt;
     const h=heightAt(x,y);
+    const shelter=rooms.find(r=>{
+      const [u,v]=inside(r,x,y);
+      return Math.abs(u)<r.w/2&&v>0&&v<r.d;
+    });
+    const shop=!photo&&stallAt(pos)>=0;
+    if(shop){
+      reading.position.set(x,h+2.72,-y);
+      reading.intensity=night*14;
+    }else if(shelter){
+      const [u,v]=inside(shelter,x,y);
+      reading.position.set(x,h+2.81,-y);
+      reading.intensity=night*10*Math.min(1,v,shelter.d-v,shelter.w/2-Math.abs(u));
+    }else reading.intensity=0;
+    if(lastPos&&moving)gait+=distance(lastPos,pos);
+    lastPos=pos;
     dress(state.room?{...save,home:state.room.home,meet:state.room.meet}:save,photo);
     animateFriend(t,state,still);
     player.body.position.set(x,h+.035,-y);
     player.body.visible=!firstPerson && photo!=="rain" && photo!=="window";
     const onStage=state.finale&&state.cinema;
-    player.body.rotation.y=onStage?Math.PI/2:photo==="moon"?0:Math.PI-(moving?heading:yaw);
+
     const sideways=state.cinema&&parading&&((state.leg>=3&&state.leg<=11)||state.leg>=15);
-    player.faceLamp(sideways);
+    player.faceLamp(sideways,dt);
     const raise=delay=>{
       const u=state.waveTime-delay;
       return u<0||u>1.55?0:still?1:Math.sin(u*Math.PI/1.55)**.65;
     };
-    player.pose(t,moving,still,!!photo||raise(0)>.6,raise(0));
+    player.pose(t,moving,still,!!photo||raise(0)>.6,raise(0),gait);
     const held=save.carry&&save.lamp&&!(photo==="home"&&indoors);
-    carriedLight.intensity=held?1.48+night*3:0;
+    carriedLight.intensity=held&&!shop?1.48+night*3:0;
     lit.position.set(-9+(state.room?.home||save.home).side*2.36,2.32,11.24);
     lit.intensity=indoors?2.3+night*5:0;
     if(indoors) indoors.rotation.z=still?0:Math.sin(t*1.7)*.05;
@@ -270,29 +309,44 @@ export function villageLife(scene,low) {
       npc.body.visible=d<(low?18:35) && d>.71 &&
         (!photo||npc.id!==photo&&!(photo==="home"&&npc.id==="inn"));
       if(!npc.body.visible) continue;
-      if(d<5) npc.body.rotation.y=Math.atan2(x-npc.x,npc.y-y);
-      npc.pose(t+i*1.41,false,still,d<3.5);
+      if(d<5)face(npc,Math.atan2(x-npc.x,npc.y-y),dt);
+      npc.pose(t+i*1.41,false,still,d<3.5&&npc.merchant===undefined);
+      npc.bow([0,0]);
     }
-    if((parading&&state.leg>0)||state.finale) {
-      if(!footsteps.length||distance(footsteps[0],pos)>.125) footsteps.unshift([x,y]);
-      if(footsteps.length>110)footsteps.length=110;
-    }else footsteps.length=0;
-    let j=0,behind=0;
-    for (const [i,companion] of team.entries()) {
-      const gap=1.78*(i+1);
-      while(j+1<footsteps.length && behind<gap){
-        behind+=distance(footsteps[j],footsteps[j+1]);
-        j++;
+    state.friend=!photo&&!parading&&!state.finale&&neighbor(state);
+    const peer=state.room?.partner;
+    if(peer?.greetAt&&peer.greetAt!==lastPeerGreeting){
+      lastPeerGreeting=peer.greetAt;
+      if(state.friend==="peer"&&state.serverTime-peer.greetAt<2600){
+        greet("peer",t,true);
+        state.greetingUntil=t+2.6;
       }
-      companion.body.visible=behind>=gap;
-      if(!companion.body.visible) continue;
-      const [px,py]=footsteps[j],[a,b]=footsteps[j-1];
-      const fraction=(behind-gap)/distance(footsteps[j],footsteps[j-1]);
-      const u=px+(a-px)*fraction,v=py+(b-py)*fraction;
+    }
+    const age=t-start;
+    if(age>2.6||photo||moving||!greeting||state.friend!==greeting)greeting=null;
+    const partner=greeting==="peer"?visitor:people.find(n=>n.id===greeting);
+    const gap=partner?player.body.position.distanceTo(partner.body.position):0;
+    visitor.bow([0,0]);
+    const dir=partner?Math.atan2(partner.body.position.x-x,partner.body.position.z+y):onStage?Math.PI/2:Math.PI-(moving?heading:yaw);
+    face(player,dir,dt);
+    player.bow(partner?greetingPose(reply?age-.32:age,gap):[0,0],shop,gap);
+    if(partner){
+      partner.bow(greetingPose(reply?age:age-.32,gap),false,gap);
+      if(partner===visitor)face(visitor,dir+Math.PI,dt,22);
+      carriedLight.intensity=0;
+    }
+    if((parading&&state.leg>0)||state.finale)trail.add(pos);
+    else trail.reset();
+    for (const [i,companion] of team.entries()) {
+      const sample=trail.follow(1.95*(i+1));
+      const visible=companion.body.visible;
+      companion.body.visible=!!sample;
+      if(!sample)continue;
+      const [u,v]=sample.pos;
       companion.body.position.set(u,heightAt(u,v)+.035,-v);
-      companion.body.rotation.y=onStage?Math.PI/2:Math.atan2(a-px,py-b);
-      companion.faceLamp(sideways);
-      companion.pose(t+i*.47,moving,still,false,raise((i+1)*.21));
+      face(companion,onStage?Math.PI/2:sample.heading,visible?dt:1);
+      companion.faceLamp(sideways,dt);
+      companion.pose(t+i*.47,moving,still,false,raise((i+1)*.21),sample.distance+.16*i);
     }
     bulbs.red.emissiveIntensity=.38+night*1.69;
     bulbs.haze.material.opacity=.09+.82*night;
@@ -304,7 +358,7 @@ export function villageLife(scene,low) {
   function positionLight(){
     if(carriedLight.intensity)player.body.localToWorld(carriedLight.position.set(.36,2.05,.73));
   }
-  return {tick,player,visitor,team,people,positionLight,sources:bulbs.sources};
+  return {tick,greet,player,visitor,team,people,positionLight,sources:bulbs.sources};
 }
 
 // Skywell rain is a private courtyard effect. Four eaves direct the drops

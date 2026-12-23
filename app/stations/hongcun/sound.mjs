@@ -91,6 +91,9 @@ export function soundscape(){
     }else if(kind==="knot")tone(375,.077,.119,0,143);
     else if(kind==="paper")tone(234,.043,.28,0,545,effects,0,"triangle");
     else if(kind==="ink")tone(648,.064,.28,0,1039);
+    else if(kind==="water"){
+      for(let i=0;i<15;i++)tone(460+Math.sin(i*21)*148,.023,.14,i*.049,820+i*21,effects,Math.sin(i)*.25);
+    }
     else if(kind==="cup"){
       tone(870,.082,.85,0,865);
       tone(1320,.041,.36,.014,1318);

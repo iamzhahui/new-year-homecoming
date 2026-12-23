@@ -2,7 +2,7 @@
 // route use the same Request/Response contract and a single process store.
 import {cleanLamp,newBook,readBook} from "./journal.mjs";
 import {byId,spawn} from "./village.mjs";
-import {free,nearby} from "./walk.mjs";
+import {free,nearby,clear,distance} from "./walk.mjs";
 
 export const roomPath="/stations/hongcun/room";
 const alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -26,7 +26,12 @@ function present(room){
   const home={...newBook().home,...room.home};
   return readBook(JSON.stringify({home})).home;
 }
-function arrange(room,change,player){
+function arrange(room,change,player,now){
+  if(change.type==="greet"){
+    const peer=room.host===player?room.guest:room.host;
+    if(!peer||now-peer.seen>20000||distance(player.pose.pos,peer.pose.pos)>=3.45||!clear(player.pose.pos,peer.pose.pos))return false;
+    player.greetAt=now;return true;
+  }
   if(change.type==="wave"){player.wave++;return true;}
   if(change.type==="meet"&&[null,"moon","shore","trees","inn"].includes(change.id)){
     room.meet=change.id;return true;
@@ -85,12 +90,12 @@ export function createRooms() {
       // A retry after a lost response cannot wave twice or revert another
       // player's later contribution. Each change touches just one object.
       if(change.serial>player.serial){
-        if(!arrange(room,change,player))return error("position",422);
+        if(!arrange(room,change,player,now))return error("position",422);
         player.serial=change.serial;
       }
     }
     const peer=host?room.guest:room.host;
-    const partner=peer?{...peer.pose,wave:peer.wave,id:host?1:0,away:now-peer.seen>20000}:null;
+    const partner=peer?{...peer.pose,greetAt:peer.greetAt,wave:peer.wave,id:host?1:0,away:now-peer.seen>20000}:null;
     return {status:200,body:{
       code:key,host,partner,serial:player.serial,home:present(room),
       meet:Object.hasOwn(byId,room.meet)?room.meet:null,now,

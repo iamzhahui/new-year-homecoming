@@ -4,7 +4,10 @@ import {ArrowLeft, ArrowUpRight, BookOpen, Camera, Compass, Drum, Fish, Map, Moo
 import {byId, spawn, parade} from "./village.mjs";
 import {discoveries,riddles} from "./ox.mjs";
 import {phases} from "./daylight.mjs";
-import {journalStore, recordPhoto, earnedSeal, mark, furnish} from "./journal.mjs";
+import {journalStore, recordPhoto, earnedSeal, mark, furnish, trade} from "./journal.mjs";
+import {stallAt,merchants,inStreet,remaining,canBuy} from "./street.mjs";
+import {hamper} from "./pigments.mjs";
+import {Workshop,crafts} from "./Workshop";
 import {Pair} from "./Pair";
 import {pairClient} from "./room-client.mjs";
 import {Guide} from "./Guide";
@@ -85,7 +88,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
     audio.current?.set({quiet,bgm,fx,water:["bridge","moon","canal","shore","corner"].includes(status.near),
       rain:book.rain&&(status.near==="inn"||photo==="rain")});
   },[quiet,bgm,fx,status.near,book.rain,photo]);
-  const sound=(type,pan)=>audio.current?.play(type,pan);
+  const sound=useCallback((type,pan)=>audio.current?.play(type,pan),[]);
   function message(s) {
     setNote(s);
     clearTimeout(timer.current);
@@ -128,7 +131,42 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
     if(photo)snapshot(null);
     else show(null);
   }
-  const primary=()=>near?show(near.id):visit(book.lamp?"moon":"lantern");
+  const street=inStreet(status.pos)&&!inParade,shop=street?stallAt(status.pos):-1;
+  const basket=book.shopping;
+  const owned=basket.includes(shop);
+  const buyable=canBuy(basket,shop);
+  const goStall=i=>{api.current?.stall(i);setNote("");};
+  const nextShop=()=>goStall(hamper.findIndex((_,i)=>canBuy(basket,i)));
+  function primary(){
+    if(street){
+      if(shop<0||(!owned&&!buyable)){
+        if(basket.length===3)visit("inn");
+        else nextShop();
+        return;
+      }
+      if(!api.current?.atStall(shop))return;
+      const next=trade(book,shop);
+      if(next===book)return;
+      setBook(next);sound(next.shopping.length===3?"seal":"cup");
+      message(next.shopping.length===3?"三样齐了！回民宿摆年货吧。|Hamper ready! Bring it home.":owned?"已退回年货券|Vouchers returned":merchants[shop][2]);
+    }else if(near&&near.id!=="market")show(near.id);
+    else visit(near?"market":book.lamp?"moon":"lantern");
+  }
+  const friend=status.friend;
+  function greet(){
+    if(!api.current?.greet(friend))return;
+    sound("seal");
+    if(friend==="peer"){
+      client.send({type:"greet"}).then(ok=>{if(!ok)message("同伴走远了，靠近再拜年吧。|Come closer to greet your friend.");});
+      message("给同伴拜年啦！|Happy New Year, friend!");
+    }else {
+      const person=byId[friend]?.host||merchants[shop]?.[0];
+      message(t(person)+" · "+t(shop>=0?merchants[shop][2]:"给你拜年啦，岁岁平安！|Wishing you a peaceful year!"));
+    }
+  }
+  const marketAction=owned?t("退回|Return ")+t(hamper[shop][0]):buyable?
+    t("买|Buy ")+t(hamper[shop][0])+" · "+hamper[shop][1]+t(" 券| tickets"):
+    t(basket.length===3?"回家摆年货|Take home":"去下一摊|Next stall");
   useEffect(()=>{
     listener.current=(type,d)=>{
       if(type==="status")setStatus(d);
@@ -168,7 +206,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
           message("鱼灯过画桥 · 已得团圆章|Lanterns across the bridge · Seal earned");
           sound("seal");return;
         }
-        message(byId[d.id].name);
+        if(d.id!=="market")message(byId[d.id].name);
       }
     };
   });
@@ -199,6 +237,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
       }
       if(e.key==="Escape"){if(panel||photo)dismiss();else api.current?.stop(true);return;}
       if(e.target instanceof HTMLInputElement||e.repeat||e.metaKey||e.ctrlKey||e.altKey||panel||photo||!ready)return;
+      if(e.code==="KeyB"&&friend&&!inParade&&!status.walking)greet();
       if(e.code==="KeyR"&&inParade)api.current?.wave();
       if(e.code==="KeyG"&&pairEnabled)show("pair");
       if(e.code==="KeyM")show("map");
@@ -264,18 +303,28 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
         <button onClick={()=>{setFirst(false);setCinema(!cinema||first);}}>{t(cinema&&!first?"跟随视角|Follow":"看全队|Full view")}</button>
         <button onClick={()=>snapshot("parade")}><Camera/>{t("合影|Photo")}</button>
       </div>}
+      {street&&<div className="hc-street">
+        <div><strong>{t("年货街|Market")}　{basket.length}/3 · {remaining(basket)} {t("券|left")}</strong>
+        <span>{shop<0?t("点摊名带路，走近就能买|Pick a stall to walk there"):t(merchants[shop][0])+" · "+t(merchants[shop][1])}</span></div>
+        <nav>{hamper.map(([item,price],i)=><button key={item} onClick={()=>goStall(i)} aria-pressed={i===shop}>
+          {basket.includes(i)&&<i>✓</i>}{t(item)} <b>{price}</b></button>)}</nav>
+        {shop>=0&&!owned&&!buyable&&basket.length<3&&<small>{t("券不够配齐三样，可以去别摊或回原摊退换。|Pick a cheaper item or return one.")}</small>}
+      </div>}
       <div className="hc-controls">
         <Joystick api={api} t={t}/>
-        <div className="hc-hints">{t(inParade?"按 R 应鼓举灯|Press R to lift the fish":"拖动环顾　·　点地行走　·　WASD 移动|Drag to look · Tap ground or use WASD")}</div>
+        <div className="hc-hints" hidden={street||!!friend}>{t(inParade?"按 R 应鼓举灯|Press R to lift the fish":"拖动环顾　·　点地行走　·　WASD 移动|Drag to look · Tap ground or use WASD")}</div>
         <div className="hc-action">
+          {friend&&!inParade&&!status.walking&&<button className="hc-bow" aria-keyshortcuts="B" onClick={greet}><kbd aria-hidden="true">B</kbd>{t(friend==="peer"?"向同伴拜年|Greet friend":"拜年|Bow")}</button>}
+          {street&&basket.length===3&&owned&&!status.walking&&<button className="hc-bow" onClick={()=>visit("inn")}>{t("回家摆年货|Take home")}</button>}
           {inParade?<button className="hc-wave" onClick={()=>api.current?.wave()}><Drum/>{t("应鼓举灯|Lift fish")}</button>:
           <button className="hc-north" aria-label={t("回正视角|Center camera")} onClick={()=>api.current?.center()}><Compass/></button>}
           {inParade?<button className="hc-do" onClick={()=>api.current?.stop(true)}><X/>{t(status.finale?"散场|Finish":"退出灯队|Leave")}</button>:status.walking?<button className="hc-do" onClick={()=>api.current?.stop(true)}><X/>{t("停下|Stop")} {status.goal&&" · "+t(status.tracking==="ox"?"寻牛|Ox walk":byId[status.goal].name)}</button>:
-            <button className="hc-do" onClick={primary}><Fish/>{near?t(near.action):t(book.lamp?"去月沼|Moon Pond":"去扎鱼灯|Make a lantern")}<ArrowUpRight/></button>}
+            <button className="hc-do" onClick={primary}><Fish/>{street?marketAction:near?t(near.action):t(book.lamp?"去月沼|Moon Pond":"去扎鱼灯|Make a lantern")}<ArrowUpRight/></button>}
         </div>
       </div>
     </>}
-    {panel&&<div className="hc-veil" onClick={dismiss}>
+    {crafts.includes(panel)&&<Workshop key={panel} id={panel} {...play} reduce={reduce}/>}
+    {panel&&!crafts.includes(panel)&&<div className="hc-veil" onClick={dismiss}>
       <div className={"hc-sheet"+(panel==="map"?" hc-guide":"")} role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
         <button className="hc-close" onClick={dismiss} aria-label={t("关闭|Close")}><X/></button>
         {panel==="settings"&&<>
@@ -301,7 +350,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
       </div>
     </div>}
     {photo&&<Viewfinder key={photo} {...{id:photo,api,status,t,close:dismiss,setPhase,phase,sound,earned:onPhoto,visit,show,book,temporary}}/>}
-    {note&&!panel&&!photo&&!river&&<div role="status" className="hc-note">{t(note)}</div>}
+    {note&&!panel&&!photo&&!river&&<div role="status" className={street?"hc-note hc-market-note":"hc-note"}>{t(note)}</div>}
     {!storage&&!temporary&&<div className="hc-storage">{t("本次进度仅保留在当前页面|This visit is in memory only")}</div>}
   </div>;
 }

@@ -137,8 +137,8 @@ export function person(variant=0) {
     held=lamp?fish(lamp,true):null;
     if(held) hand.add(held);
   }
-  function pose(time,walking,still=false,wave=false,raise=0) {
-    const step=walking&&!still?Math.sin(time*8.8):0;
+  function pose(time,walking,still=false,wave=false,raise=0,metres=null) {
+    const step=walking&&!still?Math.sin(metres===null?time*8.8:metres*3.65):0;
     head.rotation.y=still?0:Math.sin(time*1.65)*.13;
     torso.position.y=Math.abs(step)*.048;
     head.position.y=1.44+torso.position.y;
@@ -146,6 +146,7 @@ export function person(variant=0) {
     legs[1].rotation.x=-.57*step;
     arms[0].rotation.x=wave?-2.36:-.47*step;
     arms[0].rotation.z=wave?-.44+(still?0:Math.sin(time*6)*.19):-.17;
+    arms[1].rotation.z=.17;
     arms[1].rotation.x=held?-1.22-1.13*raise:.47*step;
     if(held) {
       hand.position.set(.36+.06*raise,.99+.556*raise,.42-.094*raise);
@@ -154,10 +155,25 @@ export function person(variant=0) {
       held.getObjectByName("tail").rotation.y=still?0:Math.sin(time*4)*.36;
     }
   }
-  function faceLamp(alongLane) {
-    if(held)held.rotation.y=alongLane?-1.20:0;
+  function faceLamp(alongLane,dt=1) {
+    if(held)held.rotation.y+=((alongLane?-1.20:0)-held.rotation.y)*(1-Math.exp(-dt*7));
   }
-  return {body,carry,pose,faceLamp};
+  function bow([join,lean],handsFree=false,gap=1.6){
+    hand.visible=!handsFree&&join<.12;
+    if(handsFree)arms[1].rotation.x=0;
+    head.rotation.x=lean*.64;
+    head.position.z=.34*lean;
+    head.position.y-=lean*.14;
+    torso.rotation.x=lean*.35;
+    torso.position.z=-.23*lean;
+    arms.forEach((a,i)=>{
+      a.rotation.order="ZXY";
+      a.rotation.x+=(-1.13-a.rotation.x)*join;
+      a.rotation.z+=((i?-.92:.92)-a.rotation.z)*join;
+      a.position.z=.075*lean-join*Math.max(0,1.19-gap)*.5;
+    });
+  }
+  return {body,carry,pose,faceLamp,bow};
 }
 
 function tailFin(color,accent,long) {

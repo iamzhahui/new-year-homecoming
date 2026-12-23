@@ -1,0 +1,63 @@
+.hc-craft{
+  position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  color:#ffedc7;background:
+    linear-gradient(0deg,#170b08e8,transparent 29%,transparent 76%,#130e0be3),
+    radial-gradient(ellipse at 50% 45%,#d8955433,#160e0ab8 86%),
+    repeating-linear-gradient(1deg,#ffc9910c 1px,transparent 3px 9px),
+    repeating-linear-gradient(178deg,#32160e 0 2px,#9b5e39 4px,#723921 66px,#80492c 98px);
+  padding:var(--top) var(--edge) var(--btm);overflow:hidden;
+}
+.hc-craft header{display:flex;align-items:center;justify-content:space-between}
+.hc-craft header small{color:#eeca94;font-weight:550;letter-spacing:.12em}
+.hc-craft h2{font-size:clamp(23px,4vmin,44px);text-shadow:0 2px 6px #180b06}
+.hc .hc-craft button{color:#ffefcf;background:#241612ba;border-radius:30px;border:1px solid #edc78680;min-height:46px}
+.hc .hc-craft button.hc-primary,.hc .hc-craft button[aria-pressed=true]{background:#aa301e;border-color:#ffca7a;color:#fff4d0}
+.hc .hc-craft header button{padding:0;width:46px}
+.hc-craft>svg{width:100%;height:100%;min-height:0;overflow:visible;touch-action:none;align-self:center}
+.hc-craft [role=button]{cursor:pointer;outline:none}
+.hc-craft [role=button]:focus-visible{filter:drop-shadow(0 0 9px #ffe997)}
+.hc-craft footer{grid-row:3;text-align:center;position:relative;z-index:1}
+.hc-craft footer div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px}
+.hc .hc-craft footer p{text-align:center;font:600 clamp(15px,2.3vmin,21px)/1.5 var(--song);margin:0 0 13px;text-shadow:0 1px 5px #160603}
+.hc .hc-craft footer div+div{margin-top:9px}
+.hc .hc-craft footer button{touch-action:none}
+.hc .hc-tea-pot,.hc .hc-tea-bowl{transition:transform .58s cubic-bezier(.28,.08,.21,1)}
+.hc-tea-bowl.sipping{transform-origin:570px 300px;animation:hc-sip 1.68s both}
+.hc-tea-stream{stroke-dasharray:11 13;animation:hc-flow .44s linear infinite}
+.hc-tea-mist{animation:hc-mist 2.4s ease-out infinite}
+.hc-ink-print{animation:hc-press .55s both;transform-box:fill-box;transform-origin:center}
+.hc-tea-drop{animation:hc-leaf .88s ease-in-out both}
+.hc .hc-craft.hc-craft-tea{background:linear-gradient(#101c1dea,transparent 31%,#20150e44 55%,#27140cf0 93%),radial-gradient(ellipse at center,#af8e57aa,#2c241e99)}
+.hc-craft-tea:before{content:"";position:absolute;inset:47% 0 0;z-index:-1;background:linear-gradient(0deg,#24110e 0%,#442516aa 55%,transparent),repeating-linear-gradient(0deg,#70402b,#a46b43 5px,#9f6243 6px,#8e5637 10px,#965939 18px);border-top:7px solid #56311d}
+@keyframes hc-sip{0%,100%{transform:translate(0,0)}38%{transform:translate(-140px,-101px) scale(1.32)}65%,77%{transform:translate(-150px,-118px) scale(1.35) rotate(-14deg)}}
+@keyframes hc-flow{to{stroke-dashoffset:-48}}
+@keyframes hc-mist{0%{opacity:0;transform:translateY(12px)}36%{opacity:.62}100%{opacity:0;transform:translate(12px,-46px)}}
+@keyframes hc-leaf{0%{transform:translate(-245px,-120px);opacity:0}65%{opacity:1}100%{transform:translateY(0)}}
+@keyframes hc-press{from{transform:scale(1.8);opacity:0}60%{transform:scale(.91)}}
+.hc.is-still .hc-craft *{animation:none;transition:none}
+@media(max-width:610px) and (orientation:portrait){
+ .hc-craft{padding-block:calc(var(--top) + 2vh) calc(var(--btm) + 3vh)}
+ .hc-craft>svg{width:110%;margin-left:-5%}
+ .hc .hc-craft footer button{font-size:14px;padding:7px 13px}
+ .hc .hc-craft footer div{gap:6px}
+ .hc-craft footer{min-height:13vh}
+ .hc-craft header{align-self:start}
+}
+@media(max-height:520px){
+ .hc-craft{padding:8px 16px}
+ .hc .hc-craft header{position:absolute;top:10px;left:14px;right:14px;pointer-events:none;z-index:2}
+ .hc-craft header button{pointer-events:auto}
+ .hc-craft header small{display:none}
+ .hc .hc-craft h2{font-size:17px;max-width:20vw}
+ .hc-craft>svg{grid-row:2}
+ .hc .hc-craft footer p{font-size:14px;margin:0 0 5px}
+ .hc .hc-craft footer button{padding:3px 12px;min-height:38px}
+}
+@keyframes hc-water-in{0%,72%{opacity:0}100%{opacity:1}}
+.hc .hc-craft>svg.hc-desk{overflow:hidden}
+@media(max-height:520px) and (min-width:700px){
+ .hc-craft:is(.hc-craft-paper,.hc-craft-academy) footer div{display:inline-flex;gap:6px}
+ .hc-craft:is(.hc-craft-paper,.hc-craft-academy) footer div+div{margin:0 0 0 20px}
+}
+.hc .hc-craft-tea{backdrop-filter:blur(3px)}
+.hc-craft-tea footer small{display:block;color:#ffd38b;margin-bottom:4px;font-size:14px}

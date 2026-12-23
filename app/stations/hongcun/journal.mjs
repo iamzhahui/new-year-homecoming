@@ -1,3 +1,4 @@
+import {canBuy} from "./street.mjs";
 import { byId } from "./village.mjs";
 import { couplets, hamper, menu, pigments, shapes, ribbons, teaNames, coffeeNames } from "./pigments.mjs";
 
@@ -5,7 +6,7 @@ export const BOOK_KEY="nian.hongcun.2027.v1";
 export const PHOTO_KEY="nian.hongcun.album.v1";
 export function newBook() {
   return {
-    done:[],lamp:null,collection:[],carry:false,reflected:false,blossoms:0,ox:0,couplet:null,market:[],tea:null,coffee:null,
+    done:[],lamp:null,collection:[],carry:false,reflected:false,blossoms:0,ox:0,couplet:null,market:[],shopping:[],tea:null,coffee:null,
     coins:18,food:menu.map(()=>0),orders:0,meet:null,bookplate:null,
     parade:false,water:false,rain:false,home:{lamp:null,side:1,couplet:null,basket:[]},
   };
@@ -44,6 +45,8 @@ export function readBook(raw) {
     if(validIndex(s.couplet,couplets))base.couplet=s.couplet;
     if(validIndex(s.home?.couplet,couplets))base.home.couplet=s.home.couplet;
     if(validBasket(s.market))base.market=s.market;
+    if(Array.isArray(s.shopping)&&s.shopping.length<=3&&s.shopping.every((v,i,a)=>canBuy(a.slice(0,i),v)))base.shopping=s.shopping;
+    else base.shopping=base.market.slice();
     if(validBasket(s.home?.basket))base.home.basket=s.home.basket;
     if(validIndex(s.tea,teaNames))base.tea=s.tea;
     if(validIndex(s.coffee,coffeeNames))base.coffee=s.coffee;
@@ -76,6 +79,14 @@ export function eat(book,i) {
   const food=book.food.slice();
   food[i]--;
   return {...book,food};
+}
+export function trade(book,i){
+  const a=book.shopping;
+  if(a.includes(i))return {...book,market:[],shopping:a.filter(j=>j!==i)};
+  if(!canBuy(a,i))return book;
+  const shopping=[...a,i];
+  const next={...book,shopping};
+  return shopping.length===3?pack(next,shopping):next;
 }
 export function pack(book,items) {
   return validBasket(items)?mark(book,"market",{market:[...items]}):book;

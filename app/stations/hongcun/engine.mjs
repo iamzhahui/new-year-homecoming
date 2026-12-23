@@ -4,6 +4,8 @@ import { bridge, byId, heightAt, parade, spawn, waterTrail } from "./village.mjs
 import { move, nearby, free, route, itinerary, wallAt, belowEaves, distance } from "./walk.mjs";
 import { noiseMap, patina, vec, lampField, canvasMap } from "./matter.mjs";
 import { landscape } from "./landscape.mjs";
+import {turnBlessings} from "./bazaar.mjs";
+import { inStreet,stallAt,stallStop } from "./street.mjs";
 import { innView } from "./postcards.mjs";
 import { oxWalk } from "./ox.mjs";
 import { newTrip, flow, scoreboard, steer } from "./river.mjs";
@@ -110,12 +112,14 @@ export async function enter(canvas,signal,options,emit) {
   signal.addEventListener("abort",()=>field.map.value.dispose(),{once:true});
   const windows=new Set();
   model.traverse(o=>{
+    if(o.name==="SpringMarket")o.visible=false;
     if(!o.isMesh)return;
+    turnBlessings(o.name,o.geometry.attributes.position);
     o.receiveShadow=o.castShadow=true;
     const m=o.material;
     if(m.name==="Window") windows.add(m);
     if(["Roof","Metal","Wood","Plaster"].includes(m.name))m.side=T.DoubleSide;
-    if(["Stone","Wood","Plaster","Roof"].includes(m.name))patina(m,grain,field);
+    if(["Stone","Wood","Plaster","Roof","Metal","Porcelain","Grain","Cloth"].includes(m.name))patina(m,grain,field);
   });
   scene.add(model);
   outdoors=landscape(scene,renderer,grain,low);
@@ -148,7 +152,7 @@ export async function enter(canvas,signal,options,emit) {
   const stop=(announce=false)=>{
     endRiver();
     if(announce&&tracking) emit("stopped",tracking);
-    state.path=[];state.goal=null;state.parading=false;state.finale=false;state.leg=0;
+    state.stallYaw=null;state.path=[];state.goal=null;state.parading=false;state.finale=false;state.leg=0;
     state.moving=false;tracking=null;queue=[];fullLength=0;
     resetInput();
   };
@@ -194,6 +198,19 @@ export async function enter(canvas,signal,options,emit) {
   }
   const ctl={
     go,jump,stop,compose,
+    greet(id){
+      if(!id||id!==state.friend)return false;
+      stop();life.greet(id,elapsed);waveStart=-100;
+      state.greetingUntil=elapsed+2.6;
+      return true;
+    },
+    atStall(i){return !state.path.length&&stallAt(state.pos)===i;},
+    stall(i){
+      const [x,y,yaw]=stallStop(i);
+      const path=route(state.pos,[x,y]);
+      if(!path)return;
+      stop();state.path=path;state.goal="market";state.stallYaw=yaw;lastMotion=-Infinity;
+    },
     findFriend(pos){
       if(free(...pos))aim(pos);
     },
@@ -368,11 +385,11 @@ export async function enter(canvas,signal,options,emit) {
           if(tracking)emit("checkpoint",{kind:tracking,index:fullLength-queue.length,total:fullLength});
         }
         if(!state.path.length) {
-          const id=state.goal,kind=tracking;
+          const id=state.goal,kind=tracking,stallYaw=state.stallYaw;
           stop();
           if(id){
             state.finale=kind==="parade";
-            state.yaw=state.heading=(kind==="water-0"?90:byId[id].yaw)*rad;
+            state.yaw=state.heading=(stallYaw??(kind==="water-0"?90:byId[id].yaw))*rad;
             state.pitch=-.15;
             emit("arrive",{id,kind});
           }
@@ -395,22 +412,24 @@ export async function enter(canvas,signal,options,emit) {
     }
   }
 
+  let shoulder=0,adjusting=false;
   function placeCamera() {
     const {yaw,pitch,pos:[x,y]}=state;
     const h=heightAt(x,y);
     const portrait=camera.aspect<.8;
     const framing=state.photo;
     let first=false;
+    adjusting=false;
     const leg=state.finale?parade.length:state.leg;
     const pageant=(state.parading&&leg>0)||state.finale;
     state.cinema=options.cinema&&!options.firstPerson;
     const fromWater=pageant&&state.cinema;
     if(fromWater&&((leg>=3&&leg<=11)||leg>=15)) {
       // Hold the lens above open water. Aim between the leader and the
-      // second follower, keeping the row of lights and its reflection in view.
+      // last follower, keeping the row of lights and its reflection in view.
       lensTarget.copy(vec(x,y,h+1.04));
       const partner=life.team.at(-1).body;
-      if(partner.visible&&partner.position.distanceTo(lensTarget)<11)lensTarget.lerp(partner.position.clone().add(new T.Vector3(0,1.02,0)),.48);
+      if(partner.visible)lensTarget.lerp(partner.position.clone().add(new T.Vector3(0,1.02,0)),.48);
       if(leg<=11)camera.position.copy(vec(0,12.7,2.61));
       else if(leg===15)camera.position.copy(vec(Math.max(4,x+3.6),-33.5,3.1));
       else {
@@ -423,7 +442,8 @@ export async function enter(canvas,signal,options,emit) {
       camera.rotation.y-=view?.pan||0;
       camera.rotation.x+=view?.tilt||0;
       const coverage=Math.atan((life.team.length*.97+1.15)/(camera.position.distanceTo(lensTarget)*camera.aspect))*2/rad;
-      camera.fov=clamp(coverage,portrait?70:50,portrait?105:65)/(view?.zoom||1);
+      const targetFov=clamp(coverage,portrait?70:50,portrait?105:65)/(view?.zoom||1);
+      camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-12*state.dt));
     }else if(framing==="bridge"||framing==="moon"||framing==="home"||framing==="trees"||framing==="window"||framing==="rain"){
       // Off-axis cameras are on the bank, at the inn door and upstairs.
       const preset={
@@ -441,24 +461,32 @@ export async function enter(canvas,signal,options,emit) {
       camera.rotation.x+=view.tilt;
       camera.fov=Math.min(138,preset[2]/view.zoom);
     }else{
-      let range=portrait?5.68:5.14;
+      const street=inStreet(state.pos);
+      const stall=street&&!framing?stallAt(state.pos):-1;
+      const facing=stall<0?0:clamp((Math.cos(stallStop(stall)[2]*rad-yaw)-.48)*2,0,1);
+      // Let the player look over one shoulder to see the vendor across the counter.
+      shoulder+=((state.moving?0:facing)-shoulder)*(options.still?1:1-Math.exp(-10*state.dt));
+      if(!street||framing)shoulder=0;
+      adjusting=Math.abs(shoulder-(state.moving?0:facing))>.002;
+      let range=street?3.22:portrait?5.68:5.14;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
       for(let t=.16;t<=range;t+=.12){
         if(wallAt(x-sin*t,y-cos*t)||(pageant&&t>2&&belowEaves(x-sin*t,y-cos*t))){range=Math.max(0,t-.27);break;}
       }
       if(range<1.52||options.firstPerson||framing==="free") {range=0;first=true;}
-      const backX=x-sin*range,backY=y-cos*range;
+      const shift=first?0:shoulder*(portrait?1.25:2.08);
+      const backX=x-sin*range+cos*shift,backY=y-cos*range-sin*shift;
       const lift=first?1.59:1.52+range*(pageant?.287:.218);
       const at=Math.max(h+lift,heightAt(backX,backY)+1.05);
       camera.position.copy(vec(backX,backY,at));
-      camera.rotation.set((first?pitch+.086:pageant?-.225:pitch)+(view?.tilt||0),-yaw-(view?.pan||0),0,"YXZ");
+      camera.rotation.set((first?pitch+.086:pageant?-.225:pitch+shoulder*(portrait?.005:.078))+(view?.tilt||0),-yaw+Math.atan2(shift,range+2.25)-(view?.pan||0),0,"YXZ");
       camera.fov=(portrait?67:59)/(view?.zoom||1);
     }
     camera.updateProjectionMatrix();
     state.firstPerson=first;
   }
   function foreground(save) {
-    const enabled=state.firstPerson&&!state.photo&&save.carry&&save.lamp;
+    const enabled=state.firstPerson&&!state.photo&&save.carry&&save.lamp&&stallAt(state.pos)<0&&!(elapsed<state.greetingUntil);
     const key=JSON.stringify(save.lamp);
     if(priorLamp!==key) {
       priorLamp=key;
@@ -481,8 +509,8 @@ export async function enter(canvas,signal,options,emit) {
     if(closed||signal.aborted)return;
     if(!force&&(document.hidden||options.paused))return;
     const live=drag||state.path.length||state.moving||keys.size||stick[0]||stick[1]||
-      options.room?.partner?.walking||state.waveTime<3||(trip&&!trip.waiting&&!trip.paused);
-    const delay=live?(low?33:22):options.still?125:low?75:50;
+      adjusting||elapsed<state.greetingUntil||options.room?.partner?.walking||state.waveTime<3||(trip&&!trip.waiting&&!trip.paused);
+    const delay=live?(low?32:15):options.still?125:low?75:50;
     if(!force&&time-lastRender<delay-.6)return;
     const dt=clamp((time-clock)*.001,0,.075);
     lastRender=clock=time;
@@ -495,6 +523,7 @@ export async function enter(canvas,signal,options,emit) {
       camera.aspect=w/h;
       outdoors.water.forceUpdate=true;
     }
+    state.dt=dt;
     elapsed+=dt;
     if(trip) {
       if(!trip.paused&&!trip.waiting)waterClock+=dt;
@@ -516,16 +545,18 @@ export async function enter(canvas,signal,options,emit) {
     state.save=options.save;
     state.room=options.room;
     state.waveTime=elapsed-waveStart;
-    const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),trip?4:options.phase,options.still,Date.now()+(options.offset||0));
+    state.serverTime=Date.now()+(options.offset||0);
+    const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),trip?4:options.phase,options.still,state.serverTime);
     field.glow.value=.03+light.night*.96;
     for(const m of windows){
       m.emissive.setHex(0xff912b);
       m.emissiveIntensity=light.night*.89;
     }
     life.tick(elapsed,state,light.night,options.still);
-    if((state.parading||state.finale)&&(!options.cinema||state.firstPerson||(!state.finale&&(state.leg<3||state.leg>=12&&state.leg<15)))){
+    if(state.parading||state.finale){
       for(const companion of life.team){
-        if(Math.hypot(camera.position.x-companion.body.position.x,camera.position.z-companion.body.position.z)<5.62)companion.body.visible=false;
+        // Near clipping should not remove a walker from the path used to frame the next shot.
+        for(const part of companion.body.children)part.visible=camera.position.distanceTo(companion.body.position)>(state.firstPerson?1.5:3.15);
       }
     }
     if(state.photo==="bridge"){
@@ -566,7 +597,7 @@ export async function enter(canvas,signal,options,emit) {
       const [x,y]=state.pos;
       const place=nearby(x,y);
       const status={
-        near:place?.id||null,goal:state.goal,tracking,walking:!!state.path.length,
+        near:place?.id||null,friend:state.friend,goal:state.goal,tracking,walking:!!state.path.length,
         finale:state.finale,leg:state.leg,sky:light.sky, minutes:Math.floor(light.minutes),
         pos:state.moving?[x,y]:state.pos.slice(), yaw:Math.round(state.yaw*36)/36,
         pan:view?.pan||0,tilt:view?.tilt||0,zoom:view?.zoom||1,

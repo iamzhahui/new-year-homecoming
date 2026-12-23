@@ -2,25 +2,19 @@ import {useState} from "react";
 import {ArrowRight, Camera, CloudRain, Fish, Footprints, RotateCcw} from "lucide-react";
 import {byId} from "./village.mjs";
 import {lampId,mark} from "./journal.mjs";
-import {couplets,teaNames,coffeeNames} from "./pigments.mjs";
+import {couplets,coffeeNames} from "./pigments.mjs";
 import {LanternStudio} from "./Lantern";
-import {Bookplate, CoupletDesk} from "./WriteSpring";
-import {CoffeeWindow, Tea, Market, Breakfast, FoodList} from "./TeaTable";
-import {Carving, Gathering, Drum, FollowWater, Observation} from "./Observe";
+import {CoffeeWindow, Breakfast, FoodList} from "./TeaTable";
+import {Gathering, Drum, FollowWater, Observation} from "./Observe";
 import {Skywell} from "./Skywell";
 
 const replays={
   shore:["academy","湖岸识景笺|Lake silhouette"],
-  academy:["canal","南湖书院藏书笺|Academy bookplate"],
   hall:["carving","门楼小记|Gate sketch"],
-  carving:["trees","梅纹书签|Plum bookmark"],
   trees:["market","古树同行牌|Meeting sign"],
   corner:["lantern","听鼓笺|Drum note"],
-  market:["inn","年货篮|New Year hamper"],
   breakfast:["lantern","年早点已放入行囊|Breakfast packed"],
-  paper:["inn","新春门联|Spring couplets"],
   window:["tea","窗边风味卡|Window tasting card"],
-  tea:["inn","徽州茶席 · 团圆章|Tea table · Reunion seal"],
 };
 
 function Inn({t,book,setup,show,visit,photo,room}) {
@@ -60,8 +54,8 @@ function Inn({t,book,setup,show,visit,photo,room}) {
 }
 
 const games={
-  academy:Bookplate,carving:Carving,shore:Observation,hall:Observation,
-  paper:CoupletDesk,tea:Tea,window:CoffeeWindow,market:Market,breakfast:Breakfast,
+  shore:Observation,hall:Observation,
+  window:CoffeeWindow,breakfast:Breakfast,
   trees:Gathering,corner:Drum,canal:FollowWater,lantern:LanternStudio,inn:Inn,rain:Skywell,
 };
 export function Activity(props) {
@@ -82,10 +76,7 @@ export function Activity(props) {
       <div className="hc-result-seal">{t("宏村|HC")}</div>
       <p>{t("已收进宏村手账|Saved in your Hongcun journal")}</p>
       {id==="breakfast"&&<FoodList {...props}/>}
-      {id==="tea"&&<p>{t(teaNames[book.tea])}</p>}
       {id==="window"&&<p>{t(coffeeNames[book.coffee])}</p>}
-      {id==="paper"&&<p>{couplets[book.couplet][2]}</p>}
-      {id==="academy"&&<div className="hc-glyph">{book.bookplate}</div>}
       <div className="hc-row">
         {id==="window"&&<button className="hc-primary" onClick={()=>photo("window")}><Camera/>{t("推窗看月沼|Open the window")}</button>}
         {id==="corner"&&book.lamp&&<button className="hc-primary" onClick={()=>walk("parade")}>{t("领鱼灯巡游|Lead the parade")}</button>}

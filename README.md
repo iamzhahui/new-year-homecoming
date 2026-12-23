@@ -1,4 +1,34 @@
-# vinext-starter
+# 年到万家 · A Thousand New Year Lights
+
+九站沉浸式 3D 新春漫游游戏：以地方民俗、真实地标为灵感，在城市里步行、做手作、集印记、留影，与朋友共同过年。2027 丁未羊年是第一季；年度装饰和年礼与城市资产分离，后续持续更新。
+
+- [立即试玩（公开预览）](https://new-year-homecoming.zhahui.workers.dev/)
+- [当前九站集成版本与联机能力](public/integration-stations.json)
+- [开发协作指南](CONTRIBUTING.md)
+
+九站： [杭州](docs/stations/hangzhou/integration.md) · [黄山宏村](docs/stations/hongcun/integration.md) · [北京什刹海](docs/stations/beijing/integration.md) · [阿勒泰禾木](docs/stations/hemu/integration.md) · [三亚](docs/stations/sanya/integration.md) · [哈尔滨](docs/stations/harbin/integration.md) · [汕头潮阳](docs/stations/chaoyang/integration.md) · [成都](docs/stations/chengdu/integration.md) · [广州](docs/stations/guangzhou/integration.md)。
+
+**第一次一起玩**：从首页地图选择杭州，打开西湖同游并复制真正的房间邀请链接。朋友从另一设备打开链接加入，轮流完成划桨、挂灯、合影与靠岸。杭州已验跨设备双人合作，其他城市的多人能力以当前清单和站点交付说明为准，不等于已开放线上联机。
+
+## 本地开发
+
+需要 Node.js >=22.13、Git 和支持 WebGL 2 的浏览器。编辑 Blender 原稿时另需 Blender；试玩已导出的模型不需要 Blender。
+
+```sh
+npm run install:ci
+npm run dev
+# 测试与生产构建
+node --test --test-concurrency=1 tests/*.test.mjs tests/stations/*/*.test.mjs
+node node_modules/typescript/bin/tsc --noEmit
+npm run build
+npm start
+```
+
+在浏览器打开命令打印的本机地址。若需测试持久化房间，按下文 Local D1 migrations 在**本地**数据库应用仓库中的迁移。不要使用生产凭据。
+
+技术栈：React 19 / Three.js / Vinext / Vite / TypeScript / Cloudflare Workers + D1。站点以独立组件按需加载；美术源为 Blender，发布为 GLB 或 gzip 压缩的二进制包。原始框架开发说明保留在下方。
+
+## 原始框架运行说明（Vinext）
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
 

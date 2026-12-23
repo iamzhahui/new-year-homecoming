@@ -156,6 +156,7 @@ section.hz-shell.poolUI {
   pointer-events: none;
 }
 .poolUI .hz-top,
+.poolUI .hz-load,
 .poolUI .hz-tray {
   pointer-events: auto;
 }
@@ -180,6 +181,38 @@ section.hz-shell.poolUI {
   border: 1px solid #e5be76;
   border-radius: 5px;
 }
+.poolUI .hz-feed > button,
+.poolUI .hz-load button,
+.poolUI .hz-feed > .hz-postcard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  min-height: 44px;
+  margin: 0 0 0.6rem 0.5rem;
+  padding: 0.5rem 0.7rem;
+  font:
+    600 14px/1.35 system-ui,
+    "PingFang SC",
+    sans-serif;
+  color: #342315;
+  background: #f6d793;
+  border: 1px solid #ffe8b3;
+  border-radius: 0.45rem;
+  text-decoration: none;
+}
+.poolUI .hz-feed > button:hover,
+.poolUI .hz-load button:hover,
+.poolUI .hz-feed > .hz-postcard:hover {
+  background: #ffedc4;
+}
+.poolUI .hz-feed > button:disabled {
+  opacity: 0.6;
+}
+.poolUI .hz-postcard:focus-visible {
+  outline: 2px solid #ffe7aa;
+  outline-offset: 3px;
+}
 .poolUI .hz-postcard {
   margin-left: 10px;
   font-size: 13px;
@@ -194,5 +227,284 @@ section.hz-shell.poolUI {
   }
   .poolUI .hz-feed > p > button {
     font-size: 12px;
+  }
+}
+
+.poolUI .hz-boat {
+  padding: 0;
+  border: 0;
+  margin: 0 0 0.42rem;
+}
+.poolUI .lakeCrew {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.poolUI .lakeCrew p {
+  margin: 0;
+  font-size: 13px;
+}
+.poolUI .lakeCrew button {
+  white-space: nowrap;
+  min-height: 38px;
+  font-size: 12px;
+  padding: 4px 7px;
+}
+.poolUI .hz-boat small {
+  margin: 6px 0;
+  color: #ffdfa8;
+}
+@media (max-width: 480px) {
+  .poolUI .hz-controls {
+    gap: 5px;
+  }
+  .poolUI .hz-controls button {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+/* Keep the centre of the lake and the workbench clear on small screens. */
+.lakeview button {
+  font:
+    500 14px/1.3 system-ui,
+    "PingFang SC",
+    sans-serif;
+  min-height: 44px;
+  cursor: pointer;
+}
+.lakeview button:focus-visible {
+  outline: 2px solid #ffe49e;
+  outline-offset: 3px;
+}
+.lakeview button:disabled {
+  opacity: 0.6;
+}
+.lakeview button.lakePrimary {
+  background: linear-gradient(150deg, #b24426, #802917);
+  color: #fff3d0;
+  border-color: #ffce87;
+}
+.lakeview button.lakePrimary:hover {
+  background: #ac4521;
+}
+.lakeview .lakeKeys button {
+  font-size: 21px;
+}
+.lakeChart,
+.lakeWorkshop {
+  border: 1px solid #f6d79477;
+  box-shadow: 0 10px 42px #0b222963;
+  backdrop-filter: blur(18px);
+  overscroll-behavior: contain;
+}
+.lakeChart {
+  bottom: auto;
+  max-height: calc(100dvh - 96px);
+  background: linear-gradient(163deg, #193c3def, #0c2626f7);
+  text-align: left;
+}
+.lakeChart header,
+.lakeWorkshop header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.lakeChart header strong,
+.lakeWorkshop header strong {
+  font:
+    700 21px "Songti SC",
+    serif;
+  letter-spacing: 0.09em;
+}
+.lakeChart header span,
+.lakeChart small {
+  color: #e6cf9e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.lakeChart svg {
+  max-height: min(28dvh, 215px);
+  display: block;
+  margin: 6px 0 12px;
+}
+.lakeChart button {
+  background: #faf1d20b;
+  border-color: #eac68342;
+  display: flex;
+  gap: 8px;
+  padding: 6px 9px;
+  text-align: left;
+  align-items: center;
+  font-size: 13px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.lakeChart button span {
+  color: #f4c174;
+  font:
+    italic 14px Georgia,
+    serif;
+}
+.lakeChart button.lakeStop {
+  background: #742e21bc;
+  border-color: #ffcd8877;
+}
+.lakeChart button:hover {
+  transform: none;
+}
+.lakeChart button.lakeWest {
+  background: #29524d;
+  border-color: #619982;
+}
+.lakeChart button.lakeWest span {
+  color: #ffe3ae;
+  font-style: normal;
+}
+.lakeChart button.lakeWest:last-child {
+  grid-column: 1/-1;
+}
+.lakeWorkshop.lakeVista {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lakeVista header,
+.lakeVista p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.lakeVista p {
+  font-size: 14px;
+  opacity: 0.91;
+}
+.lakeWorkshop.lakeVista .lakePrimary {
+  margin-top: 0;
+}
+.lakeVista strong,
+.lakeWorkshop header strong,
+.lakeChart header strong {
+  transform: none;
+  padding: 0;
+  border: 0;
+}
+.lakeWorkshop {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 440px);
+  background: #112d2beb;
+  border-radius: 18px;
+  padding: 14px;
+  max-height: 43dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  text-align: left;
+}
+.lakeWorkshop header {
+  margin-bottom: 10px;
+}
+.lakeWorkshop header button {
+  min-height: 36px;
+  border: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: #f4cb8c;
+}
+.lakeChoice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.lakeChoice > span {
+  font-size: 13px;
+  color: #eed5a4;
+  min-width: 37px;
+}
+.lakeChoice button {
+  flex: 1;
+  padding: 3px 4px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #d0eae608;
+  border-color: #dceccc42;
+}
+.lakeChoice button[aria-pressed="true"] {
+  border-color: #ffd374;
+  background: #b9804147;
+  color: #ffdf9b;
+}
+.lakeChoice i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fff6ce70;
+  border-radius: 50%;
+}
+.lakeWorkshop button.lakePrimary {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 9px;
+}
+.lakeWorkshop p {
+  margin: 12px 0;
+  line-height: 1.55;
+}
+.lakeview .lakeMsg {
+  bottom: calc(78px + env(safe-area-inset-bottom));
+}
+.lakeview .lakeMini {
+  font-size: 13px;
+}
+.poolUI .hz-place {
+  border-radius: 10px;
+}
+.poolUI .hz-tray {
+  max-height: 41dvh;
+}
+@media (max-width: 560px) {
+  .lakeview .lakebar button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .lakeChart {
+    padding: 14px;
+  }
+  .lakeChart button,
+  .lakeWorkshop button {
+    font-size: 13px;
+  }
+  .lakeMsg small {
+    font-size: 12px;
+  }
+  .lakeview .lakeMsg button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .lakeWorkshop {
+    top: 66px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    max-height: calc(100dvh - 75px);
+    width: 40%;
+  }
+  .lakeview .lakeMini {
+    top: 66px;
+    width: 95px;
+  }
+  .lakeview .lakeKeys {
+    bottom: 9px;
+  }
+  .lakeview .lakeMsg {
+    bottom: 60px;
   }
 }

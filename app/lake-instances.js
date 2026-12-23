@@ -1,0 +1,117 @@
+import * as T from "three";
+
+// Instances share Blender buffers and materials. All other props keep their own
+// transforms, e.g. articulated walkers, movable boats and the tea service.
+const bands = {
+  BridgeSnow: [68, 0, 13],
+  MoonGate: [100, 0, 11],
+  TeaRow: [16, 39, 4],
+  TeaBasket: [29, 0, 2],
+  Reeds: [23, 73, 3],
+  Willow: [24, 120, 8],
+  Plum: [25, 126, 9],
+  Beacon: [34, 137, 4],
+  Pagoda: [71, 520, 48],
+  Pavilion: [57, 260, 8],
+  FestivalSpan: [29, 117, 7],
+  StoneBridge: [44, 256, 15],
+  Dock: [128, 0, 7],
+  MoonStupa: [160, 0, 4],
+  CrossPavilion: [225, 0, 8],
+  LakeRock0: [58, 0, 4],
+  LakeRock1: [58, 0, 4],
+  BellHall: [64, 245, 17],
+};
+export function library(scene, kit, low) {
+  const groups = new Map(),
+    beacons = [];
+  const add = (name, [x, z], y = 0.78, angle = 0, k = 1) => {
+    if (!bands[name]) {
+      const obj = kit.getObjectByName(name).clone();
+      obj.position.set(x, y, z);
+      obj.rotation.y = angle;
+      obj.scale.setScalar(k);
+      scene.add(obj);
+      return obj;
+    }
+    if (!groups.has(name)) groups.set(name, []);
+    const position = new T.Vector3(x, y, z);
+    const matrix = new T.Matrix4()
+      .makeRotationY(angle)
+      .scale(new T.Vector3(k, k, k))
+      .setPosition(position);
+    const prop = { matrix, position };
+    groups.get(name).push(prop);
+    if (name === "Beacon") beacons.push(prop);
+    return prop;
+  };
+  kit.updateMatrixWorld(true);
+  function prepare() {
+    const layers = [];
+    for (const [name, items] of groups) {
+      const [near, far, radius] = bands[name];
+      const threshold = low && far && name !== "Pagoda" ? near * 0.77 : near;
+      for (const distant of far ? [false, true] : [false]) {
+        const model = kit.getObjectByName(name + (distant ? "Far" : ""));
+        model.traverse((part) => {
+          if (!part.isMesh) return;
+          const batch = new T.InstancedMesh(part.geometry, part.material, items.length);
+          batch.name = model.name + " / " + part.material.name;
+          batch.frustumCulled = false;
+          batch.castShadow = !distant && part.castShadow;
+          batch.receiveShadow = !distant;
+          batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+          const instances = items.map((o) => ({
+            world: o.position,
+            transform: new T.Matrix4().multiplyMatrices(o.matrix, part.matrixWorld),
+          }));
+          layers.push({
+            instances,
+            batch,
+            radius,
+            name,
+            ordering: [],
+            min: distant ? threshold : 0,
+            max: distant ? far : threshold,
+          });
+          scene.add(batch);
+        });
+      }
+    }
+    const frustum = new T.Frustum(),
+      pv = new T.Matrix4(),
+      sphere = new T.Sphere();
+    const prior = new T.Matrix4();
+    return (cam) => {
+      cam.updateMatrixWorld();
+      pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      if (prior.equals(pv)) return;
+      prior.copy(pv);
+      frustum.setFromProjectionMatrix(pv);
+      for (const { instances, batch, radius, min, max, name, ordering } of layers) {
+        let count = 0,
+          dirty = false;
+        for (const { world, transform } of instances) {
+          const d =
+            world.distanceTo(cam.position) *
+            ((name === "Pagoda" || name === "BellHall") && cam.fov < 40 ? 0.29 : 1);
+          if (d < min || d >= max) continue;
+          // Extra margin for reflected geometry and objects casting nearby shadows.
+          sphere.center.copy(world);
+          sphere.radius = radius * 1.5 + 4;
+          if (d > 16 && !frustum.intersectsSphere(sphere)) continue;
+          if (ordering[count] !== transform) {
+            ordering[count] = transform;
+            batch.setMatrixAt(count, transform);
+            dirty = true;
+          }
+          count++;
+        }
+        batch.count = count;
+        batch.visible = count > 0;
+        if (dirty) batch.instanceMatrix.needsUpdate = true;
+      }
+    };
+  }
+  return { add, prepare, beacons };
+}

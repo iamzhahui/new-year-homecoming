@@ -5,33 +5,46 @@ import { westLakePhase, westLakeSolarTimes } from "./hangzhou-scenes.mjs";
 import { surfaces } from "./lake-surfaces";
 import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
 import { shores } from "./lakeside";
+import { loadLibrary } from "./lake-library.mjs";
+import { library } from "./lake-instances";
+import { mountains, gardens, lakeLife, ridgeMist } from "./lake-terrain";
+import { director } from "./lake-shots";
+import { market } from "./lake-market";
+import { groundSounds } from "./lake-audio";
+import { westShore } from "./lake-west-bank";
+import { westStops, westWalk } from "./lake-west.mjs";
+import { walkers } from "./lake-people";
+import { itinerary, watch, move } from "./lake-journey.mjs";
 import {
-  travelHeading,
-  steer,
-  ring,
+  woodenPath,
   spans,
   dist,
   atRoute,
-  lap,
   project,
   bridges,
   height,
-  walkable,
-  navigable,
   landing,
   ports,
   locations,
-  direction,
-  island,
+  onIsland,
+  shopAt,
 } from "./lake-route.mjs";
 export async function explore(canvas, api, signal, update, still, low) {
-  const response = await fetch("/hangzhou/lake-kit.bin", { signal });
-  if (!response.ok) throw Error("lake-kit " + response.status);
-  const raw = await new Response(
-    response.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
-  const kit = (await new GLTFLoader().parseAsync(raw, "")).scene;
+  // Keep the desktop detail level on smaller screens with sufficient memory.
+  // Touch devices use a smaller reflection buffer and less frequent shadow passes.
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  low = low || !!(navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const compact = low || touch;
+  const raw = await loadLibrary(signal);
   if (signal.aborted) return;
+  const kit = (await new GLTFLoader().parseAsync(raw, "")).scene;
+  if (signal.aborted) {
+    kit.traverse((item) => {
+      item.geometry?.dispose();
+      item.material?.dispose();
+    });
+    return;
+  }
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(66, 1, 0.075, 900);
   const render = new T.WebGLRenderer({
@@ -45,7 +58,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   const phase = westLakePhase(),
     palette = PALETTES[phase],
     dome = sky(scene, palette[0], palette[1], phase, "autumn-moon");
-  const water = lake(scene, phase, !low);
+  const water = lake(scene, phase, compact);
   const sun = new T.DirectionalLight(),
     fill = new T.HemisphereLight();
   scene.add(sun, fill, sun.target);
@@ -70,21 +83,12 @@ export async function explore(canvas, api, signal, update, still, low) {
         surf.apply(o.material, o.material.name);
       if (o.material.name.startsWith("Glow")) {
         glowing.add(o.material);
-        o.material.emissive.set(
-          o.material.name === "GlowRed" ? 0xff3011 : 0xffab36,
-        );
+        o.material.emissive.set(o.material.name === "GlowRed" ? 0xff3011 : 0xffab36);
       }
       if (o.material.name === "Leaf") o.castShadow = false;
     }
   });
-  const add = (name, [x, z], y = 0.78, angle = 0, k = 1) => {
-    const item = kit.getObjectByName(name).clone();
-    item.position.set(x, y, z);
-    item.rotation.y = angle;
-    item.scale.setScalar(k);
-    scene.add(item);
-    return item;
-  };
+  const { add, prepare, beacons } = library(scene, kit, compact);
   let seed = 57;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const box = new T.BoxGeometry(),
@@ -99,53 +103,33 @@ export async function explore(canvas, api, signal, update, still, low) {
     obj.updateMatrix();
     batches.get(geo).push([obj.matrix, new T.Color(c)]);
   }
-  const hill = new T.SphereGeometry(1, 32, 20);
   const grass = 0x86905e;
-  const verts = hill.attributes.position;
-  for (let i = 0; i < verts.count; i++) {
-    const x = verts.getX(i),
-      y = verts.getY(i),
-      z = verts.getZ(i);
-    verts.setY(
-      i,
-      y *
-        (0.93 +
-          0.081 * Math.sin(9 * x + 3 * z) +
-          0.043 * Math.cos(18 * z + 7 * x) +
-          0.022 * Math.sin(38 * x - 24 * z)),
-    );
-  }
-  hill.computeVertexNormals();
-  for (let i = 0; i < 100; i++) {
-    const a = i * 2.4,
-      r = 248 + rand() * 130,
-      h = (19 + rand() * 54) * (Math.cos(a) > 0.47 ? 0.28 : 1);
-    solid(
-      Math.cos(a) * r,
-      -8,
-      Math.sin(a) * r,
-      52 + rand() * 58,
-      h,
-      44 + rand() * 50,
-      [0x375952, 0x507261, 0x435e51][i % 3],
-      a,
-      hill,
-    );
-  }
-  for (let i = 0; i < 2; i++)
-    solid(-251, -6, 78 - i * 165, 67, 105 - i * 13, 62, 0x32544a, 0, hill);
   const foliage = shores(scene, rand);
-  const trees = [];
+  mountains(scene, surf, foliage);
+  const mist = ridgeMist(scene);
   const bridgeAt = (v) => bridges.some((b) => Math.abs(v - b) < 12);
   for (const [i, s] of spans.entries()) {
-    const [x, z] = s.point(s.length / 2);
     const bank = i >= 7;
     if (bank) {
       const [u, v] = s.point(s.length / 2, -44);
       solid(u, -1, v, 85, 3.25, s.length + 45, grass, s.angle);
     }
-    solid(...[x, -0.37, z], 9.6, 2.1, s.length + 0.2, 0x887f70, s.angle);
-    solid(s.a[0], -0.35, s.a[1], 4.8, 2.1, 4.8, 0x9e988a, 0, round);
+    // Leave genuine openings below the seven bridge arches.
+    let edge = s.start;
+    for (const boundary of [
+      ...bridges.map((b) => [b - 11.87, b + 11.87]),
+      [s.start + s.length, Infinity],
+    ]) {
+      if (boundary[1] < s.start) continue;
+      const end = Math.min(s.start + s.length, boundary[0]);
+      if (end > edge) {
+        const [bx, bz] = s.point((edge + end) / 2 - s.start);
+        solid(bx, -0.37, bz, 9.6, 2.1, end - edge + 0.15, 0x887f70, s.angle);
+      }
+      edge = Math.max(edge, boundary[1]);
+      if (edge >= s.start + s.length) break;
+    }
+    if (!bridgeAt(s.start)) solid(s.a[0], -0.35, s.a[1], 4.8, 2.1, 4.8, 0x9e988a, 0, round);
     const count = Math.ceil(s.length / 1.1),
       step = s.length / count;
     for (let j = 0; j < count; j++) {
@@ -168,36 +152,32 @@ export async function explore(canvas, api, signal, update, still, low) {
       for (let l of [-1, 1]) {
         const [u, w] = s.point(t, l * 4.2);
         solid(u, 0.67, w, 0.97, 0.19, step + 0.02, grass, s.angle);
-        if (
-          j % 9 === 2 &&
-          dist([u, w], [106, -95]) > 8 &&
-          dist([u, w], ports[0]) > 6
-        ) {
-          trees.push([
-            add(
-              (i + j + (l > 0 ? 1 : 0)) % 3 ? "Willow" : "Plum",
-              [u, w],
-              0.76,
-              rand() * 6,
-              0.84 + rand() * 0.53,
-            ),
-            u,
-            w,
-          ]);
-        }
-        if (j % 13 === 1) add("Beacon", [u, w], 0.75, s.angle);
+        if (w < -98 && u > -15.5 && u < 11) continue;
+        if (ports.some((pt) => dist([u, w], pt) < 5.4)) continue;
+        if (Math.hypot(u, w - 136) < 9 || Math.hypot(u - 27, w - 135) < 6) continue;
+        if ((i === 0 && u > 92) || (i >= 9 && i <= 11 && u > 24 && u < 77) || (i === 12 && t < 14))
+          continue;
+        if (j % 8 === 2 && dist([u, w], [106, -95]) > 6.2) {
+          add(
+            (i + j + (l > 0 ? 1 : 0)) % 3 ? "Willow" : "Plum",
+            [u, w],
+            0.76,
+            rand() * 6,
+            0.84 + rand() * 0.37,
+          );
+        } else if (j % 13 === 1) add("Beacon", [u, w], 0.75, s.angle);
       }
     }
   }
   for (const v of [
-    7,
-    42,
+    11,
+    44,
     67,
-    108,
+    131,
     144,
     spans[3].start - 12,
     spans[7].start + 11,
-    spans[9].start + 15,
+    spans[8].start + 15,
     spans[12].start + 19,
     spans[14].start + 10,
   ]) {
@@ -208,9 +188,8 @@ export async function explore(canvas, api, signal, update, still, low) {
     const s = project(atRoute(v)).s;
     add("StoneBridge", atRoute(v), 0.78, s.angle);
   }
+  add("BridgeSnow", atRoute(bridges[0]), 0.78, spans[0].angle);
   for (const [x, z, r] of [
-    [-28, 61, 17],
-    [7, -103, 10],
     [-105, -87, 14],
     [-148, 94, 15],
     [37, 152, 17],
@@ -223,29 +202,21 @@ export async function explore(canvas, api, signal, update, still, low) {
       const a = j * 0.87;
       const u = x + Math.cos(a) * (r - 2),
         w = z + Math.sin(a) * (r - 2);
-      if (project([u, w]).d > 4.8 && ports.every((pt) => dist(pt, [u, w]) > 6))
-        trees.push([add(j % 2 ? "Plum" : "Willow", [u, w], 0.78, a), u, w]);
+      if (
+        !(x === 37 && w < 148) &&
+        project([u, w]).d > 4.8 &&
+        ports.every((pt) => dist(pt, [u, w]) > 6)
+      )
+        add(j % 2 ? "Plum" : "Willow", [u, w], 0.78, a);
     }
   }
-  for (let j = 0; j < 25; j++)
-    for (let l = -1; l <= 1; l++)
-      solid(
-        -28 + l * 0.87,
-        0.769,
-        46 + j * 1.24,
-        0.857,
-        0.048,
-        1.222,
-        new T.Color(0xc7bfab).multiplyScalar(0.8 + rand() * 0.22),
-      );
+  westShore({ add, solid, round, rand });
+  const swim = gardens({ add, solid, round, rand, scene, surf });
   for (const p of [
-    [7, -103],
     [-105, -87],
     [-148, 94],
-    [-28, 61],
     [137, 81],
     [-52, -109],
-    [-90, -99],
   ])
     add("Pavilion", p);
   add("BellHall", [0, 151], 0.78, Math.PI);
@@ -263,30 +234,13 @@ export async function explore(canvas, api, signal, update, still, low) {
     );
   }
   add("Pagoda", [37, 152], 0.78, 0.25, 1.22);
-  for (const p of [
-    [-35.4, 86],
-    [-24.6, 89],
-    [-31, 97],
-  ])
-    add("MoonStupa", p, 0, 0, 1.22);
-  for (let i = 0; i < 14; i++) {
-    const x = -158 + rand() * 15,
-      z = 75 + rand() * 10;
-    solid(
-      x,
-      0.17,
-      z,
-      0.58,
-      0.17,
-      0.22,
-      i % 2 ? 0xdf5a2b : 0xffc058,
-      rand() * 6,
-      hill,
-    );
-  }
+  const labels = [];
+  const skiff = add("Skiff", ports[0], 0);
+  const animateMarket = market({ add, solid, scene, labels, skiff, api });
+  const frame = director({ scene, cam, add, api, skiff, signal, still, labels });
   for (const [geo, list] of batches) {
     const mat = new T.MeshStandardMaterial({ roughness: 0.93 });
-    surf.apply(mat, geo === hill ? "mountain" : "land");
+    surf.apply(mat, "land");
     const m = new T.InstancedMesh(geo, mat, list.length);
     list.forEach(([matrix, color], i) => {
       m.setMatrixAt(i, matrix);
@@ -295,30 +249,14 @@ export async function explore(canvas, api, signal, update, still, low) {
     m.receiveShadow = true;
     scene.add(m);
   }
-  const persons = Array.from({ length: 24 }, (_, i) => {
-    const name = ["Tea", "Scholar", "Lantern"][i % 3],
-      body = add(name, ring[0], 0.78, 0, 0.94 + rand() * 0.12);
-    const joints = ["LegL", "LegR", "ArmR", "ArmL"].map((s) =>
-      body.getObjectByName(name + s),
-    );
-    return {
-      body,
-      joints,
-      v: (i * lap) / 24 + 10,
-      speed: (i % 2 ? 1 : -1) * (0.72 + rand() * 0.54),
-      side: (i % 2 ? 1 : -1) * (1 + rand() * 1.7),
-    };
-  });
-  const skiff = add("Skiff", ports[0], 0);
+  const walk = walkers(add, rand, api);
+  const drift = lakeLife(add);
   const oars = [-1, 1].map((sign) => {
     const pivot = new T.Group();
     skiff.add(pivot);
     pivot.position.set(sign * 0.67, 0.59, -0.91);
     const wood = new T.MeshStandardMaterial({ color: 0x9d5f37 });
-    const shaft = new T.Mesh(
-      new T.CylinderGeometry(0.026, 0.039, 1.95, 10),
-      wood,
-    );
+    const shaft = new T.Mesh(new T.CylinderGeometry(0.026, 0.039, 1.95, 10), wood);
     shaft.rotation.z = Math.PI / 2;
     shaft.position.x = sign * 0.32;
     pivot.add(shaft);
@@ -357,10 +295,10 @@ export async function explore(canvas, api, signal, update, still, low) {
       const q = atRoute(v - 11.7, side * 3.69);
       add("Beacon", q, height(q), project(q).s.angle);
     }
-  const labels = [];
+  const cull = prepare();
   locations.forEach((q, i) => {
     const v = project(q).v;
-    const pos = i === 6 ? [-25, 51] : atRoute(v + 2, -3.49);
+    const pos = i === 6 ? [-25.8, 47.64] : atRoute(v + 2, -3.49);
     const y = i === 6 ? 0.78 : height(pos);
     const board = document.createElement("canvas");
     board.width = 144;
@@ -374,9 +312,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     g.fillStyle = "#fff0c7";
     g.textAlign = "center";
     g.font = 'bold 83px "Songti SC",serif';
-    Array.from(HANGZHOU_SCENES[i].title).forEach((ch, k) =>
-      g.fillText(ch, 72, 124 + k * 106),
-    );
+    Array.from(HANGZHOU_SCENES[i].title).forEach((ch, k) => g.fillText(ch, 72, 124 + k * 106));
     const texture = new T.CanvasTexture(board);
     texture.colorSpace = T.SRGBColorSpace;
     labels.push(texture);
@@ -388,7 +324,6 @@ export async function explore(canvas, api, signal, update, still, low) {
     sign.rotation.y = i === 6 ? Math.PI : project(q).s.angle + Math.PI * 0.37;
     scene.add(sign);
   });
-  const beacons = scene.children.filter((o) => o.name === "Beacon");
   const haloCanvas = document.createElement("canvas");
   haloCanvas.width = haloCanvas.height = 128;
   const ctx = haloCanvas.getContext("2d");
@@ -406,26 +341,31 @@ export async function explore(canvas, api, signal, update, still, low) {
     transparent: true,
     depthWrite: false,
   });
-  beacons.forEach((b) => {
+  const halos = Array.from({ length: 32 }, () => {
     const h = new T.Sprite(haloMat);
-    h.scale.set(3.65, 3.65, 1);
-    h.position.y = 2.78;
-    b.add(h);
+    h.scale.set(3.15, 3.15, 1);
+    h.visible = false;
+    scene.add(h);
+    return h;
   });
-  let p = api.saved?.p || [106, -95],
-    yaw = api.saved?.yaw ?? -1.34,
-    pitch = api.saved?.pitch ?? -0.025,
+  const byInvite = api.activity?.id === "three-pools";
+  let p = api.saved?.p || (byInvite ? ports[3] : [106, -95]),
+    yaw = api.saved?.yaw ?? (byInvite ? Math.PI : -Math.PI / 2),
+    pitch = api.saved?.pitch ?? 0.02,
     boat = api.saved?.boat || false;
   let drag,
     goal = null,
+    route = [],
     last = 0,
     tick = -1,
     stroke = -5,
     port = -1,
     night = false,
     shade = null;
+  const presses = new Map();
   const keys = new Set(),
     sound = new Audio("/oar.wav");
+  const effects = groundSounds(api, signal);
   function audio() {
     if (api.mute) return;
     sound.currentTime = 0;
@@ -433,75 +373,118 @@ export async function explore(canvas, api, signal, update, still, low) {
     sound.playbackRate = 0.91 + rand() * 0.16;
     sound.play().catch(() => {});
   }
-  function board() {
-    if (port < 0 || api.paused || api.pools) return;
-    boat = !boat;
-    p = boat ? landing(port) : ports[port];
-    stroke = last;
-    yaw = boat ? [Math.PI, -1, 1, 0][port] : [-1.57, 0, 1.1, Math.PI][port];
-    pitch = -0.08;
+  function stop() {
+    if (goal === null && !route.length) return;
     goal = null;
+    route = [];
+  }
+  function transfer(i, sail) {
+    boat = sail;
+    p = boat ? landing(i) : ports[i];
+    stroke = last;
+    yaw = boat ? [Math.PI, -1, 1, 0][i] : [-1.57, 0, 1.1, Math.PI][i];
+    pitch = -0.067;
     audio();
+  }
+  function board() {
+    if (port < 0 || api.activity || api.workshop || api.map) return;
+    stop();
+    transfer(port, !boat);
+    port = -1;
   }
   Object.assign(api, {
     board,
-    keys,
-    guide(index) {
-      goal = index;
-      if (
-        !boat &&
-        index !== 6 &&
-        dist(p, island) < 17 &&
-        dist(p, ports[3]) < 5
-      ) {
-        port = 3;
-        board();
-        goal = index;
-      }
+    stop,
+    splash: audio,
+    press(code) {
+      stop();
+      presses.set(code, { remaining: 0.106, held: true });
     },
-    stop() {
-      goal = null;
+    release(code, cancel = false) {
+      const down = presses.get(code);
+      if (!down) return;
+      if (cancel) presses.delete(code);
+      else down.held = false;
+    },
+    guide(index) {
+      stop();
+      keys.clear();
+      presses.clear();
+      try {
+        route = itinerary(p, boat, index);
+        if (!route.length) return false;
+        goal = index;
+        return true;
+      } catch {
+        return false;
+      }
     },
   });
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal });
   on(window, "keydown", (e) => {
-    keys.add(e.code);
-    if (e.code === "Space" && !e.repeat) board();
+    if (api.activity || api.map || api.workshop || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target?.matches("input,textarea,select,[contenteditable]")) return;
+    if (e.code === "Space" && !e.repeat) {
+      if (e.target?.matches("button")) return;
+      e.preventDefault();
+      board();
+      return;
+    }
+    if (
+      [
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "ShiftLeft",
+        "ShiftRight",
+      ].includes(e.code)
+    ) {
+      e.preventDefault();
+      keys.add(e.code);
+    }
   });
   on(window, "keyup", (e) => keys.delete(e.code));
-  on(window, "blur", () => keys.clear());
+  on(window, "blur", () => {
+    keys.clear();
+    presses.clear();
+    drag = null;
+  });
+  on(document, "visibilitychange", () => {
+    keys.clear();
+    presses.clear();
+    drag = null;
+    sound.pause();
+  });
   on(canvas, "pointerdown", (e) => {
+    if (api.activity || api.workshop || api.map) return;
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX, e.clientY];
-    goal = null;
+    stop();
   });
   on(canvas, "pointermove", (e) => {
-    if (drag) {
-      yaw += (drag[0] - e.clientX) * 0.005;
-      pitch = Math.max(
-        -1.14,
-        Math.min(1.27, pitch + (e.clientY - drag[1]) * 0.005),
-      );
-      drag = [e.clientX, e.clientY];
-    }
+    if (!drag) return;
+    yaw += (drag[0] - e.clientX) * 0.005;
+    pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -1.14, 1.27);
+    drag = [e.clientX, e.clientY];
   });
   on(canvas, "lostpointercapture", () => (drag = null));
   function illuminate() {
     const date = new Date(),
       idx = westLakePhase(date),
       { sunrise, sunset, minutes } = westLakeSolarTimes(date);
-    const a =
-      Math.PI *
-      Math.max(0.08, Math.min(0.92, (minutes - sunrise) / (sunset - sunrise)));
+    const a = Math.PI * Math.max(0.08, Math.min(0.92, (minutes - sunrise) / (sunset - sunrise)));
     const boundaries = [sunrise - 35, sunrise + 65, sunset - 55, sunset + 40];
     const distance = minutes - boundaries[idx];
     const blend = distance >= 0 ? Math.min(1, distance / 24) : 1;
     const old = (idx + 3) % 4;
     const mix = (f) => T.MathUtils.lerp(f(old), f(idx), blend);
     const color = (f) => new T.Color(f(old)).lerp(new T.Color(f(idx)), blend);
-    const col = PALETTES[idx]
-      .slice(0, 4)
-      .map((_, j) => color((k) => PALETTES[k][j]));
+    const col = PALETTES[idx].slice(0, 4).map((_, j) => color((k) => PALETTES[k][j]));
     const afterDark = mix((k) => +(k === 3));
     night = idx === 3;
     haloMat.opacity = afterDark * 0.9;
@@ -522,62 +505,111 @@ export async function explore(canvas, api, signal, update, still, low) {
     fill.groundColor.set(night ? 0x786e81 : 0xc3ad86);
     fill.intensity = night ? 1.84 : 1.92;
     for (const m of glowing) m.emissiveIntensity = 0.12 + afterDark * 0.67;
+    const sx = cam.position.x,
+      sz = cam.position.z;
     sun.position.set(
-      p[0] + Math.cos(a) * 86,
+      sx + Math.cos(a) * 86,
       T.MathUtils.lerp(Math.sin(a) * 88, 57, afterDark),
-      p[1] + 39,
+      sz + 39,
     );
-    sun.target.position.set(p[0], 0, p[1]);
+    sun.target.position.set(sx, 0, sz);
+    skyU.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
+    waterU.sunDir.value.copy(skyU.sunDir.value);
     sun.shadow.needsUpdate = true;
+    if (shade !== idx) api.phaseChanged?.(idx);
     shade = idx;
     beacons.sort(
-      (a, b) =>
-        a.position.distanceTo(cam.position) -
-        b.position.distanceTo(cam.position),
+      (a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position),
     );
+    halos.forEach((h, i) => {
+      h.visible =
+        afterDark > 0.01 && !!beacons[i] && beacons[i].position.distanceTo(cam.position) < 91;
+      if (h.visible) {
+        h.position.copy(beacons[i].position);
+        h.position.y += 2.78;
+      }
+    });
     lights.forEach((l, i) => {
       l.position.copy(beacons[i].position);
       l.position.y += 2.47;
       l.intensity = 48 * afterDark;
     });
   }
-  let progress = 0,
-    prevStroke = 0;
-  const lamp = add("Beacon", [-30, 118], 0, 0, 0.41);
-  const poolFrame = () => {
-    const v = api.pools;
-    if (!v) return;
-    cam.position.set(
-      -30,
-      2.55,
-      Math.min(
-        132,
-        Math.max(126, 119 + (12 / Math.max(0.4, cam.aspect)) * 0.48) -
-          progress * 2.45,
-      ),
-    );
-    cam.lookAt(-30 + (v.lens === 2 ? 82 : v.lens === 1 ? 0 : -6), 1.13, 91);
-    skiff.visible = true;
-    skiff.position.set(-30, 0, cam.position.z - 3.54);
-    skiff.rotation.set(0, 0, 0);
-    lamp.visible = !!v.lamp;
-    lamp.position.set(-30.69, 0.37, cam.position.z - 4.48);
+  let prevStroke = 0,
+    dayCheck = -1,
+    shadowCheck = -1,
+    viewKey = "",
+    advance = 0;
+  let contextLost = false;
+  function renderScene() {
     dome.position.copy(cam.position);
-  };
-  api.snapshot = () => {
-    poolFrame();
+    cull(cam);
     render.render(scene, cam);
-    return canvas.toDataURL("image/jpeg", 0.92);
+  }
+  api.snapshot = () => {
+    if (api.activity || api.workshop) frame(last, 0, true);
+    mist(api.activity, still ? 0 : last, 0, true);
+    water.userData.fresh = true;
+    renderScene();
+    return canvas.toDataURL("image/jpeg", 0.94);
   };
-  render.setAnimationLoop((ms) => {
-    if (api.paused) {
-      keys.clear();
-      sound.pause();
-      return;
+  on(canvas, "webglcontextlost", (e) => {
+    e.preventDefault();
+    contextLost = true;
+    keys.clear();
+    api.unavailable?.();
+  });
+  const nearPier = () =>
+    ports.findIndex((pt, i) => dist(p, boat ? landing(i) : pt) < (boat ? 7 : 5));
+  function guideFrame(dt) {
+    const step = route[0];
+    if (step.board !== undefined) {
+      transfer(step.pier, step.board);
+      route.shift();
+    } else {
+      const d = dist(p, step.p);
+      const speed = boat ? 16 : shopAt(p) >= 0 || onIsland(p) ? 4.6 : 12;
+      const length = dt * speed;
+      if (d <= length + 0.0001) {
+        p = step.p;
+        route.shift();
+      } else {
+        const aim = Math.atan2(step.p[0] - p[0], p[1] - step.p[1]);
+        yaw +=
+          Math.atan2(Math.sin(aim - yaw), Math.cos(aim - yaw)) *
+          (still ? 1 : 1 - Math.exp(-dt * 8));
+        pitch += ((boat ? -0.083 : -0.035) - pitch) * (1 - Math.exp(-dt * 6));
+        p = p.map((x, j) => x + ((step.p[j] - x) * length) / d);
+      }
     }
-    if (api.mute) sound.pause();
+    if (!route.length) {
+      const target = watch[goal];
+      yaw = Math.atan2(target[0] - p[0], p[1] - target[1]);
+      pitch =
+        goal === 7
+          ? 0.61
+          : goal === 4
+            ? 0.22
+            : goal === 10
+              ? -0.29
+              : goal === 11
+                ? 0.03
+                : goal === 6
+                  ? -0.067
+                  : 0.017;
+      stop();
+    }
+  }
+  function animate(ms) {
+    if (document.hidden || contextLost) return;
+    if (api.mute && !sound.paused) sound.pause();
+    effects.hush();
     const t = ms * 0.001,
-      dt = Math.min(0.11, t - last);
+      dt = T.MathUtils.clamp(t - last, 0, 0.105);
+    // Avoid paying the full rendering cost behind a map or on an idle phone.
+    const resting = !keys.size && !presses.size && !drag && goal === null;
+    const period = api.map ? 0.064 : compact || resting ? 0.03 : 0.015;
+    if (dt < period && !api.shown) return;
     last = t;
     const W = canvas.clientWidth,
       H = canvas.clientHeight;
@@ -590,171 +622,135 @@ export async function explore(canvas, api, signal, update, still, low) {
       cam.aspect = W / H;
       cam.updateProjectionMatrix();
     }
-    if (api.pools) {
+    const journal = api.activity,
+      locked = !!(journal || api.workshop || api.map);
+    if (locked) {
       keys.clear();
-      goal = null;
+      presses.clear();
+      drag = null;
+      if (!api.map) stop();
     }
-    const hit = (k) => +keys.has(k);
-    const f =
-        (hit("KeyW") || hit("ArrowUp")) - (hit("KeyS") || hit("ArrowDown")),
+    // Pointer taps can begin and end between frames. Consume the short
+    // movement over the next few frames, with no timer or stale held key.
+    for (const [code, down] of presses) {
+      if (!down.held && down.remaining <= 0) presses.delete(code);
+      else down.remaining -= dt;
+    }
+    const hit = (k) => +(keys.has(k) || presses.has(k));
+    const f = hit("KeyW") + hit("ArrowUp") - hit("KeyS") - hit("ArrowDown"),
       r = hit("KeyD") - hit("KeyA"),
       turn = hit("ArrowRight") - hit("ArrowLeft");
-    if (f || r || turn) goal = null;
-    yaw += turn * dt * 1.65;
-    const speed = boat ? 9 : keys.has("ShiftLeft") ? 10 : 5.4;
-    let dest = goal === null ? null : locations[goal];
-    if (dest) {
-      if (boat) {
-        const i =
-          goal === 6
-            ? 3
-            : [0, 1, 2].sort(
-                (a, b) => dist(ports[a], dest) - dist(ports[b], dest),
-              )[0];
-        dest = steer(p, landing(i));
-        if (dist(p, dest) < 2) {
-          const nextGoal = goal;
-          port = i;
-          board();
-          if (i !== 3) goal = nextGoal;
-        } else {
-          const line = dist(p, dest),
-            next = [
-              p[0] + ((dest[0] - p[0]) * dt * 14) / line,
-              p[1] + ((dest[1] - p[1]) * dt * 14) / line,
-            ];
-          yaw = Math.atan2(dest[0] - p[0], p[1] - dest[1]);
-          if (navigable(next)) p = next;
-          else goal = null;
-        }
-      } else if (dist(p, island) < 17) {
-        const pt = ports[3],
-          d = dist(p, pt);
-        if (d < 1) {
-          port = 3;
-          if (goal === 6) goal = null;
-          else {
-            const destination = goal;
-            board();
-            goal = destination;
-          }
-        } else {
-          yaw = Math.atan2(pt[0] - p[0], p[1] - pt[1]);
-          p = p.map((v, i) => v + ((pt[i] - v) * dt * 6) / d);
-        }
-      } else {
-        if (goal === 6) dest = ports[0];
-        const now = project(p).v,
-          delta = direction(now, project(dest).v);
-        if (Math.abs(delta) < 0.76) {
-          const views = [
-            [60, -95],
-            [0, 40],
-            [-119, 12],
-            [-105, -87],
-            [-251, 78],
-            [-148, 94],
-            [-28, 61],
-            [37, 152],
-            [0, 151],
-            [137, 81],
-          ];
-          const aim = views[goal];
-          yaw = Math.atan2(aim[0] - p[0], p[1] - aim[1]);
-          pitch = goal === 7 ? 0.55 : goal === 4 ? 0.2 : 0.02;
-          goal = null;
-        } else {
-          const q = atRoute(
-            now + Math.sign(delta) * Math.min(Math.abs(delta), dt * 12),
-          );
-          const next = atRoute(now + Math.sign(delta) * 4);
-          yaw = Math.atan2(next[0] - p[0], p[1] - next[1]);
-          p = q;
-          pitch = -0.04;
-        }
+    if (f || r || turn) stop();
+    const prev = p;
+    if (!locked) {
+      yaw += turn * dt * 1.65;
+      if (goal !== null) guideFrame(dt);
+      else if (f || r) {
+        const speed =
+          (boat ? 9 : hit("ShiftLeft") || hit("ShiftRight") ? 10 : 5.4) /
+          Math.max(1, Math.hypot(f, r));
+        p = move(
+          p,
+          (f * Math.sin(yaw) + r * Math.cos(yaw)) * speed * dt,
+          (-f * Math.cos(yaw) + r * Math.sin(yaw)) * speed * dt,
+          boat,
+        );
       }
-    } else {
-      const dx = (f * Math.sin(yaw) + r * Math.cos(yaw)) * speed * dt,
-        dz = (-f * Math.cos(yaw) + r * Math.sin(yaw)) * speed * dt;
-      const ok = boat ? navigable : walkable;
-      if (ok([p[0] + dx, p[1] + dz])) p = [p[0] + dx, p[1] + dz];
-      else if (ok([p[0] + dx, p[1]])) p = [p[0] + dx, p[1]];
-      else if (ok([p[0], p[1] + dz])) p = [p[0], p[1] + dz];
     }
-    if (!api.pools && boat && (f || r || dest) && t - stroke > 1.56) {
+    const dx = dist(prev, p);
+    advance += dx;
+    if (!locked && !boat && dx > 0 && dx < 2) {
+      effects.step(dx, t, woodenPath(p));
+    }
+    if (
+      !night &&
+      !api.map &&
+      ((journal?.id === "west" && journal.stop === 4) || (!locked && dist(p, [126, 74]) < 20))
+    ) {
+      effects.bird(t);
+    }
+    if (boat && !locked && dx > 0.003 && t - stroke > 1.56) {
       audio();
       stroke = t;
     }
-    const walkY = dist(p, island) < 17 || project(p).d > 4 ? 0.78 : height(p);
-    cam.position.set(
-      p[0],
-      boat ? 1.45 + 0.054 * Math.sin(t * 2) : walkY + 1.61,
-      p[1],
-    );
-    cam.rotation.set(pitch, -yaw, 0, "YXZ");
-    skiff.visible = boat;
-    skiff.position.set(p[0], Math.sin(t * 2) * 0.042, p[1]);
-    skiff.rotation.y = -yaw;
-    skiff.rotation.z = still ? 0 : Math.sin(t * 3) * 0.014;
-    lamp.visible = false;
-    if (api.pools) {
-      const count = api.pools.strokes || 0;
-      if (count !== prevStroke) {
+    const stillTime = still ? 0 : t;
+    if (!journal && !api.workshop) {
+      const walkY = westWalk(p) ? height(p) : onIsland(p) || project(p).d > 4 ? 0.78 : height(p);
+      const bob = dx && !still && !boat ? 0.016 * Math.sin(advance * 7) : 0;
+      const seat = boat ? (cam.aspect < 0.85 ? 0.94 : 0.56) : 0;
+      cam.position.set(
+        p[0] - Math.sin(yaw) * seat,
+        boat ? 1.65 + 0.039 * Math.sin(stillTime * 2) : walkY + 1.61 + bob,
+        p[1] + Math.cos(yaw) * seat,
+      );
+      cam.rotation.set(pitch, -yaw, 0, "YXZ");
+    }
+    skiff.visible = boat && !journal && !api.workshop;
+    if (skiff.visible) {
+      skiff.position.set(p[0], Math.sin(stillTime * 2) * 0.035, p[1]);
+      skiff.rotation.set(0, -yaw, Math.sin(stillTime * 3) * 0.014);
+    }
+    const count = journal?.strokes || journal?.dragonLeg || 0;
+    if (count !== prevStroke) {
+      if (count > prevStroke) {
         stroke = t;
-        prevStroke = count;
+        audio();
+        if (journal?.dragon) effects.drums();
       }
-      progress = still
-        ? count
-        : progress + (count - progress) * (1 - Math.exp(-dt * 4));
-      poolFrame();
-    } else {
-      progress = prevStroke = 0;
+      prevStroke = count;
+    }
+    const loaded = frame(t, dt);
+    const key = journal?.dragon ? "dragon" : (journal?.id ?? api.workshop?.id ?? "walk");
+    const shifted = key !== viewKey;
+    viewKey = key;
+    if (shifted) water.userData.fresh = true;
+    if (
+      shifted ||
+      t - dayCheck > 1.38 ||
+      shade === null ||
+      Math.hypot(cam.position.x - sun.target.position.x, cam.position.z - sun.target.position.z) >
+        10
+    ) {
+      illuminate();
+      dayCheck = t;
     }
     for (const { pivot, sign } of oars) {
-      const a = Math.min(1, (t - stroke) / 1.56) * Math.PI * 2;
+      const a = still ? 0 : Math.min(1, (t - stroke) / 1.56) * Math.PI * 2;
       pivot.rotation.z = sign * (-0.24 + 0.32 * Math.cos(a));
       pivot.rotation.y = sign * 0.51 * Math.sin(a);
     }
     idle.forEach((b, i) => {
-      b.visible = !boat;
-      b.position.y = 0.04 * Math.sin(t + i);
+      b.visible = !skiff.visible && b.position.distanceTo(cam.position) < 65;
+      b.position.y = 0.04 * Math.sin(stillTime + i);
     });
-    dome.position.copy(cam.position);
-    water.material.uniforms.tm.value = still ? 0 : t;
-    for (const [obj, x, z] of trees)
-      obj.visible = Math.hypot(x - p[0], z - p[1]) < 92;
-    persons.forEach(({ body, joints, v, speed, side }, i) => {
-      const k = v + speed * t,
-        pt = atRoute(k, side),
-        to = atRoute(k + speed * 0.3, side);
-      body.visible = dist(pt, p) < 86;
-      if (!body.visible) return;
-      body.position.set(
-        pt[0],
-        height(pt) + 0.024 * Math.abs(Math.sin(t * 5 + i)),
-        pt[1],
-      );
-      body.rotation.y = travelHeading(pt, to);
-      joints.forEach(
-        (o, j) =>
-          (o.rotation.x = (j % 2 ? 1 : -1) * 0.34 * Math.sin(t * 5 + i)),
-      );
-    });
-    if (t - tick > 0.15) {
-      const local = persons.findIndex(
-        ({ body }) =>
-          body.visible &&
-          Math.hypot(body.position.x - p[0], body.position.z - p[1]) < 4,
-      );
-      port = ports.findIndex(
-        (pt, i) => dist(p, boat ? landing(i) : pt) < (boat ? 8 : 5),
-      );
-      const close = locations.findIndex(
-        (pt, i) => dist(p, pt) < (i === 6 ? 33 : 10),
-      );
-      if (Math.floor(t / 2) !== Math.floor(tick / 2) || shade === null)
-        illuminate();
-      update({ p, yaw, local, port, boat, close, goal, shade });
+    const u = water.material.uniforms;
+    u.tm.value = stillTime;
+    u.wake.value.set(
+      skiff.position.x,
+      skiff.position.z,
+      -skiff.rotation.y,
+      skiff.visible && !still ? Math.max(0, 1 - (t - stroke) * 0.43) : 0,
+    );
+    const local = walk(cam, p, dt, t, still, !boat && !locked);
+    animateMarket(cam, stillTime, night, still);
+    swim(cam, stillTime);
+    mist(journal, stillTime, dt, still);
+    drift(stillTime, night, p, cam);
+    if (t - shadowCheck > (compact ? 0.26 : 0.132)) {
+      sun.shadow.needsUpdate = true;
+      shadowCheck = t;
+    }
+    if ((t - tick > 0.14 || shifted || tick < 0) && !journal) {
+      const shop = shopAt(p);
+      port = nearPier();
+      const close = onIsland(p)
+        ? 6
+        : locations.findIndex((pt, i) => dist(p, pt) < (i === 6 ? 33 : 10));
+      const west = boat
+        ? -1
+        : westStops.findIndex((s) => dist(p, s.p) < (s.name === "茅家埠茶径" ? 11 : 7));
+      const state = { p, yaw, local, port, boat, close, goal, shade, shop, route, west };
+      update((old) => (old && Object.keys(state).every((k) => old[k] === state[k]) ? old : state));
       api.saved = { p, yaw, pitch, boat };
       tick = t;
     }
@@ -783,17 +779,46 @@ export async function explore(canvas, api, signal, update, still, low) {
       }
       pos.needsUpdate = true;
     });
-    render.render(scene, cam);
-    if (api.pools) api.shown?.();
+    renderScene();
+    if (journal && loaded) api.shown?.(loaded);
     sun.shadow.autoUpdate = false;
+  }
+  render.setAnimationLoop((ms) => {
+    try {
+      animate(ms);
+    } catch (e) {
+      console.error("West Lake", e);
+      render.setAnimationLoop(null);
+      api.unavailable?.();
+    }
   });
   signal.addEventListener("abort", () => {
     render.setAnimationLoop(null);
     sound.pause();
-    scene.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
-    });
+    sound.removeAttribute("src");
+    sound.load();
+    keys.clear();
+    presses.clear();
+    for (const prop of [
+      "board",
+      "guide",
+      "stop",
+      "greet",
+      "snapshot",
+      "splash",
+      "press",
+      "release",
+      "retryDragon",
+    ])
+      delete api[prop];
+    const resources = new Set();
+    for (const root of [scene, kit])
+      root.traverse((o) => {
+        if (o.geometry) resources.add(o.geometry);
+        if (o.isInstancedMesh) resources.add(o);
+        if (o.material) resources.add(o.material);
+      });
+    for (const o of resources) o.dispose();
     water.getRenderTarget?.().dispose();
     haloTexture.dispose();
     labels.forEach((t) => t.dispose());

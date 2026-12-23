@@ -59,6 +59,3 @@
   .hz-tray{padding-top:.58rem}
   .hz-feed p{font-size:.91rem;margin-bottom:.42rem}
 }
-.hz-lotus-tile{position:absolute;z-index:1;top:54%;left:50%;transform:translate(-50%,-50%);width:clamp(112px,24vw,215px);text-align:center;pointer-events:none;filter:drop-shadow(0 12px 15px #16252862)}
-.hz-lotus-tile svg{width:100%;height:auto;display:block}
-.hz-lotus-tile span{font-size:.78rem;font-weight:600;letter-spacing:.08em;display:inline-block;padding:.26rem .56rem;background:#1d3437e8;border-radius:.25rem;color:#f9dfac}

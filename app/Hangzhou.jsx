@@ -1,253 +1,665 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Lake from "./Lake";
-import HangzhouView from "./HangzhouView";
+import { HANGZHOU_SOUVENIR_KEY, readSouvenirs, defaultLamp, wishes } from "./lake-craft.mjs";
 import { westLakePhase } from "./hangzhou-scenes.mjs";
 import {
-  applyHangzhouAction, HANGZHOU_SCENES, HANGZHOU_SEALS_KEY,
-  hangzhouControls, hangzhouSealIds, initHangzhouPlay, recordHangzhouSeal,
+  applyHangzhouAction,
+  HANGZHOU_SCENES,
+  HANGZHOU_SEALS_KEY,
+  hangzhouControls,
+  hangzhouSealIds,
+  initHangzhouPlay,
+  recordHangzhouSeal,
 } from "./hangzhou-play.mjs";
 
-import { HANGZHOU_ROOM_QUERY, HANGZHOU_ROOM_MESSAGES, createHangzhouRoomCode, createHangzhouMember, requestHangzhouRoom, syncThreePoolsPlay } from "./hangzhou-room.mjs";
+import {
+  HANGZHOU_ROOM_QUERY,
+  HANGZHOU_ROOM_MESSAGES,
+  createHangzhouRoomCode,
+  createHangzhouMember,
+  requestHangzhouRoom,
+  syncThreePoolsPlay,
+} from "./hangzhou-room.mjs";
 
-import {isDragonCode,DRAGON_ROLES,DRAGON_WAYPOINTS} from "./hangzhou-dragon.mjs";
+import { isDragonCode, DRAGON_ROLES, DRAGON_WAYPOINTS } from "./hangzhou-dragon.mjs";
 
-const sceneById = new Map(HANGZHOU_SCENES.map(x=>[x.id,x]));
+const sceneById = new Map(HANGZHOU_SCENES.map((x) => [x.id, x]));
 const names = [
-  "Broken Bridge in Winter","Autumn Moon over the Calm Lake","Spring Dawn on Su Causeway",
-  "Lotus Garden","Twin Peaks Piercing the Clouds","Viewing Fish at Flower Harbor",
-  "Three Pools Mirroring the Moon","Leifeng Pagoda at Sunset","Evening Bell at Nanping","Orioles Singing in the Willows"
+  "Broken Bridge in Winter",
+  "Autumn Moon over the Calm Lake",
+  "Spring Dawn on Su Causeway",
+  "Lotus Garden",
+  "Twin Peaks Piercing the Clouds",
+  "Viewing Fish at Flower Harbor",
+  "Three Pools Mirroring the Moon",
+  "Leifeng Pagoda at Sunset",
+  "Evening Bell at Nanping",
+  "Orioles Singing in the Willows",
 ];
-const EN = new Map(HANGZHOU_SCENES.map((x,i)=>[x.id,names[i]]));
-const PHASE_NAMES=["朝","昼","暮","夜"];
-const WISH_KEY="west-lake-ten-wish-v1";
-const BOAT_SESSION_KEY="west-lake-room-current-seat-v1";
-const PHASE_TEXT=["晨景","昼景","暮景","夜景"];
-function LotusCut({pieces}){
-  if(!pieces?.length)return null;
-  return <div className="hz-lotus-tile" role="img" aria-label={"荷纹窗花：" + pieces.map(x=>({stem:"荷梗",leaf:"荷叶",petal:"荷瓣"})[x]).join("、")}>
-    <svg viewBox="0 0 160 160" aria-hidden="true">
-      <circle cx="80" cy="80" r="70" fill="#f7e6c7" stroke="#b98045" strokeWidth="2"/>
-      <circle cx="80" cy="80" r="62" fill="none" stroke="#d3ac76" strokeDasharray="2 4"/>
-      <path d="M80 67C83 88 74 100 79 128" stroke="#a1362b" strokeWidth="6" strokeLinecap="round" fill="none"/>
-      {pieces.includes("leaf") && <g fill="#a1362b"><path d="M76 110C61 112 47 103 36 89C57 86 68 88 76 110Z"/><path d="M83 102C88 86 102 82 124 85C111 102 98 105 83 102Z"/></g>}
-      {pieces.includes("petal") && <g fill="#a1362b"><path d="M80 80C65 62 67 48 80 35C93 49 94 62 80 80Z"/><path d="M75 83C49 82 44 67 43 50C61 54 68 61 75 83Z"/><path d="M85 83C111 82 116 67 117 50C99 54 92 61 85 83Z"/><path d="M74 87C57 87 44 84 35 70C50 68 61 71 74 87Z"/><path d="M86 87C103 87 116 84 125 70C110 68 99 71 86 87Z"/></g>}
-    </svg>
-    <span>{pieces.length===3?"荷纹窗花 · 已拼成":"荷纹窗花 · "+pieces.length+"/3"}</span>
-  </div>;
-}
+const EN = new Map(HANGZHOU_SCENES.map((x, i) => [x.id, names[i]]));
+const PHASE_NAMES = ["朝", "昼", "暮", "夜"];
+const WISH_KEY = "west-lake-ten-wish-v1";
+const BOAT_SESSION_KEY = "west-lake-room-current-seat-v1";
+const PHASE_TEXT = ["晨景", "昼景", "暮景", "夜景"];
 function chime(id, state, ref, mute) {
-  if (mute || !["evening-bell","willow-shore"].includes(id)) return;
+  if (mute || !["evening-bell", "willow-shore"].includes(id)) return;
   try {
-    if(!ref.current||ref.current.state==="closed")ref.current=new (window.AudioContext || window.webkitAudioContext)();
-    const ctx=ref.current;
-    if(ctx.state!=="running")ctx.resume().catch(()=>{});
-    const bell=id==="evening-bell";
-    for(let j=0;j<(bell?5:3);j++){
-      const o=ctx.createOscillator(), env=ctx.createGain();
-      const start=ctx.currentTime+(bell?0:j*.09);
-      const end=start+(bell?3.6-j*.28:.13);
-      o.frequency.value=bell?[177,238,379,540,718][j]:[1780,2190,1820][j];
-      env.gain.setValueAtTime(.0001,start);
-      env.gain.exponentialRampToValueAtTime(bell?.056/(j+1):.038,start+.018);
-      env.gain.exponentialRampToValueAtTime(.0001,end);
+    if (!ref.current || ref.current.state === "closed")
+      ref.current = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = ref.current;
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    const bell = id === "evening-bell";
+    for (let j = 0; j < (bell ? 5 : 3); j++) {
+      const o = ctx.createOscillator(),
+        env = ctx.createGain();
+      const start = ctx.currentTime + (bell ? 0 : j * 0.09);
+      const end = start + (bell ? 3.6 - j * 0.28 : 0.13);
+      o.frequency.value = bell ? [177, 238, 379, 540, 718][j] : [1780, 2190, 1820][j];
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.exponentialRampToValueAtTime(bell ? 0.056 / (j + 1) : 0.038, start + 0.018);
+      env.gain.exponentialRampToValueAtTime(0.0001, end);
       o.connect(env);
-      if(!bell && ctx.createStereoPanner){
-        const stereo=ctx.createStereoPanner();stereo.pan.value=state.findSide==="left"?-.84:.84;
-        env.connect(stereo);stereo.connect(ctx.destination);
-      }else env.connect(ctx.destination);
-      o.start(start);o.stop(end);
+      if (!bell && ctx.createStereoPanner) {
+        const stereo = ctx.createStereoPanner();
+        stereo.pan.value = state.findSide === "left" ? -0.84 : 0.84;
+        env.connect(stereo);
+        stereo.connect(ctx.destination);
+      } else env.connect(ctx.destination);
+      o.start(start);
+      o.stop(end);
     }
-  }catch{}
+  } catch {}
 }
-export default function Hangzhou({ en, still, mute, low,onMute, onClose, onPier }) {
-  const [play,setPlay]=useState(null), [status,setStatus]=useState("loading"), [seals,setSeals]=useState([]);
-  const [phase,setPhase]=useState(null), [wish,setWish]=useState("");
-  const [listenUntil,setListenUntil]=useState(0), [photo,setPhoto]=useState("");
-  const capture=useRef(null);
-  const audio=useRef(null), gate=useRef(null), latest=useRef(null), header=useRef(null);
-  const [boat,setBoat]=useState(null), [boatMessage,setBoatMessage]=useState(""), [boatBusy,setBoatBusy]=useState(false);
-  const [invite,setInvite]=useState(""), [copied,setCopied]=useState(false);
-  const currentBoat=useRef(null), boatLock=useRef(null), active=useRef(true);
-  function acceptBoatSnapshot(code,snap) {
-    const now=currentBoat.current;
-    if(!snap?.role||!now||now.code!==code||snap.revision<(now.snapshot?.revision??-1))return;
-    const next={...now,snapshot:snap};currentBoat.current=next;setBoat(next);
-    if(latest.current?.id==="three-pools"&&snap.mode!=="dragon"){
-      const synced=syncThreePoolsPlay(latest.current,snap);latest.current=synced;setPlay(synced);
+function localValue(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
+  const [play, setPlay] = useState(null),
+    [status, setStatus] = useState("loading"),
+    [seals, setSeals] = useState(() => hangzhouSealIds(localValue(HANGZHOU_SEALS_KEY)));
+  const [phase, setPhase] = useState(null),
+    [wish, setWish] = useState("");
+  const [listenUntil, setListenUntil] = useState(0),
+    [photo, setPhoto] = useState("");
+  const lakeRef = useRef(null);
+  const [keepsakes, saveKeepsakes] = useState(() =>
+    readSouvenirs(localValue(HANGZHOU_SOUVENIR_KEY)),
+  );
+  function remember(next) {
+    saveKeepsakes(next);
+    try {
+      localStorage.setItem(HANGZHOU_SOUVENIR_KEY, JSON.stringify(next));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const audio = useRef(null),
+    gate = useRef(null),
+    latest = useRef(null),
+    header = useRef(null);
+  const [boat, setBoat] = useState(null),
+    [boatMessage, setBoatMessage] = useState(""),
+    [boatBusy, setBoatBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [invite, setInvite] = useState(""),
+    [copied, setCopied] = useState(false);
+  const currentBoat = useRef(null),
+    boatLock = useRef(null),
+    active = useRef(true);
+  function acceptBoatSnapshot(code, snap) {
+    const now = currentBoat.current;
+    if (!snap?.role || !now || now.code !== code || snap.revision < (now.snapshot?.revision ?? -1))
+      return;
+    const changed = now.snapshot?.revision !== snap.revision;
+    if (!changed) return;
+    const next = { ...now, snapshot: snap };
+    currentBoat.current = next;
+    setBoat(next);
+    if (snap.swapPending || snap.resetPending || snap.participants === 1) setExpanded(true);
+    else if (
+      now.snapshot?.participants !== snap.participants ||
+      now.snapshot?.swapPending ||
+      now.snapshot?.resetPending
+    )
+      setExpanded(false);
+    if (!snap.complete && now.snapshot?.complete) setPhoto("");
+    if (latest.current?.id === "three-pools" && snap.mode !== "dragon") {
+      const synced = syncThreePoolsPlay(latest.current, snap);
+      latest.current = synced;
+      setPlay(synced);
     }
   }
   async function boatAction(action) {
-    const v=currentBoat.current;
-    if(!v||boatLock.current===v.member)return;
-    const mutates=action!=="poll";
-    if(mutates){boatLock.current=v.member;setBoatBusy(true);}
+    const v = currentBoat.current;
+    if (!v || boatLock.current === v.member) return;
+    const mutates = action !== "poll";
+    if (mutates) {
+      boatLock.current = v.member;
+      setBoatBusy(true);
+    }
     try {
-      const {snapshot,error}=await requestHangzhouRoom({code:v.code,member:v.member,action,revision:v.snapshot?.revision});
-      if(!active.current||currentBoat.current?.member!==v.member)return;
-      acceptBoatSnapshot(v.code,snapshot);
-      if (!error&&mutates) setBoatMessage("");
-      else if (action!=="poll" || error==="missing_room" || error==="not_joined") setBoatMessage(HANGZHOU_ROOM_MESSAGES[error]||HANGZHOU_ROOM_MESSAGES.unavailable);
-    }catch{if(active.current&&action!=="poll")setBoatMessage(HANGZHOU_ROOM_MESSAGES.unavailable);}
-    finally{if(mutates&&boatLock.current===v.member){boatLock.current=null;if(active.current)setBoatBusy(false);}}
-  }
-  function openBoat(knownCode,dragon=false) {
-    const c=knownCode||((dragon?"d-":"")+createHangzhouRoomCode());
-    if(!/^(?:d-)?[0-9a-f]{32}$/.test(c))return;
-    if(dragon||isDragonCode(c))setStatus("loading");
-    let member=createHangzhouMember();
-    try{
-      const saved=JSON.parse(sessionStorage.getItem(BOAT_SESSION_KEY)||"null");
-      if(saved?.code===c&&/^[0-9a-f]{32}$/.test(saved.member)&&saved.member!==c)member=saved.member;
-      sessionStorage.setItem(BOAT_SESSION_KEY,JSON.stringify({code:c,member}));
-    }catch{}
-    const initial={code:c,member,snapshot:null};
-    currentBoat.current=initial;setBoat(initial);setCopied(false);setBoatMessage("");
-    const u=new URL(location.href);u.hash="";u.searchParams.set(HANGZHOU_ROOM_QUERY,c);
-    setInvite(u.href);history.replaceState(null,"",u);boatAction("join");
-  }
-  function stopBoat() {
-    const v=currentBoat.current;currentBoat.current=null;setBoat(null);setInvite("");setBoatMessage("");
-    try{sessionStorage.removeItem(BOAT_SESSION_KEY);}catch{}
-    if(v?.snapshot?.role)requestHangzhouRoom({code:v.code,member:v.member,action:"leave",revision:v.snapshot.revision}).catch(()=>{});
-    const u=new URL(location.href);if(u.searchParams.has(HANGZHOU_ROOM_QUERY)){u.searchParams.delete(HANGZHOU_ROOM_QUERY);history.replaceState(null,"",u);}
-  }
-  async function copyInvite(){
-    try{await navigator.clipboard.writeText(invite);setCopied(true);}catch{setCopied(false);}
-  }
-  useEffect(()=>{
-    active.current=true;
-    const code=new URLSearchParams(location.search).get(HANGZHOU_ROOM_QUERY);
-    if (code && /^(?:d-)?[0-9a-f]{32}$/.test(code)) {start("three-pools");openBoat(code);}
-    return ()=>{ active.current=false; };
-  },[]);
-  useEffect(()=>{
-    if(!boat?.snapshot?.role)return;
-    const id=setInterval(()=>{if(document.visibilityState!=="hidden")boatAction("poll");},1600);
-    return ()=>clearInterval(id);
-  },[boat?.code,boat?.snapshot?.role]);
-  useEffect(()=>{
-    try{
-      setSeals(hangzhouSealIds(localStorage.getItem(HANGZHOU_SEALS_KEY)));
-
-    }catch{}
-    return ()=>{const ctx=audio.current;audio.current=null;if(ctx&&ctx.state!=="closed")ctx.close().catch(()=>{});};
-  },[]);
-  useEffect(()=>{
-    if(!listenUntil)return;
-    const id=window.setTimeout(()=>setListenUntil(0),Math.max(0,listenUntil-Date.now()));
-    return ()=>clearTimeout(id);
-  },[listenUntil]);
-  useEffect(()=>{header.current?.focus();},[play?.id]);
-  const ui=(z,e)=>en?e:z;
-  const [silent,setSilent]=useState(mute)
-  function start(id,quiet=silent){
-    setSilent(quiet)
-    const p=westLakePhase();
-    setPhase(p);setStatus("loading");setWish("");if(id==="evening-bell"){try{setWish(localStorage.getItem(WISH_KEY)||"")}catch{}}setPhoto("");setListenUntil(0);
-    const s=initHangzhouPlay(id,{phase:PHASE_NAMES[p],findSide:Math.random()<.5?"left":"right"});
-    latest.current=s;setPlay(s);
-  }
-  function leave(){stopBoat();latest.current=null;setPlay(null);setListenUntil(0);}
-  function click(id){
-    if(!silent&&id==='row')new Audio('/oar.wav').play().catch(()=>{})
-    if (currentBoat.current && latest.current?.id==="three-pools" && ["row","lamp","reset"].includes(id)) {
-      boatAction(id);return;
-    }
-    if(status!=="ready"||!latest.current||(id==="settle"&&listenUntil))return;
-    const now=performance.now();
-    if(gate.current?.id===id&&now-gate.current.at<145)return;
-    gate.current={id,at:now};
-    const current=latest.current;
-    const next=applyHangzhouAction(current,id==="wish"?{id,value:wish}:id);
-    latest.current=next;setPlay(next);
-    if(id==="listen"){
-      chime(current.id,current,audio,silent);
-      if(current.id==="evening-bell")setListenUntil(Date.now()+2500);
-    }
-    if(id==="reset")setPhoto("");
-    if(next.complete && !current.complete) {
-      if(id==="capture" || id==="print") { const image=capture.current?.(); if(image) setPhoto(image); }
-      setSeals(prev=>{
-        const n=recordHangzhouSeal(prev,next);
-        try{localStorage.setItem(HANGZHOU_SEALS_KEY,JSON.stringify(n));}catch{}
-        return n;
+      const { snapshot, error } = await requestHangzhouRoom({
+        code: v.code,
+        member: v.member,
+        action,
+        design: action === "lamp" ? keepsakes.lamp || defaultLamp : undefined,
+        revision: v.snapshot?.revision,
       });
-      if (next.view.wish) {
-
-        try{localStorage.setItem(WISH_KEY,next.view.wish);}catch{}
+      if (!active.current) return;
+      if (currentBoat.current?.member !== v.member) {
+        // The player may have returned to the lake before join responded.
+        if (action === "join" && snapshot?.role) {
+          requestHangzhouRoom({
+            code: v.code,
+            member: v.member,
+            action: "leave",
+            revision: snapshot.revision,
+          }).catch(() => {});
+        }
+        return;
+      }
+      acceptBoatSnapshot(v.code, snapshot);
+      if (!error && mutates) setBoatMessage("");
+      else if (action !== "poll" || error === "missing_room" || error === "not_joined")
+        setBoatMessage(HANGZHOU_ROOM_MESSAGES[error] || HANGZHOU_ROOM_MESSAGES.unavailable);
+    } catch {
+      if (active.current && action !== "poll") setBoatMessage(HANGZHOU_ROOM_MESSAGES.unavailable);
+    } finally {
+      if (mutates && boatLock.current === v.member) {
+        boatLock.current = null;
+        if (active.current) setBoatBusy(false);
       }
     }
   }
-  function changePhase(n){
-    if(!play||!latest.current||phase===n)return;
-    setPhase(n);if(play.id!=="three-pools")setStatus("loading");
-    const next={...latest.current,phase:PHASE_NAMES[n]};latest.current=next;setPlay(next);
+  function openBoat(knownCode, dragon = false) {
+    const c = knownCode || (dragon ? "d-" : "") + createHangzhouRoomCode();
+    if (!/^(?:d-)?[0-9a-f]{32}$/.test(c)) return;
+    if (dragon || isDragonCode(c)) setStatus("loading");
+    let member = createHangzhouMember();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(BOAT_SESSION_KEY) || "null");
+      if (saved?.code === c && /^[0-9a-f]{32}$/.test(saved.member) && saved.member !== c)
+        member = saved.member;
+      sessionStorage.setItem(BOAT_SESSION_KEY, JSON.stringify({ code: c, member }));
+    } catch {}
+    const initial = { code: c, member, snapshot: null };
+    currentBoat.current = initial;
+    setBoat(initial);
+    setDragonPhoto("");
+    setExpanded(false);
+    setPhoto("");
+    setCopied(false);
+    setBoatMessage("");
+    const u = new URL(location.href);
+    u.hash = "";
+    u.searchParams.set(HANGZHOU_ROOM_QUERY, c);
+    setInvite(u.href);
+    history.replaceState(null, "", u);
+    boatAction("join");
   }
-  useEffect(()=>{if(!play)return;const timer=setInterval(()=>changePhase(westLakePhase()),15000);return()=>clearInterval(timer)},[play,phase])
-  const metadata=play && sceneById.get(play.id);
-  const view=play?.view ?? {};
-  const controls=play?hangzhouControls(play).filter(x=>{
-    if(!boat||play.id!=="three-pools")return true;
-    const b=boat.snapshot;
-    if(!b||b.mode==="dragon")return false;
-    if(x.id==="row")return b.participants===2 && b.role==="row";
-    if(x.id==="lamp")return b.participants===2 && b.role==="lamp";
-    if(x.id==="reset")return false;
-    return b.complete;
-  }):[];
-  const dragon=Boolean(boat&&isDragonCode(boat.code));
-  const dragonSnapshot=dragon?boat.snapshot:null;
-  const [dragonPhoto,setDragonPhoto]=useState("");
-  useEffect(()=>setDragonPhoto(""),[boat?.code]);
-  const adjustment={
-    dragon,dragonLeg:dragonSnapshot?.leg??0,
-    travel:Math.max((view.walk||0)*.114,(view.strokes||0)*.095),
-    zoom: view.focus===1?.11:0,
-    yaw: play?.id==="twin-peaks"?(view.lens===1?0:view.lens===2?.25:-.22):view.side==="left"?-.28:view.side==="right"?.28:(view.lens===1?.22:view.lens===2?-.33:0),
-    walk:view.walk,lens:view.lens,lamp:view.lamp,side:view.side, fog:play?.id==="twin-peaks" && view.fog, paper:view.paper, fish:view.fish, strokes:view.strokes
-  };
-  const inPools=play?.id==="three-pools"&&!dragon
-  return <><Lake pools={inPools?view:null} capture={capture} onReady={setStatus} onFail={setStatus} onMute={onMute} paused={!!play&&!inPools} close={onClose} {...{still,mute,en,start,names,seals,low}}/>{play&&<section className={"hz-shell "+(inPools?"poolUI ":"")+(play?"hz-in-scene":"hz-atlas")} aria-label={ui("杭州西湖十景","Ten Scenes of West Lake")}>
-    {play && !inPools && <HangzhouView id={play.id} phase={phase} adjustment={adjustment} still={still} onStatus={setStatus} captureRef={capture}/>}
-    <header className="hz-top">
-      <button onClick={play?leave:onClose}>{play?ui("回到湖边","Resume walk"):ui("返回九站","Back to nine stops")}</button>
-      {inPools&&<button onClick={()=>{setSilent(!silent);onMute(!silent)}}>{silent?"开声音":"静音"}</button>}
-      <span className="hz-count">{ui("十景手账","Scene journal")} · {seals.length}/10</span>
-      {!play && <button onClick={onPier}>{ui("灯船同游","Lantern boat co-op")}</button>}
-    </header>
-    {play ? <>
-      <div className="hz-place">
-        <p>{metadata.district} · {ui(PHASE_TEXT[phase],"Playtime view")} {phase!==westLakePhase() && " · 观景回放"}</p>
-        <h2 tabIndex={-1} ref={header}>{ui(metadata.title,EN.get(play.id))}</h2>
+  function stopBoat() {
+    const v = currentBoat.current;
+    currentBoat.current = null;
+    setBoat(null);
+    setInvite("");
+    setBoatMessage("");
+    try {
+      sessionStorage.removeItem(BOAT_SESSION_KEY);
+    } catch {}
+    if (v?.snapshot?.role)
+      requestHangzhouRoom({
+        code: v.code,
+        member: v.member,
+        action: "leave",
+        revision: v.snapshot.revision,
+      }).catch(() => {});
+    const u = new URL(location.href);
+    if (u.searchParams.has(HANGZHOU_ROOM_QUERY)) {
+      u.searchParams.delete(HANGZHOU_ROOM_QUERY);
+      history.replaceState(null, "", u);
+    }
+  }
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(invite);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  const followInvitation = useEffectEvent((code) => {
+    start("three-pools");
+    openBoat(code);
+  });
+  const pollRoom = useEffectEvent(() => boatAction("poll"));
+  useEffect(() => {
+    active.current = true;
+    const code = new URLSearchParams(location.search).get(HANGZHOU_ROOM_QUERY);
+    // Join after the initial render so that a discarded mount cannot
+    // claim a seat or send a second join request.
+    const frame =
+      code && /^(?:d-)?[0-9a-f]{32}$/.test(code)
+        ? requestAnimationFrame(() => followInvitation(code))
+        : null;
+    return () => {
+      active.current = false;
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, []);
+  useEffect(() => {
+    if (!boat?.snapshot?.role) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== "hidden") pollRoom();
+    }, 1600);
+    return () => clearInterval(id);
+  }, [boat?.code, boat?.snapshot?.role]);
+  useEffect(() => {
+    return () => {
+      const ctx = audio.current;
+      audio.current = null;
+      if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
+    };
+  }, []);
+  useEffect(() => {
+    if (!listenUntil) return;
+    const id = window.setTimeout(() => setListenUntil(0), Math.max(0, listenUntil - Date.now()));
+    return () => clearTimeout(id);
+  }, [listenUntil]);
+  useEffect(() => {
+    header.current?.focus();
+  }, [play?.id]);
+  const ui = (z, e) => (en ? e : z);
+  const [silent, setSilent] = useState(mute);
+  function start(id, quiet = silent) {
+    setSilent(quiet);
+    const p = westLakePhase();
+    setPhase(p);
+    setStatus("loading");
+    setWish("");
+    if (id === "evening-bell") {
+      try {
+        setWish(localStorage.getItem(WISH_KEY) || "");
+      } catch {}
+    }
+    setPhoto("");
+    setListenUntil(0);
+    const s = initHangzhouPlay(id, {
+      phase: PHASE_NAMES[p],
+      snow: id === "broken-bridge",
+      findSide: Math.random() < 0.5 ? "left" : "right",
+    });
+    latest.current = s;
+    setPlay(s);
+  }
+  function leave() {
+    stopBoat();
+    latest.current = null;
+    setPlay(null);
+    setListenUntil(0);
+    setPhoto("");
+    setDragonPhoto("");
+  }
+  function click(id) {
+    if (
+      currentBoat.current &&
+      latest.current?.id === "three-pools" &&
+      ["row", "lamp", "reset"].includes(id)
+    ) {
+      boatAction(id);
+      return;
+    }
+    if (status !== "ready" || !latest.current || (id === "settle" && listenUntil)) return;
+    const now = performance.now();
+    if (gate.current?.id === id && now - gate.current.at < 145) return;
+    gate.current = { id, at: now };
+    const current = latest.current;
+    const next = applyHangzhouAction(current, id === "wish" ? { id, value: wish } : id);
+    latest.current = next;
+    setPlay(next);
+    if (id === "listen") {
+      chime(current.id, current, audio, silent);
+      if (current.id === "evening-bell") setListenUntil(Date.now() + 2500);
+    }
+    if (id === "reset") setPhoto("");
+    if (next.complete && !current.complete) {
+      if (
+        current.id === "three-pools" &&
+        currentBoat.current?.snapshot?.complete &&
+        !currentBoat.current.snapshot.framed
+      )
+        boatAction("frame");
+      if (id === "capture" || id === "print") {
+        const image = lakeRef.current?.capture();
+        if (image) setPhoto(image);
+      }
+      setSeals((prev) => {
+        const n = recordHangzhouSeal(prev, next);
+        try {
+          localStorage.setItem(HANGZHOU_SEALS_KEY, JSON.stringify(n));
+        } catch {}
+        return n;
+      });
+      if (next.view.wish) {
+        try {
+          localStorage.setItem(WISH_KEY, next.view.wish);
+        } catch {}
+      }
+    }
+  }
+  function changePhase(n) {
+    if (!play || !latest.current || phase === n) return;
+    setPhase(n);
+    const next = { ...latest.current, phase: PHASE_NAMES[n] };
+    latest.current = next;
+    setPlay(next);
+  }
 
-      </div>
-      {status!=="ready" && <div className="hz-load" role="status">{status==="loading"?"正在准备湖景…":"场景暂时无法显示。可返回十景或刷新再试。"}</div>}
-      {play.id==="lotus-garden"&&<LotusCut pieces={view.paper}/>}
-      <div className="hz-tray">
-        <div className="hz-feed" aria-live="polite">
-          <p>{play.feedback}</p>
-          {play.complete && <strong>印记 · {play.reward}</strong>}
-          {photo && <a className="hz-postcard" href={photo} download={metadata.title+"-年到万家.jpg"}>保存本景明信片</a>}
-          {play.id==="three-pools" && !boat && <p><button disabled={status!=="ready"} onClick={()=>openBoat()}>邀请同游 · 双人分工</button><button disabled={status!=="ready"} onClick={()=>openBoat(null,true)}>组队乘龙舟 · 2–4 人</button></p>}
-          {play.id==="three-pools" && boat && <div className="hz-boat">
-            <p>{boatMessage||(dragon&&dragonSnapshot?.role?`龙舟 ${dragonSnapshot.participants}/4 · ${DRAGON_ROLES[dragonSnapshot.role-1]} · ${dragonSnapshot.leg}/3 段 · ${DRAGON_WAYPOINTS[dragonSnapshot.leg]}`:(!boat.snapshot?"正在连接同游房间…":boat.snapshot.participants<2?"等同伴加入，再一起游湖。":`同游 ${boat.snapshot.participants}/2 · 你负责${boat.snapshot.role==="row"?"划桨":"挂灯"} · ${boat.snapshot.strokes}/3 桨${boat.snapshot.lamp?" · 灯已挂好":""}`))}</p>
-            {invite && <div className="hz-invite"><input aria-label="同游链接" value={invite} readOnly onFocus={e=>e.target.select()}/><button onClick={copyInvite}>{copied?"已复制":"复制邀请"}</button></div>}
-            {!dragon && boat.snapshot?.participants===2 && <><button disabled={boatBusy||boat.snapshot.swapRequestedByMe} onClick={()=>boatAction("swap")}>{boat.snapshot.swapPending?"确认换位":"邀请换位"}</button><button disabled={boatBusy||boat.snapshot.resetRequestedByMe} onClick={()=>boatAction("reset")}>{boat.snapshot.resetPending?"确认重玩":"邀请重玩"}</button></>}
-            {dragon&&dragonSnapshot?.role && <>
-              <p>{dragonSnapshot.complete?"全队抵达，可拍下回望湖景。":dragonSnapshot.participants<2?"等至少一位同伴上船。每一段都由当前队员一起推进。":`本段准备 ${dragonSnapshot.readyCount}/${dragonSnapshot.participants}`}</p>
-              {dragonSnapshot.complete?<button disabled={status!=="ready"} onClick={()=>setDragonPhoto(capture.current?.()||"")}>拍龙舟纪念照</button>:
-              <button disabled={status!=="ready"||boatBusy||dragonSnapshot.readyByMe||dragonSnapshot.participants<2} onClick={()=>boatAction("paddle")}>{["应鼓发令","左桨就位","右桨就位","稳舵就位"][dragonSnapshot.role-1]}</button>}
-              {dragonPhoto&&<a className="hz-postcard" href={dragonPhoto} download="西湖龙舟同游.jpg">保存龙舟纪念照</a>}
-            </>}
-            {!boat.snapshot?.role && <button disabled={boatBusy} onClick={()=>boatAction("join")}>重试加入</button>}
-            <button onClick={()=>{stopBoat();start("three-pools");}}>退出同游</button>
-          </div>}
-        </div>
-        {controls.some(x=>x.id==="wish") && <label className="hz-wish"><span>写给新一年的一句话</span><input maxLength={70} value={wish} onChange={e=>setWish(e.target.value)} placeholder="只保存在本机"/></label>}
+  const metadata = play && sceneById.get(play.id);
+  const view = play?.view ?? {};
+  const controls = play
+    ? hangzhouControls(play).filter((x) => {
+        if (!boat || play.id !== "three-pools") return true;
+        const b = boat.snapshot;
+        if (!b || b.mode === "dragon" || b.moored) return false;
+        if (x.id === "row") return b.participants === 2 && b.role === "row";
+        if (x.id === "lamp") return b.participants === 2 && b.role === "lamp";
+        if (x.id === "reset") return false;
+        return b.complete;
+      })
+    : [];
+  const dragon = Boolean(boat && isDragonCode(boat.code));
+  const dragonSnapshot = dragon ? boat.snapshot : null;
+  const duo = boat && !dragon ? boat.snapshot : null;
+  const [dragonPhoto, setDragonPhoto] = useState("");
 
-        <div className="hz-controls">{controls.map(x=><button disabled={status!=="ready"||boatBusy||(x.id==="settle"&&!!listenUntil)} key={x.id} onClick={()=>click(x.id)}>{x.label}</button>)}</div>
-      </div>
-    </>:null}
-  </section>}</>;
+  const activity = play
+    ? {
+        ...view,
+        id: play.id,
+        findSide: play.findSide,
+        dragon,
+        dragonLeg: dragonSnapshot?.leg ?? 0,
+        occupied: dragonSnapshot?.occupied ?? 0,
+        prepared: dragonSnapshot?.prepared ?? 0,
+        design: boat?.snapshot?.lamp ? boat.snapshot.design || defaultLamp : keepsakes.lamp,
+      }
+    : null;
+  return (
+    <>
+      <Lake
+        phaseChanged={changePhase}
+        activity={activity}
+        lakeRef={lakeRef}
+        onReady={setStatus}
+        onFail={setStatus}
+        onMute={onMute}
+        close={onClose}
+        {...{ still, mute, en, start, names, seals, low, keepsakes, remember }}
+      />
+      {play && (
+        <section
+          className="hz-shell poolUI hz-in-scene"
+          aria-label={ui("杭州西湖十景", "Ten Scenes of West Lake")}
+        >
+          <header className="hz-top">
+            <button onClick={play ? leave : onClose}>
+              {play ? ui("回到湖边", "Resume walk") : ui("返回九站", "Back to nine stops")}
+            </button>
+            <button
+              onClick={() => {
+                setSilent(!silent);
+                onMute(!silent);
+                if (!silent) audio.current?.suspend().catch(() => {});
+              }}
+            >
+              {silent ? ui("开声音", "Sound on") : ui("静音", "Mute")}
+            </button>
+            <span className="hz-count">
+              {ui("十景手账", "Scene journal")} · {seals.length}/10
+            </span>
+          </header>
+          {play ? (
+            <>
+              <div className="hz-place">
+                <p>
+                  {metadata.district} · {ui(PHASE_TEXT[phase], "Playtime view")}{" "}
+                </p>
+                <h2 tabIndex={-1} ref={header}>
+                  {ui(metadata.title, EN.get(play.id))}
+                </h2>
+              </div>
+              {status !== "ready" && (
+                <div className="hz-load" role="status">
+                  {status === "loading" ? (
+                    ui("正在准备湖景…", "Preparing the lake…")
+                  ) : (
+                    <>
+                      <p>
+                        {ui(
+                          "没能载入湖景，进度已保留。",
+                          "Could not load the lake. Your progress is safe.",
+                        )}
+                      </p>
+                      <button onClick={() => lakeRef.current?.recover()}>
+                        {ui("重试", "Retry")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className="hz-tray">
+                <div className="hz-feed" aria-live="polite">
+                  {!boat && (
+                    <p>
+                      {play.feedback}
+                      {play.id === "three-pools" && view.lamp && activity.design
+                        ? " · " + wishes[activity.design.wish][0] + "字灯"
+                        : ""}
+                    </p>
+                  )}
+                  {play.complete && <strong>印记 · {play.reward}</strong>}
+                  {play.complete && !photo && (
+                    <button
+                      disabled={status !== "ready"}
+                      onClick={() => setPhoto(lakeRef.current?.capture() || "")}
+                    >
+                      {ui("拍本景明信片", "Take a postcard")}
+                    </button>
+                  )}
+                  {photo && (
+                    <a
+                      className="hz-postcard"
+                      href={photo}
+                      download={metadata.title + "-年到万家.jpg"}
+                    >
+                      保存本景明信片
+                    </a>
+                  )}
+                  {play.id === "three-pools" && !boat && !play.complete && (
+                    <p>
+                      <button disabled={status !== "ready"} onClick={() => openBoat()}>
+                        邀请同游 · 双人分工
+                      </button>
+                      <button disabled={status !== "ready"} onClick={() => openBoat(null, true)}>
+                        组队乘龙舟 · 2–4 人
+                      </button>
+                    </p>
+                  )}
+                  {play.id === "three-pools" && boat && (
+                    <div className="hz-boat">
+                      <div className="lakeCrew">
+                        <p>
+                          {boatMessage ||
+                            (dragon && dragonSnapshot?.role
+                              ? `龙舟 ${dragonSnapshot.participants}/4 · ${DRAGON_ROLES[dragonSnapshot.role - 1]} · ${dragonSnapshot.leg}/3 段 · ${DRAGON_WAYPOINTS[dragonSnapshot.leg]}`
+                              : !duo
+                                ? "正在连接同游房间…"
+                                : duo.participants < 2
+                                  ? "等同伴加入，再一起游湖。"
+                                  : `同游 2/2 · ${duo.role === "row" ? "划桨" : "挂灯"} · ${duo.strokes}/3 桨${duo.moored ? " · 已靠岸" : duo.lamp ? " · " + wishes[activity.design?.wish ?? 0][0] + "字灯" : duo.course < 0 ? " · 左航" : duo.course > 0 ? " · 右航" : ""}`)}
+                        </p>
+                        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                          {expanded ? "收起" : "同游设置"}
+                        </button>
+                      </div>
+                      {expanded && (
+                        <>
+                          {invite && (
+                            <div className="hz-invite">
+                              <input
+                                aria-label="同游链接"
+                                value={invite}
+                                readOnly
+                                onFocus={(e) => e.target.select()}
+                              />
+                              <button onClick={copyInvite}>{copied ? "已复制" : "复制邀请"}</button>
+                            </div>
+                          )}
+                          {!dragon && boat.snapshot?.participants === 2 && (
+                            <>
+                              <button
+                                disabled={boatBusy || boat.snapshot.swapRequestedByMe}
+                                onClick={() => boatAction("swap")}
+                              >
+                                {boat.snapshot.swapPending ? "确认换位" : "邀请换位"}
+                              </button>
+                              <button
+                                disabled={boatBusy || boat.snapshot.resetRequestedByMe}
+                                onClick={() => boatAction("reset")}
+                              >
+                                {boat.snapshot.resetPending ? "确认重玩" : "邀请重玩"}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => {
+                              stopBoat();
+                              start("three-pools");
+                            }}
+                          >
+                            退出同游
+                          </button>
+                        </>
+                      )}
+                      {duo?.participants === 2 && duo.role === "row" && duo.strokes < 3 && (
+                        <>
+                          <button
+                            disabled={boatBusy || duo.course === -1}
+                            onClick={() => boatAction("port")}
+                          >
+                            向左调舵
+                          </button>
+                          <button
+                            disabled={boatBusy || duo.course === 1}
+                            onClick={() => boatAction("starboard")}
+                          >
+                            向右调舵
+                          </button>
+                        </>
+                      )}
+                      {duo?.framed && !play.complete && !duo.moored && (
+                        <p>同伴已取景，可记录三塔，保存自己的同游照。</p>
+                      )}
+                      {duo?.complete && duo.role === "row" && (
+                        <button disabled={boatBusy} onClick={() => boatAction("moor")}>
+                          {duo.moored ? "回观景位" : "靠岸看岛"}
+                        </button>
+                      )}
+                      {duo?.lamp && !duo.moored && !duo.framed && !play.complete && (
+                        <small>
+                          {play.stage === 4 && view.lens === 1
+                            ? "可记录三塔，分享取景。"
+                            : "转向三塔与倒影同框，记录同游照。"}
+                        </small>
+                      )}
+                      {dragon && dragonSnapshot?.role && (
+                        <>
+                          <p>
+                            {dragonSnapshot.complete
+                              ? "全队抵达，可拍下回望湖景。"
+                              : dragonSnapshot.participants < 2
+                                ? "等至少一位同伴上船。每一段都由当前队员一起推进。"
+                                : `本段准备 ${dragonSnapshot.readyCount}/${dragonSnapshot.participants}`}
+                          </p>
+                          {dragonSnapshot.complete ? (
+                            <button
+                              disabled={status !== "ready"}
+                              onClick={() => setDragonPhoto(lakeRef.current?.capture() || "")}
+                            >
+                              拍龙舟纪念照
+                            </button>
+                          ) : (
+                            <button
+                              disabled={
+                                status !== "ready" ||
+                                boatBusy ||
+                                dragonSnapshot.readyByMe ||
+                                dragonSnapshot.participants < 2
+                              }
+                              onClick={() => boatAction("paddle")}
+                            >
+                              {
+                                ["应鼓发令", "左桨就位", "右桨就位", "稳舵就位"][
+                                  dragonSnapshot.role - 1
+                                ]
+                              }
+                            </button>
+                          )}
+                          {dragonPhoto && (
+                            <a
+                              className="hz-postcard"
+                              href={dragonPhoto}
+                              download="西湖龙舟同游.jpg"
+                            >
+                              保存龙舟纪念照
+                            </a>
+                          )}
+                        </>
+                      )}
+                      {!boat.snapshot?.role && (
+                        <button disabled={boatBusy} onClick={() => boatAction("join")}>
+                          重试加入
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {controls.some((x) => x.id === "wish") && (
+                  <label className="hz-wish">
+                    <span>写给新一年的一句话</span>
+                    <input
+                      maxLength={70}
+                      value={wish}
+                      onChange={(e) => setWish(e.target.value)}
+                      placeholder="只保存在本机"
+                    />
+                  </label>
+                )}
+
+                <div className="hz-controls">
+                  {controls.map((x) => (
+                    <button
+                      disabled={
+                        status !== "ready" || boatBusy || (x.id === "settle" && !!listenUntil)
+                      }
+                      key={x.id}
+                      onClick={() => click(x.id)}
+                    >
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : null}
+        </section>
+      )}
+    </>
+  );
 }

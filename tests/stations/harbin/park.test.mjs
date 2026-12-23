@@ -253,3 +253,30 @@ test("very short cuts through an ice corner are blocked in either direction",()=
   assert.ok(!grid.straight([-3,-2],[-1,-2]));
   assert.ok(grid.straight([-2,2],[3,2]));
 });
+
+test("night fireworks loop in the park and yield to stage shows and reduced motion", async()=>{
+  const {nightSky}=await import("../../../app/stations/harbin/night.mjs");
+  let sky;
+  const fire=nightSky({add:obj=>{sky=obj;}});
+  const update=(phase,opts={},id)=>fire(phase,1.2,opts,id,900);
+  for (const phase of [1,2,3]) {
+    update(phase);
+    assert.equal(sky.visible,false);
+  }
+  update(4);
+  assert.equal(sky.visible,true);
+  const {geometry:g}=sky;
+  const count=g.drawRange.count;
+  assert.ok(count>0 && count<=g.attributes.position.count);
+  const first=g.attributes.position.array.slice(0,count*3);
+  fire(4,2,{},null,900);
+  assert.notDeepEqual(g.attributes.position.array.slice(0,count*3),first);
+  update(4,{low:true});
+  assert.ok(g.drawRange.count>0 && g.drawRange.count<count);
+  for(const id of ["stage","finale","house","gift"]) {
+    update(4,{},id);
+    assert.equal(sky.visible,false);
+  }
+  update(4,{still:true});
+  assert.equal(sky.visible,false);
+});

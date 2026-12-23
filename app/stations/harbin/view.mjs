@@ -1,10 +1,11 @@
+import { nightSky } from "./night.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { outfit } from "./materials.mjs";
 import { winter } from "./weather.mjs";
 import { people } from "./figures.mjs";
 import { frostPhoto } from "./frost.mjs";
-import { props } from "./props.mjs";
+import { props, handLamp } from "./props.mjs";
 import { clamp } from "./paths.mjs";
 
 // Seed the loop before applying its frame limit, including after tab changes.
@@ -60,7 +61,9 @@ export function initView(canvas,{model,plan},signal,game) {
   scene.add(model);
   const ice=outfit(model,scene,renderer,plan);
   const season=winter(scene,plan);
+  const shells=nightSky(scene);
   const crowd=people(scene,plan);
+  const layer=new T.Scene(), hold=handLamp(layer);
   const animate=props(scene,camera,plan,crowd.cast);
   const spray=frostPhoto(scene,crowd.cast);
   const [cx,cy,h,r,a]=plan.wheel;
@@ -110,7 +113,7 @@ export function initView(canvas,{model,plan},signal,game) {
   }
   function draw(dt,clean=false,print=false) {
     resize(print);
-    const {eye,look,fov,lights,angle} = game.frame(dt,elapsed,camera.aspect);
+    const {eye,look,fov,lights,angle,stride,moving} = game.frame(dt,elapsed,camera.aspect);
     // Move the optical centre away from the controls in short windows.
     // The album uses the full lens, without the control-safe inset.
     const s=game.round;
@@ -129,19 +132,24 @@ export function initView(canvas,{model,plan},signal,game) {
     camera.position.set(eye[0],eye[2],-eye[1]);
     camera.lookAt(look[0],look[2],-look[1]);
     camera.updateMatrixWorld();
-    const {horizon,day,warm}=season.draw(camera,renderer,Date.now(),elapsed,dt,game.options,s?.id==="finale");
+    const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now(),elapsed,dt,game.options,s?.id==="finale");
     ice.light(day,warm,horizon,eye,lights);
     const aboard=s?.id==="wheel";
     rim.visible=support.visible=!aboard;
     if (base) base.visible=!aboard;
     if (!aboard) rotate(angle);
     crowd.paint(elapsed,eye,game.round,game.options.still,game.options.low,day,camera.aspect);
+    shells(phase,elapsed,game.options,s?.id,canvas.height);
     animate(game,elapsed,clean,eye);
     spray(s,camera,renderer,game.options.low);
     camera.visible=false;
     ice.reflect(camera,elapsed, game.options.low);
     camera.visible=true;
     renderer.render(scene,camera);
+    if (!clean && (s?.id==="gate" || (!s && lights.held))) {
+      hold(renderer,camera.aspect,s?.paper ?? game.book.paper,elapsed,game.options.still,stride,moving,
+        s || (game.near && !game.pathActive));
+    }
   }
   function loop(now) {
     if (document.hidden || !canvas.clientWidth || !canvas.clientHeight) {last=0;return;}
@@ -157,6 +165,7 @@ export function initView(canvas,{model,plan},signal,game) {
     game.dispose();
     ice.dispose();
     season.dispose();
+    release(layer);
     release(scene);
     renderer.dispose();
   },{once:true});

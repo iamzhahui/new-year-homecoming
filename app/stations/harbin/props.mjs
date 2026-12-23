@@ -87,11 +87,34 @@ function lamp(parent) {
   return {body,show};
 }
 
-function handLamp(camera) {
-  const body=place(camera,new T.Group());
+// Separate depth buffer keeps the grip solid even beside an ice wall.
+export function handLamp(layer) {
+  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,6);
+  camera.position.z=3;
+  const wrist=place(layer,new T.Group());
+  const pivot=place(wrist,new T.Group());
+  const body=place(pivot,new T.Group(),0,0,-.434);
+  layer.add(new T.HemisphereLight(0xfff4eb,0xc397bb,1.74));
+  const light=place(layer,new T.DirectionalLight(0xffe3ae,2.07),-2,-3,2);
+  light.castShadow=false;
+  const hand=kit();
+  // Lacquered stick and a loop bound above the swinging cord.
+  hand.cylinder(0x743421,.328,0,0,.024,.024,.79,16,Math.PI/2);
+  for(const x of [-.055,0,.668,.698]) hand.cylinder(gold,x,0,0,.029,.029,.021,16,Math.PI/2);
+  hand.ring(0xffb44c,0,-.018,0,.033,.008);
+  const coat=0x173456, wool=0xa91f2f;
+  hand.cylinder(coat,.878,-.344,-.03,.144,.219,.925,18,.93);
+  hand.cylinder(0x25476b,.72,-.226,-.03,.159,.17,.035,18,.93);
+  hand.cylinder(ivory,.556,-.104,0,.134,.158,.109,18,.93);
+  hand.cylinder(wool,.49,-.06,0,.122,.132,.103,18,.93);
+  for(const x of [.47,.495]) hand.cylinder(gold,x,-.06-(x-.49)*.73,0,.131,.131,.011,16,.93);
+  hand.oval(wool,.378,.004,-.03,.149,.118,.108,-.35);
+  // Curled fingers come over the handle, thumb closes from below.
+  for(let i=0;i<4;i++) hand.oval(0xcd3436,.276+i*.049,.023-i*.008,.044,.039,.071-i*.004,.042,-.16);
+  hand.oval(0xe34437,.395,-.043,.09,.093,.046,.047,-.51);
+  wrist.add(hand.join());
   const k=kit();
-  k.cord(ink,[[-.23,.38,.01],[0,.43,0],[.23,.38,.01]],.018);
-  k.cylinder(gold,0,.27,0,.009,.009,.31);
+  k.cylinder(gold,0,.28,0,.007,.007,.302);
   k.oval(scarlet,0,0,0,.217,.168,.217);
   for (const d of [-1,1]) {
     k.cylinder(gold,0,d*.146,0,.108,.124,.043);
@@ -103,20 +126,28 @@ function handLamp(camera) {
   }
   k.oval(gold,0,-.195,0,.028);
   k.cylinder(scarlet,0,-.294,0,.016,.039,.154);
-  const painted=k.join(new T.MeshBasicMaterial({vertexColors:true,depthTest:false,depthWrite:false}));
-  body.add(painted);
-  painted.renderOrder=92;
-  const marks=["鱼","羊"].map(str=>glyph(body,str,"#ffe28c",.216,.216));
-  for(const m of marks) {m.position.z=.219;m.material.depthTest=false;m.renderOrder=93;}
-  return (visible,which,t,still,clean)=>{
-    body.visible=visible && !clean;
-    if (!body.visible) return;
-    const size=Math.tan(camera.fov*Math.PI/360), w=camera.aspect*size;
-    body.scale.setScalar(Math.min(w*.61,size*.79));
-    body.position.set(w*.745,-size*(camera.aspect<.85?.153:.393),-1);
-    body.rotation.y=-Math.atan(w*.74);
-    body.rotation.z=still?0:Math.sin(t*2.1)*.068;
+  body.add(k.join(new T.MeshLambertMaterial({vertexColors:true,emissive:0x581504})));
+  const marks=["鱼","羊"].map(str=>glyph(body,str,"#ffe28c",.214,.214));
+  for(const m of marks) m.position.z=.22;
+  let handY, lastTime;
+  return (renderer,aspect,which,t,still,stride,moving,panel)=>{
+    camera.left=-aspect;camera.right=aspect;
+    camera.updateProjectionMatrix();
+    const scale=Math.min(.69,aspect*.64);
+    const pace=still?0:moving;
+    wrist.scale.setScalar(scale);
+    // Leave the lower third to the guide dialogue on narrow phones.
+    const target=aspect<.85 ? (panel ? -.04 : -.18) : -.196;
+    handY=still || lastTime==null ? target : lerp(handY,target,1-Math.exp(-12*(t-lastTime)));
+    lastTime=t;
+    wrist.position.set(aspect-.91*scale,handY+pace*.012*Math.sin(stride*3.82),0);
+    pivot.rotation.z=still?0:.013*Math.sin(t*1.4)+pace*.048*Math.sin(stride*1.91-.64);
     marks[0].visible=which===0;marks[1].visible=which===1;
+    const auto=renderer.autoClear;
+    renderer.autoClear=false;
+    renderer.clearDepth();
+    renderer.render(layer,camera);
+    renderer.autoClear=auto;
   };
 }
 
@@ -602,7 +633,7 @@ function footprints(scene) {
 
 export function props(scene,camera,plan,cast) {
   scene.add(camera);
-  const table=lamp(scene), hand=handLamp(camera), align=sockets(scene,plan);
+  const table=lamp(scene), align=sockets(scene,plan);
   const fish=hiddenSeal(scene), slid=sleighs(scene,cast), dance=iceDance(scene,cast);
   const top=spinningTop(scene), river=iceHaul(scene,cast), pear=pearBowl(scene);
   const portrait=portraitTeam(camera,cast), fire=fireworks(scene), bloom=crown(scene);
@@ -613,7 +644,6 @@ export function props(scene,camera,plan,cast) {
     const gift=s?.id==="gift"?s:game.book.gift;
     table.body.visible=!!gift && s?.id!=="house";
     if (gift) table.show(gift,time,still);
-    hand(s?.id==="gate" || (!s && game.book.done.includes("gate")),s?.paper ?? game.book.paper,time,still,clean);
     align(time,s,game.book);
     fish(s,camera.aspect);
     slid(s,time);dance(s,time);top(s,still);river(s,time);pear(s);stage(s,still);

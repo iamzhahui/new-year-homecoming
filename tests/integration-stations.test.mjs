@@ -20,3 +20,11 @@ test("Only verified online multiplayer is disclosed; non-durable Hongcun endpoin
   assert.equal(POST().status,503);
   assert.equal(chaoyangPOST().status,503);
 });
+test("Harbin lazy entry uses its park art and still offers return to the map",async()=>{
+  assert.match(home,/walking\.id==="harbin"\?<div className="harbin-arrival-loading"/);
+  assert.match(home,/harbin-arrival-loading[^\n]*<button onClick=\{close\}>\{tr\("返回地图\|Back to map"\)\}/);
+  const css=await readFile(new URL("../app/festival.css",import.meta.url),"utf8");
+  assert.match(css,/\.harbin-arrival-loading\s*\{[^}]*url\("\/places\/harbin\/arrival\.jpg"\)/);
+  const image=await readFile(new URL("../public/places/harbin/arrival.jpg",import.meta.url));
+  assert.equal(image.readUInt16BE(0),0xffd8);
+});

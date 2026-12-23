@@ -117,3 +117,6 @@
   opacity: 0.82;
   transform: translate(-50%, -50%);
 }
+
+.harbin-arrival-loading { position: fixed; inset: 0; background: #183050 url("/places/harbin/arrival.jpg") center 40% / cover no-repeat; }
+.harbin-arrival-loading .airlabel { z-index: 1; }

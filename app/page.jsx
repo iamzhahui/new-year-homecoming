@@ -363,7 +363,7 @@ export default function Page() {
   if(walking){
     const Station=stations[walking.id];
     const close=()=>walkTo(null);
-    return Station ? <Suspense fallback={<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
+    return Station ? <Suspense fallback={walking.id==="harbin"?<div className="harbin-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
       <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} pairEnabled={false} clockOffset={offset.current}/>
     </Suspense> : <Roam station={walking} tr={tr} close={close} mute={mute}/>;
   }

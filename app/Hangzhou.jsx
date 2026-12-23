@@ -15,7 +15,7 @@ import {
 
 import {
   HANGZHOU_ROOM_QUERY,
-  HANGZHOU_ROOM_MESSAGES,
+  hangzhouRoomMessage,
   createHangzhouRoomCode,
   createHangzhouMember,
   requestHangzhouRoom,
@@ -78,7 +78,7 @@ function localValue(key) {
     return null;
   }
 }
-export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
+export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLanguage }) {
   const [play, setPlay] = useState(null),
     [status, setStatus] = useState("loading"),
     [seals, setSeals] = useState(() => hangzhouSealIds(localValue(HANGZHOU_SEALS_KEY)));
@@ -167,9 +167,9 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
       acceptBoatSnapshot(v.code, snapshot);
       if (!error && mutates) setBoatMessage("");
       else if (action !== "poll" || error === "missing_room" || error === "not_joined")
-        setBoatMessage(HANGZHOU_ROOM_MESSAGES[error] || HANGZHOU_ROOM_MESSAGES.unavailable);
+        setBoatMessage(error || "unavailable");
     } catch {
-      if (active.current && action !== "poll") setBoatMessage(HANGZHOU_ROOM_MESSAGES.unavailable);
+      if (active.current && action !== "poll") setBoatMessage("unavailable");
     } finally {
       if (mutates && boatLock.current === v.member) {
         boatLock.current = null;
@@ -399,6 +399,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
         onReady={setStatus}
         onFail={setStatus}
         onMute={onMute}
+        onLanguage={onLanguage}
         close={onClose}
         {...{ still, mute, en, start, names, seals, low, keepsakes, remember }}
       />
@@ -420,6 +421,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
             >
               {silent ? ui("开声音", "Sound on") : ui("静音", "Mute")}
             </button>
+            {onLanguage && <button aria-label={ui("切换英文", "Switch to Chinese")} onClick={() => onLanguage(!en)}>{en ? "中" : "EN"}</button>}
             <span className="hz-count">
               {ui("十景手账", "Scene journal")} · {seals.length}/10
             </span>
@@ -428,7 +430,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
             <>
               <div className="hz-place">
                 <p>
-                  {metadata.district} · {ui(PHASE_TEXT[phase], "Playtime view")}{" "}
+                  {en && play.id === "three-pools" ? "Xiaoyingzhou · West Lake" : metadata.district} · {ui(PHASE_TEXT[phase], "Playtime view")}{" "}
                 </p>
                 <h2 tabIndex={-1} ref={header}>
                   {ui(metadata.title, EN.get(play.id))}
@@ -463,7 +465,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                         : ""}
                     </p>
                   )}
-                  {play.complete && <strong>印记 · {play.reward}</strong>}
+                  {play.complete && <strong>{ui("印记 · " + play.reward, "Scene seal earned")}</strong>}
                   {play.complete && !photo && (
                     <button
                       disabled={status !== "ready"}
@@ -478,16 +480,16 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                       href={photo}
                       download={metadata.title + "-年到万家.jpg"}
                     >
-                      保存本景明信片
+                      {ui("保存本景明信片", "Save postcard")}
                     </a>
                   )}
                   {play.id === "three-pools" && !boat && !play.complete && (
                     <p>
                       <button disabled={status !== "ready"} onClick={() => openBoat()}>
-                        邀请同游 · 双人分工
+                        {ui("邀请同游 · 双人分工", "Invite a friend · Two-player co-op")}
                       </button>
                       <button disabled={status !== "ready"} onClick={() => openBoat(null, true)}>
-                        组队乘龙舟 · 2–4 人
+                        {ui("组队乘龙舟 · 2–4 人", "Dragon boat · 2–4 players")}
                       </button>
                     </p>
                   )}
@@ -495,17 +497,17 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                     <div className="hz-boat">
                       <div className="lakeCrew">
                         <p>
-                          {boatMessage ||
+                          {boatMessage ? hangzhouRoomMessage(boatMessage, en) :
                             (dragon && dragonSnapshot?.role
-                              ? `龙舟 ${dragonSnapshot.participants}/4 · ${DRAGON_ROLES[dragonSnapshot.role - 1]} · ${dragonSnapshot.leg}/3 段 · ${DRAGON_WAYPOINTS[dragonSnapshot.leg]}`
+                              ? ui(`龙舟 ${dragonSnapshot.participants}/4 · ${DRAGON_ROLES[dragonSnapshot.role - 1]} · ${dragonSnapshot.leg}/3 段 · ${DRAGON_WAYPOINTS[dragonSnapshot.leg]}`, `Dragon boat ${dragonSnapshot.participants}/4 · ${["Drum","Port","Starboard","Steer"][dragonSnapshot.role - 1]} · Leg ${dragonSnapshot.leg}/3 · ${["Depart the island","Circle the stone pagodas","Reach the turn","Look back at the island"][dragonSnapshot.leg]}`)
                               : !duo
-                                ? "正在连接同游房间…"
+                                ? ui("正在连接同游房间…", "Connecting to room…")
                                 : duo.participants < 2
-                                  ? "等同伴加入，再一起游湖。"
-                                  : `同游 2/2 · ${duo.role === "row" ? "划桨" : "挂灯"} · ${duo.strokes}/3 桨${duo.moored ? " · 已靠岸" : duo.lamp ? " · " + wishes[activity.design?.wish ?? 0][0] + "字灯" : duo.course < 0 ? " · 左航" : duo.course > 0 ? " · 右航" : ""}`)}
+                                  ? ui("等同伴加入，再一起游湖。", "Waiting for your partner to join.")
+                                  : ui(`同游 2/2 · ${duo.role === "row" ? "划桨" : "挂灯"} · ${duo.strokes}/3 桨${duo.moored ? " · 已靠岸" : duo.lamp ? " · " + wishes[activity.design?.wish ?? 0][0] + "字灯" : duo.course < 0 ? " · 左航" : duo.course > 0 ? " · 右航" : ""}`, `Together 2/2 · ${duo.role === "row" ? "Row" : "Hang the lantern"} · ${duo.strokes}/3 strokes${duo.moored ? " · Moored" : duo.lamp ? " · Lantern lit" : duo.course < 0 ? " · Port" : duo.course > 0 ? " · Starboard" : ""}`))}
                         </p>
                         <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                          {expanded ? "收起" : "同游设置"}
+                          {expanded ? ui("收起","Close") : ui("同游设置","Room settings")}
                         </button>
                       </div>
                       {expanded && (
@@ -513,12 +515,12 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                           {invite && (
                             <div className="hz-invite">
                               <input
-                                aria-label="同游链接"
+                                aria-label={ui("同游链接", "Invite link")}
                                 value={invite}
                                 readOnly
                                 onFocus={(e) => e.target.select()}
                               />
-                              <button onClick={copyInvite}>{copied ? "已复制" : "复制邀请"}</button>
+                              <button onClick={copyInvite}>{copied ? ui("已复制","Copied") : ui("复制邀请","Copy invite")}</button>
                             </div>
                           )}
                           {!dragon && boat.snapshot?.participants === 2 && (
@@ -527,13 +529,13 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                                 disabled={boatBusy || boat.snapshot.swapRequestedByMe}
                                 onClick={() => boatAction("swap")}
                               >
-                                {boat.snapshot.swapPending ? "确认换位" : "邀请换位"}
+                                {boat.snapshot.swapPending ? ui("确认换位","Confirm role swap") : ui("邀请换位","Switch roles")}
                               </button>
                               <button
                                 disabled={boatBusy || boat.snapshot.resetRequestedByMe}
                                 onClick={() => boatAction("reset")}
                               >
-                                {boat.snapshot.resetPending ? "确认重玩" : "邀请重玩"}
+                                {boat.snapshot.resetPending ? ui("确认重玩","Confirm restart") : ui("邀请重玩","Request restart")}
                               </button>
                             </>
                           )}
@@ -543,7 +545,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                               start("three-pools");
                             }}
                           >
-                            退出同游
+                            {ui("退出同游", "Leave room")}
                           </button>
                         </>
                       )}
@@ -553,46 +555,46 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                             disabled={boatBusy || duo.course === -1}
                             onClick={() => boatAction("port")}
                           >
-                            向左调舵
+                            {ui("向左调舵", "Steer left")}
                           </button>
                           <button
                             disabled={boatBusy || duo.course === 1}
                             onClick={() => boatAction("starboard")}
                           >
-                            向右调舵
+                            {ui("向右调舵", "Steer right")}
                           </button>
                         </>
                       )}
                       {duo?.framed && !play.complete && !duo.moored && (
-                        <p>同伴已取景，可记录三塔，保存自己的同游照。</p>
+                        <p>{ui("同伴已取景，可记录三塔，保存自己的同游照。", "Your partner framed the view. Capture the three pagodas and save your own photo.")}</p>
                       )}
                       {duo?.complete && duo.role === "row" && (
                         <button disabled={boatBusy} onClick={() => boatAction("moor")}>
-                          {duo.moored ? "回观景位" : "靠岸看岛"}
+                          {duo.moored ? ui("回观景位","Return to the view") : ui("靠岸看岛","Moor at the shore")}
                         </button>
                       )}
                       {duo?.lamp && !duo.moored && !duo.framed && !play.complete && (
                         <small>
                           {play.stage === 4 && view.lens === 1
-                            ? "可记录三塔，分享取景。"
-                            : "转向三塔与倒影同框，记录同游照。"}
+                            ? ui("可记录三塔，分享取景。","Capture the pagodas and share the view.")
+                            : ui("转向三塔与倒影同框，记录同游照。","Turn to frame the three pagodas and their reflections.")}
                         </small>
                       )}
                       {dragon && dragonSnapshot?.role && (
                         <>
                           <p>
                             {dragonSnapshot.complete
-                              ? "全队抵达，可拍下回望湖景。"
+                              ? ui("全队抵达，可拍下回望湖景。","All aboard have arrived; take a photo looking back.")
                               : dragonSnapshot.participants < 2
-                                ? "等至少一位同伴上船。每一段都由当前队员一起推进。"
-                                : `本段准备 ${dragonSnapshot.readyCount}/${dragonSnapshot.participants}`}
+                                ? ui("等至少一位同伴上船。每一段都由当前队员一起推进。","Wait for at least one partner. Everyone contributes to each leg.")
+                                : ui(`本段准备 ${dragonSnapshot.readyCount}/${dragonSnapshot.participants}`, `Ready ${dragonSnapshot.readyCount}/${dragonSnapshot.participants}`)}
                           </p>
                           {dragonSnapshot.complete ? (
                             <button
                               disabled={status !== "ready"}
                               onClick={() => setDragonPhoto(lakeRef.current?.capture() || "")}
                             >
-                              拍龙舟纪念照
+                              {ui("拍龙舟纪念照", "Take a dragon boat photo")}
                             </button>
                           ) : (
                             <button
@@ -605,7 +607,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                               onClick={() => boatAction("paddle")}
                             >
                               {
-                                ["应鼓发令", "左桨就位", "右桨就位", "稳舵就位"][
+                                (en ? ["Beat the drum", "Port oar ready", "Starboard oar ready", "Helm ready"] : ["应鼓发令", "左桨就位", "右桨就位", "稳舵就位"])[
                                   dragonSnapshot.role - 1
                                 ]
                               }
@@ -617,14 +619,14 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                               href={dragonPhoto}
                               download="西湖龙舟同游.jpg"
                             >
-                              保存龙舟纪念照
+                              {ui("保存龙舟纪念照", "Save dragon boat photo")}
                             </a>
                           )}
                         </>
                       )}
                       {!boat.snapshot?.role && (
                         <button disabled={boatBusy} onClick={() => boatAction("join")}>
-                          重试加入
+                          {ui("重试加入", "Retry joining")}
                         </button>
                       )}
                     </div>
@@ -651,7 +653,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose }) {
                       key={x.id}
                       onClick={() => click(x.id)}
                     >
-                      {x.label}
+                      {en && play.id === "three-pools" ? ({"row":"Row once","lamp":"Hang the lantern","lens:0":"Face the island","lens:1":"Pagodas and reflections","lens:2":"Face away","capture":"Capture the pagodas","reset":"Replay scene"}[x.id] || x.label) : x.label}
                     </button>
                   ))}
                 </div>

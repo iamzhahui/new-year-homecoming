@@ -145,6 +145,7 @@ export default function Lake({
   onReady,
   onFail,
   onMute,
+  onLanguage,
   still,
   mute,
   en,
@@ -293,6 +294,7 @@ export default function Lake({
         <button disabled={!state || error} onClick={photo}>
           {tr("拍照", "Photo")}
         </button>
+        {onLanguage && <button aria-label={tr("切换英文", "Switch to Chinese")} onClick={() => onLanguage(!en)}>{en ? "中" : "EN"}</button>}
       </div>
       {error ? (
         <div role="alert" className="lakeMsg">

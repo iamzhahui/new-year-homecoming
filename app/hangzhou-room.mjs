@@ -16,6 +16,25 @@ export const HANGZHOU_ROOM_MESSAGES = Object.freeze({
   awaiting_confirmation: "请求已提交，等待同伴确认。",
   unavailable: "同游服务暂不可用。可稍后重试或切回单人。",
 });
+const EN_ROOM_MESSAGES = Object.freeze({
+  dragon_full: "This dragon boat has four players already.",
+  dragon_arrived: "You have arrived. Take your own photo of the view.",
+  missing_room: "This room has expired or is missing. Start a new invitation.",
+  room_full: "This boat already has two players.",
+  not_joined: "Join the room first.",
+  stale_revision: "Your partner moved. Check the latest progress before continuing.",
+  waiting_for_partner: "Wait for your partner, or leave to explore solo.",
+  wrong_role: "This action belongs to your partner's role.",
+  already_rowed: "You have reached the viewing water. Hang the lantern.",
+  reach_viewing_water: "Your partner needs to row to the viewing water first.",
+  already_lit: "The lantern is already lit.",
+  awaiting_confirmation: "Request sent. Waiting for your partner to confirm.",
+  unavailable: "Co-op is temporarily unavailable. Retry or explore solo.",
+});
+export function hangzhouRoomMessage(code, english = false) {
+  const messages = english ? EN_ROOM_MESSAGES : HANGZHOU_ROOM_MESSAGES;
+  return Object.hasOwn(messages, code) ? messages[code] : messages.unavailable;
+}
 export function createHangzhouRoomCode() {
   return globalThis.crypto.randomUUID().replaceAll("-", "");
 }

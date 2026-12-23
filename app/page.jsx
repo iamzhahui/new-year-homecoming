@@ -19,6 +19,8 @@ import World from "./World";
 import Hangzhou from "./Hangzhou";
 import Roam from "./Roam";
 import "./hangzhou.css";
+import { createHangzhouRoomCode, HANGZHOU_ROOM_QUERY } from "./hangzhou-room.mjs";
+import { readAtlasEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
 import { newYearStops } from "./new-year-stops.mjs";
 import { WEST_STEPS, WEST_MASK, westSegment, westWarmth } from "./west-lake.mjs";
 // Only fully integrated station branches enter this registry; other cities
@@ -219,6 +221,7 @@ export default function Page() {
   const clickGate = useRef(false);
   const points=vertical?[[72,66],[76,53],[51,42],[21,35],[42,94],[80,34],[75,81],[25,57],[24,77]]:[[83,57],[58,60],[60,38],[20,36],[29,93],[83,29],[75,82],[33,63],[48,84]];
   useEffect(() => {
+    E(readAtlasEnglish());
     if (/^(?:d-)?[0-9a-f]{32}$/.test(new URLSearchParams(location.search).get("westLakeRoom") || "")) setHangzhouTour(true);
   }, []);
   useEffect(() => {
@@ -321,6 +324,18 @@ export default function Page() {
     document.addEventListener('keydown',soundtrack)
     return ()=>{document.removeEventListener('pointerup',soundtrack);document.removeEventListener('keydown',soundtrack);document.removeEventListener('visibilitychange',resume);music.current?.pause()}
   },[mute,walking])
+  function chooseLanguage(next) {
+    E(next);
+    writeAtlasEnglish(next);
+  }
+  function inviteWestLake() {
+    const url = new URL(location.href);
+    url.hash = "";
+    url.searchParams.set(HANGZHOU_ROOM_QUERY, createHangzhouRoomCode());
+    history.replaceState(null, "", url);
+    P("");
+    setHangzhouTour(true);
+  }
   function go(i) {
     soundtrack();
     if (dest >= 0) return;
@@ -359,7 +374,7 @@ export default function Page() {
   );
   return (
     <main className={still ? "still" : ""}>
-      {hangzhouTour ? <Hangzhou onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
+      {hangzhouTour ? <Hangzhou onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
           {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} title={tr(headline)+" · "+tr(status)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
@@ -520,7 +535,7 @@ export default function Page() {
           <Users />
           {tr(room ? "同游中|Together" : "邀好友|Invite")}
         </button>
-        <button onClick={() => E(!en)}>{en ? "中" : "EN"}</button>
+        <button onClick={() => chooseLanguage(!en)}>{en ? "中" : "EN"}</button>
         {button("设置|Settings", <Settings2 />, () => P("settings"))}
       </nav>}
       {error && room && (
@@ -535,17 +550,14 @@ export default function Page() {
             {panel === "room" && (
               <>
                 <h2>{tr("一起过年|Travel together")}</h2>
-                <p>
-                  {tr(
-                    "把链接发给有站点访问权限的朋友，同城的两个动作可以分头完成。新房间从头开始，已收集的印章会保留。|Send the link to a friend with site access. Share both actions in each city. New rooms start fresh. You keep your stamps.",
-                  )}
-                </p>
+                {city < 0 && <>
+                  <p>{tr("杭州·三潭印月：两位朋友分工划桨、挂灯、合影。进入西湖同游后复制邀请链接。|Hangzhou · Three Pools: two friends row, hang a lantern and take a photo. Open the lake room to copy your invite.")}</p>
+                  <button onClick={inviteWestLake}>{tr("开启西湖双人同游|Start West Lake co-op")}</button>
+                  <p>{tr("其他城市目前支持单人或同屏试玩。旧版同行房间仍可使用。|Other stations are currently solo or shared-screen previews. The original travel room remains available.")}</p>
+                </>}
+                {city >= 0 && <p>{tr("旧版同行房间：把链接发给朋友，两人可分工完成旧版旅程动作。|Original travel room: share the link and complete the original journey actions together.")}</p>}
                 <button onClick={() => invite(false)}>
-                  {tr(
-                    room
-                      ? "邀请加入|Invite to room"
-                      : "创建同行房间|Create room",
-                  )}
+                  {tr(room ? "邀请加入旧版房间|Invite to original room" : "旧版同行房间|Original travel room")}
                 </button>
                 {room && (
                   <button

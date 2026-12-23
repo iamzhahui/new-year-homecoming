@@ -59,3 +59,9 @@
   .hz-tray{padding-top:.58rem}
   .hz-feed p{font-size:.91rem;margin-bottom:.42rem}
 }
+/* Keep the independent language control and journal within narrow phones. */
+@media(max-width:420px){
+  .hz-shell .hz-top{gap:4px;padding-left:8px;padding-right:8px}
+  .hz-shell .hz-top button{padding:.45rem .48rem;font-size:.75rem;min-width:0}
+  .hz-shell .hz-count{min-width:0;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;font-size:.72rem;text-align:right}
+}

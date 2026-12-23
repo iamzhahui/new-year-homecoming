@@ -41,7 +41,29 @@ def hall(r,z,n,closed):
     for j in range(11):box(dark,(j-5)*w/6,-d-.14,.56,.055,.055,.84)
    if i%2==0:lantern(-w*.8,-d-.38,2.65,.245)
 jade='Wood/28645e'
+with group('FestivalSpan'):
+ # Cambered cords, hanging silk, interlaced decorative knot and tassel
+ for side in [-1,1]:
+  beam(mahogany,(side*3.53,0,0),(side*3.53,0,5.2),.099,.069,12)
+  profile(stone,side*3.53,0,0,[(0,.22),(.22,.24),(.52,.14)])
+  for z in [.65,3.6,4.82,5.1]:torus(gold,side*3.53,0,z,.096,.025)
+  for k in range(3):lantern(side*3.18,0,3.98-k*.72,.28)
+  beam(mahogany,(side*3.55,0,4.53),(side*2.82,0,4.53),.053)
+ for h in [0,.12]:stroke(gold,[(x/10,0,4.27+h+.053*(x/10)**2) for x in range(-35,36)],.016,5)
+ for x in [-2.36,-1.24,1.24,2.36]:
+  lantern(x,0,3.88+.053*x*x,.297)
+ for k in [0,.045,-.045]:
+  stroke(red,[(.39*sin(3*a/40*tau)+k,.035*cos(a/40*tau*7),3.88+.39*sin(2*a/40*tau)) for a in range(41)],.025,6)
+ beam(gold,(0,0,3.4),(0,0,3.54),.05)
+ for i in range(9):beam(red,(0,0,3.42),((i-4)*.021,0,2.96),.014)
 with group('Pavilion'):
+ profile(stone,0,0,0,[(-.16,3.49),(.035,3.49),(.053,3.36)],6,pi/6,False)
+ for i in range(6):
+  with at(0,0,0,i*pi/3):
+   for j in [-1,1]:
+    stroke(gold,[(j*.15,-2.7,2.91),(j*1.02,-2.7,2.86),(j*1.3,-2.7,2.53),(j*1.3,-2.7,2.35)],.029)
+    for k in range(4):box(jade,j*(.9+.1*k),-2.68,2.91-.05*k,.044,.082,.17+.09*k)
+   lantern(0,-2.87,2.63,.24)
  hall(3,0,6,False);roof(4.62,3.55,6,2.32)
 with group('Pagoda'):
  profile(stone,0,0,0,[(0,9),(2,9),(2.25,8),(3,8)],8,pi/8)
@@ -64,8 +86,12 @@ with group('Beacon'):
  profile(stone,0,0,0,[(0,.22),(.36,.2),(.5,.11)])
 with group('MoonStupa'):
  profile(stone,0,0,0,[(0,.61),(.25,.59),(.35,.45),(.5,.57),(.86,.68),(1.15,.49),(1.25,.36),(1.35,.7),(1.46,.53),(1.52,.28),(1.7,.15),(1.86,.24),(2.18,.087),(2.24,.01)],36)
+ for h,r in [(.26,.61),(.4,.49),(1.22,.42),(1.34,.69),(1.43,.56),(1.69,.185)]:torus('Stone/827d65',0,0,h,r,.028,36)
  for i in range(5):
-  with at(0,0,0,i*tau/5):orb(glow,0,-.63,.84,.15,.062,.15)
+  with at(0,0,0,i*tau/5):
+   orb(ink,0,-.643,.84,.169,.062,.169)
+   orb(glow,0,-.68,.84,.124,.04,.124)
+   stroke(stone,[(.18*cos(a*tau/24),-.661,.84+.18*sin(a*tau/24)) for a in range(25)],.024)
 with group('Willow'):
  stroke('Wood/544330',[(0,0,0),(.18,0,1.7),(.13,.18,2.55),(.62,.3,3.6)],.21)
  for j in range(11):
@@ -73,12 +99,12 @@ with group('Willow'):
   with at(.23,0,2.25+j*.09,a):
    r=u(1.69,3.5);h=u(1.4,3)
    stroke('Wood/604d39',[(0,0,0),(.5,0,h*.5),(1.26,0,h*.86),(r,0,h)],.081)
-   for k in range(9):
-    x=r+u(-.6,.45);y=u(-.74,.74);l=u(1.2,3.63)
+   for k in range(14):
+    x=r+u(-.6,.45);y=u(-.74,.74);l=u(1.35,min(4.1,h+1.85))
     stroke('Leaf/727c3e',[(r,0,h),(x,y,h+.12),(x+.26,y,h-l*.4),(x+.14,y,h-l)],.012,3)
     for i in range(22):
-     z=h-l*i/22;b=x+.23*sin(i*.14)
-     mesh('Leaf/'+pick(['688041','84924f','b2b962','60753a']),[(b,y,z),(b+.05,y+.041,z-.046),(b+u(-.14,.14),y+.04,z-.26)],[(0,1,2)])
+     z=h-l*i/22;b=x+min(.26,.26*i/9)-.12*max(0,i-9)/13
+     mesh('Leaf/'+pick(['688041','84924f','b2b962','60753a']),[(b,y,z),(b-.026,y+.013,z-.085),(b+u(-.15,.15),y+.063,z-.25),(b+.033,y+.011,z-.087)],[(0,1,2),(2,3,0)])
 with group('Plum'):
  beam('Wood/443933',(0,0,0),(.2,.24,2),.21,.1)
  for i in range(21):
@@ -88,7 +114,14 @@ with group('Plum'):
    for j in range(6):
     y=u(-.75,.75);z=h+u(-.7,.7)
     beam(dark,(r*.63,0,h*.78),(r,y,z),.033,.008,5)
-    for k in range(6):orb(pick(['df6c70','f2afa0','fff1d6','ae2d37']),r+u(-.43,.15),y+u(-.2,.2),z+u(-.2,.15),u(.047,.122),n=5,bands=3)
+    for k in range(7):
+     t=u(.26,1.15);x=r*(.63+.37*t);v=y*t;w=h*.78+(z-h*.78)*t
+     c=pick(['e76c83','ffd1c7','fff1d6','cb3652','f191a2'])
+     with at(x,v,w,u(0,tau),s=u(.056,.112)):
+      for b in range(5):
+       with at(a=b*tau/5):
+        mesh('Leaf/'+c,[(0,0,0),(.44,-.31,-.13),(.86,-.28,-.39),(1,0,-.48),(.86,.28,-.39),(.44,.31,-.13),(.51,0,-.09)],[(6,n,(n+1)%6) for n in range(6)])
+      mesh('Leaf/fab043',[(0,0,-.27),(.22,0,0),(0,.22,0),(-.22,0,0),(0,-.22,0)],[(0,1,2),(0,2,3),(0,3,4),(0,4,1)])
 with group('BellHall'):
  for s in [-1,1]:
   for j in range(7):

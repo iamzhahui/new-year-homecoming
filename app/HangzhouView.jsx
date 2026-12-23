@@ -7,16 +7,16 @@ import { HANGZHOU_ASSETS, HANGZHOU_ASSET_VERSION } from "./hangzhou-scenes.mjs";
 
 export const PALETTES = [
   ["#a2b6c0", "#d1cabb", "#e9d2b2", "#374e55", 1.65, 1.1, [-30,45,26]],
-  ["#829da9", "#c7d6d1", "#fff5dd", "#4d6266", 2.1, 1.35, [-25,58,26]],
+  ["#2585e2", "#c1e8ff", "#fff1ca", "#208497", 2.68, 1.76, [-25,58,26]],
   ["#635f72", "#d3a581", "#ffc188", "#3a424f", 1.9, .91, [-50,20,-30]],
   ["#263953", "#516378", "#c9daee", "#394c61", 1.22, 1.06, [25,35,-45]],
 ];
 export function sky(scene, top, horizon, phase, place) {
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false,
-    uniforms: { top: { value: new T.Color(top) }, horizon: { value: new T.Color(horizon) }, dusk:{value:phase===2?1:0}, night:{value:phase===3?1:0}, moon:{value:phase===3&&place==="autumn-moon"?1:0} },
+    uniforms: { sunny:{value:+(phase===1)}, top: { value: new T.Color(top) }, horizon: { value: new T.Color(horizon) }, dusk:{value:phase===2?1:0}, night:{value:phase===3?1:0}, moon:{value:phase===3&&place==="autumn-moon"?1:0} },
     vertexShader: "varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 v; uniform vec3 top;uniform vec3 horizon;uniform float dusk;uniform float night;uniform float moon;
+    fragmentShader: `varying vec3 v; uniform vec3 top;uniform vec3 horizon;uniform float dusk;uniform float night;uniform float moon;uniform float sunny;
       float h(vec2 a){return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453);}
       float noise2(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
@@ -27,8 +27,8 @@ export function sky(scene, top, horizon, phase, place) {
         tint+=vec3(.25,.123,.045)*glow*(.28+dusk*.66)*(1.-night);
         vec2 uv=d.xz/max(.14,d.y+.37)*2.5;uv=vec2(uv.x*.73,uv.y*2.1);
         float bands=.49*noise2(uv)+.30*noise2(uv*2.29+1.1)+.14*noise2(uv*5.68-.9)+.07*noise2(uv*11.3);
-        float cloud=smoothstep(.44,.72,bands)*smoothstep(.04,.26,d.y)*(1.-smoothstep(.60,.97,d.y));
-        tint=mix(tint,mix(horizon*1.15,vec3(.078,.105,.149),night),cloud*(.88-night*.49));
+        float cloud=smoothstep(.44+sunny*.15,.72+sunny*.045,bands)*smoothstep(.04,.26,d.y)*(1.-smoothstep(.60,.97,d.y));
+        tint+=sunny*vec3(1.,.92,.64)*pow(max(0.,dot(d,normalize(vec3(.27,.63,.43)))),180.);tint=mix(tint,mix(horizon*1.15,vec3(.078,.105,.149),night),cloud*(.88-night*.49));
         vec3 moonDirection=normalize(vec3(-.50,.145,-.83));
         float mr=length(d-moonDirection);
         float disk=1.-smoothstep(.010,.012,mr);

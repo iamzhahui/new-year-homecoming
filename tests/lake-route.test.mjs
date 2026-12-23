@@ -1,3 +1,4 @@
+import { travelHeading } from "../app/lake-route.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -72,4 +73,15 @@ test("compressed lake kit includes every moving joint and all modular assets", (
     for (const suffix of ["", "LegL", "LegR", "ArmL", "ArmR"])
       assert.ok(names.has(p + suffix));
   assert.equal(readFileSync("public/oar.wav").toString("ascii", 0, 4), "RIFF");
+});
+test("NPC faces the direction of travel on both sides of the causeway", () => {
+  for (const step of [-0.32, 0.32])
+    for (let v = 0; v < lap; v += 0.75) {
+      const a = atRoute(v),
+        b = atRoute(v + step),
+        angle = travelHeading(a, b);
+      const dot =
+        (b[0] - a[0]) * Math.sin(angle) + (b[1] - a[1]) * Math.cos(angle);
+      assert.ok(dot > 0 && Math.abs(dot - dist(a, b)) < 0.00001);
+    }
 });

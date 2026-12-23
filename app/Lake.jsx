@@ -11,6 +11,7 @@ import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
 import "./lake.css";
 export default function Lake({
   low,
+  pools,capture,onReady,onFail,onMute,
   paused,
   still,
   mute,
@@ -27,6 +28,14 @@ export default function Lake({
       return () => clearTimeout(timer);
     }
   }, [message]);
+  useEffect(()=>{
+   const a=api.current
+   a.pools=pools
+   if(!pools)return
+   a.shown=()=>{onReady("ready");a.shown=null}
+   capture.current=()=>a.snapshot?.()
+   return ()=>{a.shown=null;capture.current=null}
+  },[pools,capture,onReady])
   const canvas = useRef(),
     api = useRef({}),
     [state, update] = useState(null),
@@ -44,10 +53,11 @@ export default function Lake({
         explore(canvas.current, api.current, controller.signal, update, still, low),
       )
       .catch((e) => {
-        if (!controller.signal.aborted) fail(String(e));
+        if (!controller.signal.aborted) {fail(String(e));onFail("unavailable")}
       });
     return () => controller.abort();
   }, [still, low]);
+  useEffect(()=>set(mute),[mute])
   const tr = (z, e) => (en ? e : z),
     title = (i) => (en ? names[i] : HANGZHOU_SCENES[i].title);
   const { p, yaw, local, port, boat, close: near, goal, shade } = state || {};
@@ -108,7 +118,7 @@ export default function Lake({
     </svg>
   );
   return (
-    <div className="lakeview" hidden={paused}>
+    <div className={pools?"lakeview inPools":"lakeview"} hidden={paused}>
       <canvas ref={canvas} />
       <div className="lakebar">
         <button onClick={close}>‹ {tr("九站", "Atlas")}</button>
@@ -116,7 +126,7 @@ export default function Lake({
           {map ? tr("收起", "Close") : tr("西湖十景", "West Lake")} ·{" "}
           {seals.length}/10
         </button>
-        <button onClick={() => set(!silent)}>
+        <button onClick={() => {onMute(!silent);set(!silent)}}>
           {silent ? tr("开声音", "Sound on") : tr("静音", "Mute")}
         </button>
         <button

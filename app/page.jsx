@@ -293,7 +293,23 @@ export default function Page() {
       else B((b) => b | (1 << step));
     } finally { clickGate.current = false; setBusy(false); }
   }
+  const music=useRef(null)
+  function soundtrack(){
+    if(mute||document.hidden)return
+    const player=music.current??=new Audio("/spring.mp3")
+    player.loop=true
+    if(player.paused)player.play().catch(()=>{})
+  }
+  useEffect(()=>{
+    function resume(){if(document.hidden||mute)music.current?.pause();else if(music.current)soundtrack()}
+    resume()
+    document.addEventListener('visibilitychange',resume)
+    document.addEventListener('pointerup',soundtrack)
+    document.addEventListener('keydown',soundtrack)
+    return ()=>{document.removeEventListener('pointerup',soundtrack);document.removeEventListener('keydown',soundtrack);document.removeEventListener('visibilitychange',resume);music.current?.pause()}
+  },[mute])
   function go(i) {
+    soundtrack();
     if (dest >= 0) return;
     F(0);
     P("");
@@ -324,7 +340,7 @@ export default function Page() {
   );
   return (
     <main className={still ? "still" : ""}>
-      {hangzhouTour ? <Hangzhou {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
+      {hangzhouTour ? <Hangzhou onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
           {newYearStops.map(({name,id,headline},i)=><button className="citySeal" key={id} title={tr(headline)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>

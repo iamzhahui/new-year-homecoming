@@ -5,7 +5,7 @@
 | 集合 | 用途 |
 | --- | --- |
 | StoneBridge、Dock、Skiff | 拱桥、木栈台、手划船 |
-| Willow、Plum、Beacon | 垂柳、梅树、灯柱 |
+| Willow、Plum、Beacon、FestivalSpan | 垂柳、五瓣梅花、灯柱、灯笼与中国结 |
 | BellHall、Pavilion、Pagoda、MoonStupa | 钟殿、水亭、塔、三潭石塔 |
 | Scholar、Tea、Lantern | 书生、茶娘和提灯人 |
 
@@ -17,4 +17,4 @@
 
 [杭州市文旅线路](https://wgly.hangzhou.gov.cn/module/download/downfile.jsp?classid=0&filename=c3ccb4250d3143a09047ee20fbe1170c.pdf)用于核对北岸顺序与登岛方式。[宋风游船活动](https://travel.hangzhou.com.cn/lyzx/content/2026-03/07/content_9187636.html)用于服饰风格参考。游戏压缩岸线、步行距离和航程，节庆灯饰、游人和码头为艺术编排。资产按[Blender Studio 资产库](https://studio.blender.org/blog/charge-asset-library/)的分件思路组织。
 
-运行时使用 Poly Haven 的 [Stone Floor](https://polyhaven.com/a/stone_floor)、[Brown Planks 03](https://polyhaven.com/a/brown_planks_03)、[Rock Face](https://polyhaven.com/a/rock_face)、[Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) 1K 漫反射纹理，见 [CC0 说明](https://polyhaven.com/license)。这些纹理在 public/hangzhou 下。钟殿使用自绘钟形纹饰，模型不依赖字体。路标在浏览器内生成。地图和划桨音效为生成素材，在模型库外。尚未指定项目开源许可证。
+运行时使用 Poly Haven 的 [Stone Floor](https://polyhaven.com/a/stone_floor)、[Brown Planks 03](https://polyhaven.com/a/brown_planks_03)、[Rock Face](https://polyhaven.com/a/rock_face)、[Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) 1K 漫反射纹理，见 [CC0 说明](https://polyhaven.com/license)。这些纹理在 public/hangzhou 下。钟殿使用自绘钟形纹饰，模型不依赖字体。路标在浏览器内生成。湖岸山茶、竹丛、乔木和芦苇使用 public/hangzhou/botanical.png 透明图集及交叉网格，布置逻辑在 app/lakeside.js。图集、地图、春节配乐和划桨音效为生成素材，在模型库外。尚未指定项目开源许可证。

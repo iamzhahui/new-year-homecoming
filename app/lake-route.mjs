@@ -132,3 +132,7 @@ export const landing = (i) =>
 export function direction(v, target) {
   return ((target - v + lap * 1.5) % lap) - lap / 2;
 }
+// The Blender face points toward -Y, which the glTF exporter maps to +Z.
+export function travelHeading(from,to){
+ return Math.atan2(to[0]-from[0],to[1]-from[1])
+}

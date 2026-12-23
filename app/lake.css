@@ -145,3 +145,54 @@
     width: 96%;
   }
 }
+.lakeview.inPools {
+  z-index: 29;
+}
+.lakeview.inPools > :not(canvas) {
+  display: none;
+}
+section.hz-shell.poolUI {
+  background: transparent;
+  pointer-events: none;
+}
+.poolUI .hz-top,
+.poolUI .hz-tray {
+  pointer-events: auto;
+}
+.poolUI .hz-place {
+  top: 72px;
+}
+.poolUI .hz-tray {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.poolUI .hz-place h2 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+.poolUI .hz-place p {
+  margin: 0;
+}
+.hz-shell .hz-feed strong {
+  font: 600 16px/1.4 system-ui;
+  transform: none;
+  padding: 4px 7px;
+  border: 1px solid #e5be76;
+  border-radius: 5px;
+}
+.poolUI .hz-postcard {
+  margin-left: 10px;
+  font-size: 13px;
+}
+@media (max-width: 500px) {
+  .poolUI .hz-place {
+    top: 66px;
+    padding: 0.55rem;
+  }
+  .poolUI .hz-feed p {
+    font-size: 13px;
+  }
+  .poolUI .hz-feed > p > button {
+    font-size: 12px;
+  }
+}

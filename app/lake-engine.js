@@ -6,6 +6,7 @@ import { surfaces } from "./lake-surfaces";
 import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
 import { shores } from "./lakeside";
 import {
+  travelHeading,
   steer,
   ring,
   spans,
@@ -48,7 +49,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   const sun = new T.DirectionalLight(),
     fill = new T.HemisphereLight();
   scene.add(sun, fill, sun.target);
-  scene.fog = new T.FogExp2(0xcbd8d0, 0.0038);
+  scene.fog = new T.FogExp2(0xcbd8d0, 0.00245);
   sun.castShadow = true;
   sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
   Object.assign(sun.shadow.camera, {
@@ -133,7 +134,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   }
   for (let i = 0; i < 2; i++)
     solid(-251, -6, 78 - i * 165, 67, 105 - i * 13, 62, 0x32544a, 0, hill);
-  shores(scene, rand);
+  const foliage = shores(scene, rand);
   const trees = [];
   const bridgeAt = (v) => bridges.some((b) => Math.abs(v - b) < 12);
   for (const [i, s] of spans.entries()) {
@@ -167,7 +168,11 @@ export async function explore(canvas, api, signal, update, still, low) {
       for (let l of [-1, 1]) {
         const [u, w] = s.point(t, l * 4.2);
         solid(u, 0.67, w, 0.97, 0.19, step + 0.02, grass, s.angle);
-        if (j % 9 === 2 && dist([u, w], ports[0]) > 6) {
+        if (
+          j % 9 === 2 &&
+          dist([u, w], [106, -95]) > 8 &&
+          dist([u, w], ports[0]) > 6
+        ) {
           trees.push([
             add(
               (i + j + (l > 0 ? 1 : 0)) % 3 ? "Willow" : "Plum",
@@ -183,6 +188,21 @@ export async function explore(canvas, api, signal, update, still, low) {
         if (j % 13 === 1) add("Beacon", [u, w], 0.75, s.angle);
       }
     }
+  }
+  for (const v of [
+    7,
+    42,
+    67,
+    108,
+    144,
+    spans[3].start - 12,
+    spans[7].start + 11,
+    spans[9].start + 15,
+    spans[12].start + 19,
+    spans[14].start + 10,
+  ]) {
+    const q = atRoute(v);
+    add("FestivalSpan", q, height(q), project(q).s.angle);
   }
   for (const v of bridges) {
     const s = project(atRoute(v)).s;
@@ -203,9 +223,21 @@ export async function explore(canvas, api, signal, update, still, low) {
       const a = j * 0.87;
       const u = x + Math.cos(a) * (r - 2),
         w = z + Math.sin(a) * (r - 2);
-      trees.push([add(j % 2 ? "Plum" : "Willow", [u, w], 0.78, a), u, w]);
+      if (project([u, w]).d > 4.8 && ports.every((pt) => dist(pt, [u, w]) > 6))
+        trees.push([add(j % 2 ? "Plum" : "Willow", [u, w], 0.78, a), u, w]);
     }
   }
+  for (let j = 0; j < 25; j++)
+    for (let l = -1; l <= 1; l++)
+      solid(
+        -28 + l * 0.87,
+        0.769,
+        46 + j * 1.24,
+        0.857,
+        0.048,
+        1.222,
+        new T.Color(0xc7bfab).multiplyScalar(0.8 + rand() * 0.22),
+      );
   for (const p of [
     [7, -103],
     [-105, -87],
@@ -232,11 +264,11 @@ export async function explore(canvas, api, signal, update, still, low) {
   }
   add("Pagoda", [37, 152], 0.78, 0.25, 1.22);
   for (const p of [
-    [-40, 86],
-    [-20, 89],
+    [-35.4, 86],
+    [-24.6, 89],
     [-31, 97],
   ])
-    add("MoonStupa", p, 0);
+    add("MoonStupa", p, 0, 0, 1.22);
   for (let i = 0; i < 14; i++) {
     const x = -158 + rand() * 15,
       z = 75 + rand() * 10;
@@ -402,7 +434,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     sound.play().catch(() => {});
   }
   function board() {
-    if (port < 0 || api.paused) return;
+    if (port < 0 || api.paused || api.pools) return;
     boat = !boat;
     p = boat ? landing(port) : ports[port];
     stroke = last;
@@ -478,14 +510,15 @@ export async function explore(canvas, api, signal, update, still, low) {
     skyU.top.value.set(color((k) => (k === 0 ? 0x748ea7 : PALETTES[k][0])));
     skyU.horizon.value.set(color((k) => (k === 0 ? 0xf5c599 : PALETTES[k][1])));
     skyU.night.value = skyU.moon.value = afterDark;
-    skyU.dusk.value = +(idx === 2);
+    skyU.dusk.value = mix((k) => +(k === 2));
+    skyU.sunny.value = mix((k) => +(k === 1));
     scene.fog.color.copy(skyU.horizon.value);
-    waterU.base.value.set(color((k) => (k === 1 ? 0x195e66 : PALETTES[k][3])));
+    waterU.base.value.set(color((k) => (k === 1 ? 0x148697 : PALETTES[k][3])));
     waterU.horizon.value.copy(scene.fog.color);
     waterU.gloss.value.set(col[2]);
     sun.color.set(color((k) => (k === 0 ? 0xffc684 : PALETTES[k][2])));
-    sun.intensity = 2.47 - 1.07 * afterDark;
-    fill.color.set(col[0]);
+    sun.intensity = mix((k) => [2.52, 3.08, 2.58, 1.4][k]);
+    fill.color.set(color((k) => (k === 1 ? 0xe0f4ff : PALETTES[k][0])));
     fill.groundColor.set(night ? 0x786e81 : 0xc3ad86);
     fill.intensity = night ? 1.84 : 1.92;
     for (const m of glowing) m.emissiveIntensity = 0.12 + afterDark * 0.67;
@@ -508,6 +541,34 @@ export async function explore(canvas, api, signal, update, still, low) {
       l.intensity = 48 * afterDark;
     });
   }
+  let progress = 0,
+    prevStroke = 0;
+  const lamp = add("Beacon", [-30, 118], 0, 0, 0.41);
+  const poolFrame = () => {
+    const v = api.pools;
+    if (!v) return;
+    cam.position.set(
+      -30,
+      2.55,
+      Math.min(
+        132,
+        Math.max(126, 119 + (12 / Math.max(0.4, cam.aspect)) * 0.48) -
+          progress * 2.45,
+      ),
+    );
+    cam.lookAt(-30 + (v.lens === 2 ? 82 : v.lens === 1 ? 0 : -6), 1.13, 91);
+    skiff.visible = true;
+    skiff.position.set(-30, 0, cam.position.z - 3.54);
+    skiff.rotation.set(0, 0, 0);
+    lamp.visible = !!v.lamp;
+    lamp.position.set(-30.69, 0.37, cam.position.z - 4.48);
+    dome.position.copy(cam.position);
+  };
+  api.snapshot = () => {
+    poolFrame();
+    render.render(scene, cam);
+    return canvas.toDataURL("image/jpeg", 0.92);
+  };
   render.setAnimationLoop((ms) => {
     if (api.paused) {
       keys.clear();
@@ -528,6 +589,10 @@ export async function explore(canvas, api, signal, update, still, low) {
       render.setSize(W, H, false);
       cam.aspect = W / H;
       cam.updateProjectionMatrix();
+    }
+    if (api.pools) {
+      keys.clear();
+      goal = null;
     }
     const hit = (k) => +keys.has(k);
     const f =
@@ -616,7 +681,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       else if (ok([p[0] + dx, p[1]])) p = [p[0] + dx, p[1]];
       else if (ok([p[0], p[1] + dz])) p = [p[0], p[1] + dz];
     }
-    if (boat && (f || r || dest) && t - stroke > 1.56) {
+    if (!api.pools && boat && (f || r || dest) && t - stroke > 1.56) {
       audio();
       stroke = t;
     }
@@ -631,6 +696,20 @@ export async function explore(canvas, api, signal, update, still, low) {
     skiff.position.set(p[0], Math.sin(t * 2) * 0.042, p[1]);
     skiff.rotation.y = -yaw;
     skiff.rotation.z = still ? 0 : Math.sin(t * 3) * 0.014;
+    lamp.visible = false;
+    if (api.pools) {
+      const count = api.pools.strokes || 0;
+      if (count !== prevStroke) {
+        stroke = t;
+        prevStroke = count;
+      }
+      progress = still
+        ? count
+        : progress + (count - progress) * (1 - Math.exp(-dt * 4));
+      poolFrame();
+    } else {
+      progress = prevStroke = 0;
+    }
     for (const { pivot, sign } of oars) {
       const a = Math.min(1, (t - stroke) / 1.56) * Math.PI * 2;
       pivot.rotation.z = sign * (-0.24 + 0.32 * Math.cos(a));
@@ -655,7 +734,7 @@ export async function explore(canvas, api, signal, update, still, low) {
         height(pt) + 0.024 * Math.abs(Math.sin(t * 5 + i)),
         pt[1],
       );
-      body.rotation.y = Math.atan2(pt[0] - to[0], pt[1] - to[1]);
+      body.rotation.y = travelHeading(pt, to);
       joints.forEach(
         (o, j) =>
           (o.rotation.x = (j % 2 ? 1 : -1) * 0.34 * Math.sin(t * 5 + i)),
@@ -705,6 +784,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       pos.needsUpdate = true;
     });
     render.render(scene, cam);
+    if (api.pools) api.shown?.();
     sun.shadow.autoUpdate = false;
   });
   signal.addEventListener("abort", () => {
@@ -718,6 +798,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     haloTexture.dispose();
     labels.forEach((t) => t.dispose());
     sun.shadow.dispose();
+    foliage.dispose();
     surf.dispose();
     render.dispose();
   });

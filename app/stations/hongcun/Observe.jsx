@@ -25,40 +25,6 @@ export function Observation({t,id,finish,sound}) {
   </>;
 }
 
-export function Carving({t,finish,sound}) {
-  const [angle,set]=useState(0);
-  const [miss,guess]=useState(false);
-  const reveal=Math.abs(angle)>48;
-  return <>
-    <div className="hc-artboard hc-wood">
-      <svg viewBox="0 0 380 184" role="img" aria-label={t("数字雕花板|Digital carved panel")}>
-        <defs>
-          <pattern id="hc-knot" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="M0 15L15 0 30 15 15 30Z" fill="none" stroke="#4f2b1b" strokeWidth="3"/>
-          </pattern>
-          <radialGradient id="hc-light"><stop stopColor="#ffce87" stopOpacity=".9"/><stop offset="1" stopColor="#d69e54" stopOpacity="0"/></radialGradient>
-        </defs>
-        <rect x="8" y="8" width="364" height="168" fill="#865333" stroke="#c68a49" strokeWidth="4"/>
-        <rect x="15" y="15" width="350" height="154" fill="url(#hc-knot)" stroke="#492817" strokeWidth="4"/>
-        <circle cx={190+angle*1.29} cy="75" r="149" fill="url(#hc-light)"/>
-        <circle cx="190" cy="92" r="77" fill="#885334" stroke="#562a1b" strokeWidth="6"/>
-        {[0,1].map(layer=><g key={layer} transform={`translate(${190+(layer?0:-angle*.18)} 92)`}>
-          {Array.from({length:5},(_,i)=><path key={i} transform={`rotate(${72*i})`}
-            d="M0 0C-69-79 69-79 0 0" fill={layer?"#895330":"#341609"} stroke={layer?`rgba(255,199,111,${Math.abs(angle)/96})`:"#4d2818"} strokeWidth="3"/>)}
-          <circle r="12" fill={layer?"#af713e":"#512913"}/>
-        </g>)}
-      </svg>
-    </div>
-    <input className="hc-range" aria-label={t("侧光方向|Light direction")} type="range" min="-90" max="90" value={angle}
-      onChange={e=>{set(+e.target.value);guess(false);}}/>
-    <p>{t(reveal?"哪一朵花正好五瓣？|Which flower has five petals?":"把光移向任意一侧，让阴影显出花瓣。|Move the light to either side to reveal the petals.")}</p>
-    <div className="hc-row">{["四叶草|Clover","五瓣梅|Plum","莲蓬|Lotus pod"].map((s,i)=>
-      <button key={s} disabled={!reveal} onClick={()=>{if(i===1)finish();else{guess(true);sound("tap");}}}>{t(s)}</button>)}</div>
-    {miss&&<p>{t("沿着亮边数一数，再试一次。|Count around the lit edge.")}</p>}
-    <p className="hc-dim">{t("观察游戏原创纹样，现场古建只供参观。|A new motif made for the game.")}</p>
-  </>;
-}
-
 export function Gathering({t,book,save,done,room,client}) {
   const [tag,choose]=useState(room?.meet||book.meet||"trees");
   return <>

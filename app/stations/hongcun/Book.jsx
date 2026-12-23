@@ -57,6 +57,8 @@ export function Book({book,t,save,visit,walk,sound,album=false,temporary,show}){
         <BullSeal/><b>{t("水牛印|Water ox seal")}</b>
         <button onClick={()=>walk("ox")}>{t("沿水脉走一圈|Walk the water trail")}</button>
       </div>}
+      {book.done.includes("carving")&&<p>{t("承志堂 · 三梅木纹书签|Chengzhi Hall · Plum bookmark")}</p>}
+      {book.shopping.length>0&&book.shopping.length<3&&<p>{t("正在挑选|Shopping")} · {book.shopping.map(i=>t(hamper[i][0])).join(" / ")}</p>}
       {book.market.length>0&&<p>{t("年货篮|Hamper")} · {book.market.map(i=>t(hamper[i][0])).join(" / ")}</p>}
       {book.bookplate&&<p>{t("藏书笺|Bookplate")} · {book.bookplate}</p>}
       {book.tea!==null&&<p>{t("徽州茶席|Tea")} · {t(teaNames[book.tea])}</p>}

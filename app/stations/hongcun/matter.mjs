@@ -67,6 +67,9 @@ export function noiseMap() {
   return map;
 }
 
+// Mask the rooms in a separate channel so a bright tea room does not lift the night sky.
+import {rooms,inside} from "./village.mjs";
+
 // Bake the falloff of the eave lanterns into a tiny world-space lookup.
 // R carries the halo, G its height and B a broader pool of light for paving.
 // This keeps the number of real-time local lights constant on mobile.
@@ -85,6 +88,16 @@ export function lampField(sources) {
           data[i+1]=255*source.y/8;
         }
         data[i+2]=Math.min(255,data[i+2]+Math.round(237*Math.exp(-.326*r2)));
+      }
+  }
+  for(const r of rooms){
+    const cx=width/2+r.x*step,cy=width/2-r.y*step;
+    for(let j=Math.max(0,Math.floor(cy-13*step));j<Math.min(width,cy+13*step);j++)
+      for(let i=Math.max(0,Math.floor(cx-13*step));i<Math.min(width,cx+13*step);i++){
+        const [u,v]=inside(r,(i+.5-width/2)/step,(width/2-j-.5)/step);
+        const edge=Math.min(r.w/2-Math.abs(u),v,r.d-v);
+        const light=Math.max(0,Math.min(1,(edge+.28)*1.55));
+        if(light>0)data[(j*width+i)*4+3]=Math.round(255*light*(.74+.26*Math.cos(u*1.26)*Math.cos(v*1.14)));
       }
   }
   const texture=new T.DataTexture(data,width,width);
@@ -119,7 +132,10 @@ export function patina(material,noise,field) {
         diffuseColor.rgb*=1.-.15*smoothstep(.65,.81,peel.g);`:""}
       ${type==="Stone"?`diffuseColor.rgb*=.87+.2*stain;`:""}
       `).replace("#include <opaque_fragment>",`
-      vec3 hcLight=texture2D(hcLamps,wallPoint.xz/112.+.5).rgb;
+      vec4 lookup=texture2D(hcLamps,wallPoint.xz/112.+.5);
+      vec3 hcLight=lookup.rgb;
+      float insideGlow=lookup.a*(1.-smoothstep(3.9,6.25,wallPoint.y));
+      outgoingLight+=vec3(1.,.69,.40)*(.034+diffuseColor.rgb)*insideGlow*hcGlow*1.35;
       float hcDelta=wallPoint.y-hcLight.g*8.;
       float pool=hcLight.r*exp(-hcDelta*hcDelta*.9)+.105*hcLight.b*(1.-smoothstep(.05,1.2,wallPoint.y));
       outgoingLight+=vec3(1.,.27,.068)*pool*hcGlow*(.11+diffuseColor.rgb);

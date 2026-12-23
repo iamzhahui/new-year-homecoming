@@ -103,8 +103,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   function centerAt(p, spawn = false) {
     region = p.region;
     yaw = p.yaw;
-    pitch = 0.29;
-    zoom = 5.25;
+    pitch = spawn ? 0.105 : 0.29;
+    zoom = spawn ? 6.35 : 5.25;
     const x = p.x - (spawn ? 1.77 : 0),
       z = p.z;
     actor.body.position.set(x, floorAt(world.name, x, z) + 0.055, z);
@@ -288,7 +288,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   function sail(dt) {
     const boat = world.set.boat;
     trip.elapsed += dt;
-    const f = clamp(trip.elapsed / (trip.long ? 23 : 9.5));
+    const f = clamp(trip.elapsed / (trip.long ? 85 : 48));
     const p = sailing(smooth(0, 1, f), trip.reverse, trip.long);
     const v = trip.reverse ? -1 : 1;
     const nose = Math.sin(p.facing),
@@ -297,19 +297,21 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     boat.rotation.set(0.008 * Math.sin(time * 3), p.facing, 0);
     actor.body.visible = false;
     if (trip.view === 0) {
-      const lead = trip.long ? 1.55 : 3;
-      cam.position.set(p.x - 10 * v, 6.65, p.z + 9.15 * v);
+      // Clear the canopy at departure before easing behind the stern.
+      const offshore = smooth(0, 16, trip.elapsed);
+      const lead = (trip.long ? 1.55 : 3) * Math.min(1, cam.aspect) * offshore;
+      cam.position.set(p.x - (2 + 8 * offshore) * v, 6.65, p.z + (13 - 3.85 * offshore) * v);
       focus.set(p.x + lead * nose, 1.42, p.z + lead * across);
     } else if (trip.view === 1) {
       cam.position.set(p.x + 3.39 * nose, 2.25, p.z + 3.39 * across);
       focus.set(p.x + 19 * nose, 1.1, p.z + 19 * across);
     } else {
-      cam.position.set(-11, trip.long ? 28 : 17, cam.aspect < 0.8 ? 70 : trip.long ? 44 : 29);
-      focus.set(-11, 1, trip.long ? 9 : 1);
+      cam.position.set(p.x - v * 14, 18, p.z + 27);
+      focus.set(p.x, 1, p.z);
     }
     cam.lookAt(focus);
     if (f >= 1) land();
-    return { x: p.x - 4 * nose, z: p.z - 4 * across, speed: Math.sin(f * Math.PI) };
+    return { x: p.x - 4 * nose, z: p.z - 4 * across, nose, across, speed: Math.sin(f * Math.PI) };
   }
   function renderShot(size = 1060, quality = 0.86) {
     renderer.render(scene, cam);
@@ -432,7 +434,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
       return;
     }
     if (now - last < frameInterval - 1.2 && previousSize) return;
-    const dt = Math.max(0, Math.min(0.066, (now - last) / 1000));
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.066, elapsed);
     last = now;
     const oldSize = previousSize;
     resize();
@@ -447,7 +450,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
         press: actionDown,
       };
       if (!paused) wake = game.frame(dt, time, input);
-    } else if (trip) wake = sail(paused ? 0 : dt);
+    } else if (trip) wake = sail(paused ? 0 : Math.min(0.5, elapsed));
     else {
       if (!paused) manual(dt);
       follow();
@@ -462,6 +465,13 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
       book: world.art,
       wake,
     });
+    if (!paused)
+      world.sky.show.frame(
+        time,
+        cam,
+        sun.night > 0.45 && !['reef', 'shark'].includes(game?.start.id) && !game?.chimeShow,
+        audio
+      );
     world.set.update(time, focus, trip ? 'ferry' : game?.start.id);
     world.hosts(time, focus, game?.start.id);
     if (sun.clock !== lightTime) {

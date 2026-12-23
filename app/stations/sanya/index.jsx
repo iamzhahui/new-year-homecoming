@@ -27,15 +27,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { BY_ID, REGIONS, TIMES, transfers } from './atlas.mjs';
-import {
-  JOURNAL_KEY,
-  PREF_KEY,
-  loadLocal,
-  persist,
-  readJournal,
-  readSettings,
-  record,
-} from './journal.mjs';
+import { JOURNAL_KEY, PREF_KEY, loadLocal, persist, readJournal, readSettings, record } from './journal.mjs';
 import Map from './Map.jsx';
 import { JOURNEYS, advance, destination } from './journeys.mjs';
 import { Souvenir, Album, Pastime, Print } from './Keepsakes.jsx';
@@ -128,7 +120,7 @@ function Guide({ p, tr, launch, book, close, complete, api, open }) {
   const steady = ['drop', 'funnel', 'race', 'river'].includes(p.id);
   const two = p.id === 'race' || p.id === 'funnel';
   const options = ferry
-    ? ['直航 · 约 10 秒|Direct · 10s', '观光 · 23 秒|Scenic · 23s']
+    ? ['直航 · 约 48 秒|Direct · 48s', '观光 · 约 85 秒|Scenic · 85s']
     : p.id === 'surf'
       ? ['外线 · 缓弯|Outer · wide', '内线 · 急弯|Inner · tight']
       : p.id === 'veranda'
@@ -434,6 +426,46 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
       />
       {(!ready || state.loading || error) && (
         <div className="sy-loading" role="status">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1200 700"
+            preserveAspectRatio="xMidYMid slice"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: -1 }}
+          >
+            <defs>
+              <path
+                id="sy-frond"
+                d="M0 0 Q89 -88 212 25 Q169 2 147 4 L154 17 L128 4 L136 21 L104 1 L110 18 L87 4 L91 19 L64 4 L69 16 L40 4Z"
+              />
+            </defs>
+            <path
+              fill="#16465c"
+              d="M0 389 Q135 269 222 357 L295 347 439 398H0 M870 399L1000 361 1060 372 1200 320V399"
+            />
+            <path fill="#092f38" d="M0 700V534Q211 515 364 635L780 700 M867 464h113l-24 14h-66Z" />
+            <path fill="#ffe5be" d="M926 457V334L879 457ZM931 361V457H970Z" />
+            {Array.from({ length: 26 }, (_, i) => (
+              <path
+                key={i}
+                stroke="#ffd6a0"
+                strokeWidth="2"
+                opacity=".49"
+                d={`M${780 + Math.sin(i * 7) * 34} ${406 + i * 5}h${60 + Math.cos(i) * 43}`}
+              />
+            ))}
+            {[0, 1].map((i) => (
+              <g
+                key={i}
+                fill="#052e35"
+                transform={i ? 'translate(1055 86) scale(-.94 .94)' : 'translate(230 167) scale(1.42)'}
+              >
+                <path d="M0 0Q-115 156 -94 660H-159Q-129 111 -8 -4Z" />
+                {[-162, -124, -82, -43, -12, 17, 54, 126, 163].map((a) => (
+                  <use key={a} href="#sy-frond" transform={`rotate(${a})`} />
+                ))}
+              </g>
+            ))}
+          </svg>
           <Waves size={44} />
           <strong>{tr(error || '风从海上来|A breeze across the sea')}</strong>
           {!error ? (

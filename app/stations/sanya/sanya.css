@@ -201,7 +201,11 @@
 .sy-root .sy-loading {
   position: absolute;
   inset: 0;
-  background: radial-gradient(at 15% 10%, #368d88, transparent 72%), #064e59;
+  background:
+    linear-gradient(#051d4433, #07213477),
+    radial-gradient(circle at 68% 53%, #fffecf 0 4%, #ffca8066 4.3%, transparent 28%),
+    linear-gradient(#174966, #ef9481 57%, #06717a 57%, #1ab5ae 84%, #eed9ad);
+  text-shadow: 0 2px 10px #072337;
   display: flex;
   flex-flow: column;
   align-items: center;

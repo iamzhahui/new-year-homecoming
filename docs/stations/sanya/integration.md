@@ -41,8 +41,8 @@
 
 - 独立入口是 [page.jsx](../../../app/stations/sanya/page.jsx)，[index.jsx](../../../app/stations/sanya/index.jsx) 导出 `Sanya`。集成方在选择三亚站时按需引入组件，并传入 `en`、`still`、`low`、`mute` 初值以及 `onMute(boolean)`、`close()` 回调。离开时卸载组件会终止渲染、事件监听和声音。样式限定在 `.sy-root` 下，资源为 `/places/sanya/bay-kit.bin`。
 - 分区数据和可走范围在 [atlas.mjs](../../../app/stations/sanya/atlas.mjs)，主题路线在 [journeys.mjs](../../../app/stations/sanya/journeys.mjs)。同一份路径用于地图和自动带路。建筑与环境按分区生成，水世界、西行两站、海上项目和窗景按需加载。预览需要支持 WebGL 2、原生 dialog 和 DecompressionStream 的现代浏览器。
-- 复用 [bay-kit.blend](../../../art/south/sanya/bay-kit.blend) 里的八组可编辑模型。若已经在 Blender 修改并保存源件，在本站根目录运行 `"/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --python scripts/stations/sanya/kit.py -- --export-only`，只重新导出资源。去掉 `--export-only` 会从脚本重新生成并覆盖源件。地形、木屋、滑道、海底和角色由本站的 Three.js 模块生成。
-- 本次保留旧版漫游的 `main.bin`、`main.blend`、`walk.json`，未修改九站公共入口、共享场景、部署配置或其他站。根目录 8796 试玩仍展示原集成版本。公共入口切换、统一背包、回家客厅和跨设备联机需要统一集成方处理。需要打通客厅时，可读取本站 [journal.mjs](../../../app/stations/sanya/journal.mjs) 的 `readJournal` 返回值，复用 `stamp`、`card`、`cut`、`tune`、`dessert` 和图鉴数据。跨来源时需另行约定导入机制。
+- 复用 [bay-kit.blend](../../../art/south/sanya/bay-kit.blend) 里的十二组可编辑模型。若已经在 Blender 修改并保存源件，在本站根目录运行 `"/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --python scripts/stations/sanya/kit.py -- --export-only`，只重新导出资源。去掉 `--export-only` 会从脚本重新生成并覆盖源件。地形、木屋、滑道、海底和角色由本站的 Three.js 模块生成。
+- 本次保留旧版漫游的 `main.bin`、`main.blend`、`walk.json`，未修改九站公共入口、共享场景、部署配置或其他站。8796 的版本和发布状态以统一集成为准。公共入口切换、统一背包、回家客厅和跨设备联机需要统一集成方处理。需要打通客厅时，可读取本站 [journal.mjs](../../../app/stations/sanya/journal.mjs) 的 `readJournal` 返回值，复用 `stamp`、`card`、`cut`、`tune`、`dessert` 和图鉴数据。跨来源时需另行约定导入机制。
 - 开发时用 `node --test tests/stations/sanya/experience.test.mjs` 做本站检查，用 `node scripts/stations/sanya/preview.mjs --check` 验证单站编译。测试直接解析美术模型，组装 Three.js 场景，走路径并运行玩法。测试中的二维文字绘图表面是替身，不能替代浏览器画面验收。完成本地分支检查后，集成方仍需在完整版本运行项目根说明要求的全部测试和构建。
 
 ## 参考与创作边界
@@ -53,3 +53,12 @@
 - 园内项目参考[亚特兰蒂斯滑道与设施](https://www.atlantissanya.cn/marine-and-waterpark/slides-and-rides)及[水世界介绍](https://www.atlantissanya.cn/marine-and-waterpark/aquaventure-waterpark)。游戏独立安排设施位置和坡度，未复现实地平面图或运营规则。
 - 图鉴参考三亚市政府的[船型鱼礁资料](https://www.sanya.gov.cn/sanyasite/syyw/202508/3b6012fd3eb048cba97a685e47ee38b6.shtml)、三亚旅文部门的[鱼群景观资料](https://lwj.sanya.gov.cn/wljsite/gqdt/202604/1aacb93efeb84b79b5483232a0cc3e0b.shtml)、[海南日报的小丑鱼资料](https://news.hndaily.cn/h5/html5/2026-08/02/content_58464_19754682.htm)及[海南林业部门的珊瑚资料](https://lyj.hainan.gov.cn/lyjs/slzygl/202606/t20260608_4089274.html)。
 - 海湾摊位取材于[三亚清补凉](https://www.visitsanya.com/zh/24282.html?language=chinese_traditional)。天涯海角和崖州的节日布景取材于[天涯海角往年新春活动](https://www.visitsanya.com/zh/event/24640.html)、[崖州往年年市](https://www.visitsanya.com/zh/event/24267.html)和[三亚历史沿革](https://www.sanya.gov.cn/sanyasite/lsyg/202605/d04d26b08ca944e985fab74f1d289e62.shtml)。节日安排不代表现实景区未来日程。
+
+## 海湾与珊瑚花园更新
+
+发布资产授权：三亚站自制。十二组模型及顶点色由本站原创脚本 scripts/stations/sanya/kit.py 建模，在 Blender 内保存 bay-kit.blend 并导出 bay-kit.bin。海葵、小丑鱼、礁石、海湾建筑、入场矢量插画、烟花与 Web Audio 音效均由本站原创代码生成。依据项目委托创作及用户对本站交付的授权，可随本项目公开分发源件和运行资源。参考 PDF 和截图只用于观察效果，未包含其素材或其他游戏资产。
+
+- 单站组件参数、地址与存档格式保持不变。集成时请同步更新脚本和同名 bay-kit.bin 并清理该资源旧缓存。海棠湾已向西移 160 个场景单位，分区边界与地图坐标以 atlas.mjs 为准。直航约 48 秒，观光约 85 秒，仍可手动靠岸。
+- 夜间漫游与航渡自动播放烟花。切换灯夜可直接看，第一次点击或按键后才可播放声音。静音和环境声控制生效，潜水和风铃独奏时停止公共烟花。
+- 已确认单站 21 项测试、编译和 ESLint 通过。浏览器核验了横竖屏海湾、夜间花火及水面反光、跟船镜头和海底摄影画面。音效调度以模拟音频节点测试，实际扬声器听感和移动设备性能待实机验收。
+- 本次覆盖本站加载页和进站实景。若公共选站界面另有三亚封面，请统一集成方同步选取新版码头视角。公共入口、全量回归和线上状态由点点核验。

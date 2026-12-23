@@ -6,82 +6,113 @@ import { fish } from './journal.mjs';
 function coralGarden(art) {
   const rng = random(482),
     { instance, ball, beam } = art;
-  // A branching colony, a whorl of plates and a carmine anemone form
-  // separate silhouettes in the beam of the diver's camera.
-  function branch(x, y, z, r, depth, c) {
-    const end = [x + r * (rng() - 0.5) * 1.39, y + r * (0.73 + rng() * 0.59), z + r * (rng() - 0.5) * 1.37];
-    beam(c, [x, y, z], end, r * 0.158);
-    if (!depth) {
-      ball(0xffedaa, ...end, r * 0.22, r * 0.23, r * 0.23);
-      return;
-    }
-    for (let i = 0; i < 3; i++) branch(...end, r * (0.51 + rng() * 0.23), depth - 1, c);
+  // Layer the reef ledges around the clear swimming and camera corridor.
+  const rock = new T.IcosahedronGeometry(1, art.low ? 3 : 6);
+  const pos = rock.attributes.position;
+  const colors = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const fold = Math.sin(x * 9 + z) * Math.cos(y * 12 + z * 4) * 0.096 + 0.06 * Math.sin(z * 15 + y);
+    const r = 1 + fold;
+    pos.setXYZ(i, x * r, y * r, z * r);
+    new T.Color(0x36757a)
+      .lerp(new T.Color(0xe5cb89), clamp(0.28 + y * 0.41 + fold * 2 + rng() * 0.18))
+      .toArray(colors, i * 3);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = i * 2.4;
-    branch(2.31 + Math.cos(a) * 0.52, 0.11, -3 + Math.sin(a) * 0.47, 0.51, 3, i % 2 ? 0xff4935 : 0xff8b38);
+  rock.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  rock.computeVertexNormals();
+  art.shapes.Ledge = rock;
+  for (let j = 0; j < 3; j++) {
+    const a = j * 2.4;
+    art.prop('Acropora', 2.31 + 0.53 * Math.cos(a), 0.14, -3 + 0.45 * Math.sin(a), 1.03 + 0.17 * j, a);
   }
-  for (let i = 0; i < 85; i++) {
+  instance('Ledge', 0xffffff, 2.31, -0.19, -3, 1.84, 0.59, 1.45);
+  art.shade(2.31, 0.15, -3, 2.6, 2);
+  instance('Ledge', 0xffffff, -2.89, -0.15, -2, 1.41, 0.67, 1.06);
+  const tendril = new T.TubeGeometry(
+    new T.CatmullRomCurve3(
+      [
+        [0, 0, 0],
+        [0.12, 0.36, 0.07],
+        [0.05, 0.74, 0.16],
+        [0.33, 1, 0.14],
+      ].map((p) => new T.Vector3(...p))
+    ),
+    14,
+    0.047,
+    7,
+    false
+  );
+  art.shapes.Tendril = tendril;
+  for (let i = 0; i < 188; i++) {
     const a = i * 2.4,
-      r = Math.sqrt(i / 85);
+      r = 0.89 * Math.sqrt(i / 188);
     const x = -2.89 + r * Math.cos(a),
-      z = -2 + r * Math.sin(a);
-    const tip = [x + 0.16 * Math.sin(a), 0.57 + rng() * 0.47, z + 0.13 * Math.cos(a)];
-    beam(0xdb6550, [x, 0.05, z], tip, 0.043);
-    ball(0xffce7c, ...tip, 0.068, 0.092, 0.068);
-  }
-  for (let i = 0; i < (art.low ? 130 : 235); i++) {
-    const x = rng() * 32 - 16,
-      z = 6 - rng() * 33;
-    if (Math.abs(x) < 5 && z > -15) continue;
-    const a = rng() * TAU,
-      r = 0.32 + rng() * 1.85;
-    instance(
-      'pebble',
-      i % 2 === 0 ? 0x297974 : 0x437784,
-      x,
-      0.05,
-      z,
-      r,
-      r * (0.28 + rng() * 0.43),
-      r * 0.93,
-      a,
-      0.24,
-      a
+      z = -2 + r * Math.sin(a),
+      h = 0.47 + rng() * 0.43;
+    const scale = 0.54 + rng() * 0.47;
+    instance('Tendril', i % 3 ? 0xca427a : 0xff7552, x, 0.27, z, scale, h, scale, -a);
+    ball(
+      i % 3 ? 0xffbb9d : 0xffdb73,
+      x + scale * (0.33 * Math.cos(a) - 0.14 * Math.sin(a)),
+      0.27 + h,
+      z + scale * (0.33 * Math.sin(a) + 0.14 * Math.cos(a)),
+      0.045,
+      0.071,
+      0.045
     );
-    if (i % 7 === 0) branch(x, 0.42 * r, z, 0.64, 2, i % 2 ? 0xeda234 : 0xd72e42);
-    if (i % 4 === 0) {
-      for (let j = 0; j < 5; j++)
-        ball(
-          i % 3 ? 0xd8af5f : 0x6dd49c,
-          x + 0.29 * Math.sin(j),
-          r * 0.38 + 0.15 * j,
-          z + 0.22 * Math.cos(j),
-          0.68 - j * 0.052,
-          0.084,
-          0.47 - j * 0.02,
-          j * 0.93,
-          0.18,
-          0.085
-        );
-    } else
-      for (let k = 0; k < 5; k++) {
-        const ox = x + 0.27 * Math.cos(k * 2.4),
-          oz = z + 0.27 * Math.sin(k * 2.4);
+  }
+  for (let i = 0; i < (art.low ? 108 : 189); i++) {
+    const x = rng() * 42 - 21,
+      z = 5 - rng() * 31;
+    if (Math.abs(x) < 5.35 && z > -14) continue;
+    const a = rng() * TAU,
+      r = 0.5 + rng() * 1.85;
+    const h = r * (0.37 + 0.47 * rng()) + Math.max(0, -z - 13) * 0.24;
+    instance('Ledge', 0xffffff, x, -0.28, z, r, h, r * 0.93, a);
+    if (i % 2 === 0) {
+      const branch = i % 10 === 0;
+      instance(
+        branch ? 'Acropora' : 'Montipora',
+        [0xfffcef, 0xfa72da, 0x90ffce, 0xffb545][(i / 2) % 4],
+        x,
+        h * 0.86 - 0.39,
+        z,
+        r * 0.72,
+        r * 0.69,
+        r * 0.72,
+        a
+      );
+    }
+    if (i % 3 === 0)
+      for (let k = 0; k < 9; k++) {
+        const b = k * 2.4;
         instance(
           'cone',
           k % 2 ? 0x38b891 : 0x249873,
-          ox,
-          0.44,
-          oz,
-          0.088,
-          0.8 + rng(),
-          0.08,
+          x + r * Math.cos(b),
+          0.32,
+          z + r * Math.sin(b),
+          0.049,
+          0.6 + rng(),
+          0.12,
           a,
           0.61 * rng(),
           rng() - 0.5
         );
       }
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = (i % 2 ? 1 : -1) * (4.4 + rng() * 1.5),
+      z = 2 - i * 1.22;
+    instance('Ledge', 0xffffff, x, -0.22, z, 1.06, 0.62, 0.89, i);
+    art.prop(i % 4 === 0 ? 'Acropora' : 'Montipora', x, 0.02, z, 0.78 + rng() * 0.52, i);
+  }
+  for (let i = 0; i < 580; i++) {
+    const r = 0.015 + rng() ** 4 * 0.19;
+    ball(i % 2 ? 0x518987 : 0xe2c090, rng() * 17 - 8.5, 0.013, 4 - rng() * 16, r, r * 0.48, r * 0.77, i);
   }
   // Slatted, open boat-shaped habitat, with gaps for the small shoal.
   for (const s of [-1, 1]) {
@@ -95,7 +126,7 @@ function coralGarden(art) {
           const nz = -10 + s * (0.27 + Math.sin((Math.PI * (k + 1)) / 8) * 0.92);
           beam(0x4f7776, [x, 0.7 + j * 0.81, z], [x + 0.63, 0.7 + j * 0.81, nz], 0.108);
         }
-      if (k % 3 === 1) branch(x, 1.43, z, 0.27, 1, 0xeb774f);
+      if (k % 3 === 1) art.prop('Acropora', x, 1.45, z, 0.39, k);
     }
   }
   for (let k = 0; k < 8; k++)
@@ -104,8 +135,8 @@ function coralGarden(art) {
   beam(0x72694e, [-5, 2.37, -10], [-3, 2.37, -10], 0.074);
 }
 
-function shoal(root, low) {
-  const sphere = new T.SphereGeometry(1, 18, 11);
+function shoal(root, low, kit) {
+  const sphere = new T.SphereGeometry(1, 28, 19);
   const orange = new T.MeshStandardMaterial({ color: 0xf44718, roughness: 0.39, emissive: 0x5c1304 });
   const ivory = new T.MeshLambertMaterial({ color: 0xffefce });
   const black = new T.MeshLambertMaterial({ color: 0x24152a });
@@ -116,37 +147,40 @@ function shoal(root, low) {
     o.rotation.z = rz;
     return o;
   };
-  oval(clown, black, -0.1, 0, 0, 0.62, 0.353, 0.153);
-  oval(clown, orange, 0, 0, 0, 0.646, 0.35, 0.186);
-  oval(clown, orange, -0.12, 0.26, 0, 0.36, 0.16, 0.05, -0.13);
-  oval(clown, black, 0.212, 0, 0, 0.128, 0.356, 0.199);
-  oval(clown, ivory, 0.222, 0, 0, 0.086, 0.35, 0.204);
+  // Pigment bands follow the tapered body rather than overlapping discs.
+  const body = new T.SphereGeometry(1, 192, 96),
+    pigment = [];
+  for (let i = 0; i < body.attributes.position.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(body.attributes.position, i);
+    const u = v.x + 0.066 * Math.cos(v.y * 4) * Math.max(0, -v.x);
+    const d = Math.min(Math.abs(u - 0.34), Math.abs(u + 0.28) * 0.74, Math.abs(u + 0.79) * 1.55);
+    new T.Color(0xfff9df)
+      .lerp(new T.Color(0x190f25), clamp((d - 0.078) * 38))
+      .lerp(new T.Color(0xff590a), clamp((d - 0.129) * 36))
+      .multiplyScalar(0.92 + 0.14 * v.y)
+      .toArray(pigment, i * 3);
+    body.attributes.position.setXYZ(i, 0.67 * v.x, 0.35 * v.y * (1 + 0.26 * v.x), 0.188 * v.z);
+  }
+  body.setAttribute('color', new T.Float32BufferAttribute(pigment, 3));
+  body.computeVertexNormals();
+  mesh(clown, body, new T.MeshPhongMaterial({ vertexColors: true, shininess: 34 }));
+  oval(clown, black, -0.109, 0.264, 0, 0.385, 0.16, 0.035, 0.1);
+  oval(clown, orange, -0.11, 0.258, 0, 0.357, 0.14, 0.04, 0.1);
   const tail = group(clown, -0.48, 0, 0);
+  oval(tail, black, -0.213, 0.041, 0, 0.231, 0.245, 0.042, 0.72);
   oval(tail, orange, -0.21, 0.041, 0, 0.204, 0.225, 0.046, 0.72);
   for (const s of [-1, 1]) {
     oval(clown, ivory, 0.453, 0.069, s * 0.136, 0.069, 0.069, 0.024);
     oval(clown, black, 0.468, 0.069, s * 0.156, 0.047, 0.051, 0.023);
+    oval(clown, ivory, 0.483, 0.089, s * 0.179, 0.015, 0.015, 0.009);
     oval(clown, orange, -0.089, -0.053, s * 0.18, 0.22, 0.102, 0.063, 0.61);
     oval(clown, black, -0.16, -0.228, s * 0.045, 0.24, 0.088, 0.095, 0.19);
   }
-  const fishMesh = new T.BufferGeometry();
-  const vertices = [
-    [0.42, 0, 0],
-    [0, 0.115, 0],
-    [0, -0.092, 0],
-    [-0.32, 0, 0],
-    [0, 0.01, 0.096],
-    [0, 0.01, -0.092],
-    [-0.46, 0.138, 0],
-    [-0.46, -0.125, 0],
-  ];
-  fishMesh.setAttribute('position', new T.Float32BufferAttribute(vertices.flat(), 3));
-  fishMesh.setIndex([0, 1, 4, 0, 4, 2, 3, 4, 1, 3, 2, 4, 0, 5, 1, 0, 2, 5, 3, 1, 5, 3, 5, 2, 3, 6, 7]);
-  fishMesh.computeVertexNormals();
+  const fishMesh = kit.Silverjack;
   const count = low ? 89 : 172;
   const school = new T.InstancedMesh(
     fishMesh,
-    new T.MeshPhongMaterial({ color: 0xe4fffc, shininess: 72, side: T.DoubleSide, emissive: 0x285c63 }),
+    new T.MeshPhongMaterial({ vertexColors: true, shininess: 72, side: T.DoubleSide, emissive: 0x102731 }),
     count
   );
   school.frustumCulled = false;
@@ -173,11 +207,7 @@ function shoal(root, low) {
           lead.y + 0.58 * r * Math.sin(a * 2 + i * 0.014),
           lead.z + Math.sin(a) * r * 1.44
         );
-        dummy.rotation.set(
-          0.01,
-          Math.PI + a - Math.PI / 2 + 0.18 * Math.cos(t * 9 + i),
-          0.21 * Math.cos(a)
-        );
+        dummy.rotation.set(0.01, Math.PI + a - Math.PI / 2 + 0.18 * Math.cos(t * 9 + i), 0.21 * Math.cos(a));
         dummy.scale.setScalar(0.54 + (i % 9) / 15);
         dummy.updateMatrix();
         school.setMatrixAt(i, dummy.matrix);
@@ -201,24 +231,64 @@ function lagoon(root, low) {
       }`,
     fragmentShader: `varying vec2 spot; uniform float at;
       void main(){
-        vec2 v=spot*3.;
+        vec2 v=spot*5.+.55*sin(spot.yx*3.1);
+        float grain=fract(sin(dot(floor(spot*189.),vec2(25.31,57.53)))*42753.);
+        float ripple=sin(spot.x*9.+sin(spot.y*3.1)+.4*sin(spot.y*5.));
         float shimmer=0.;
         for(int i=0;i<4;i++){
           v+=vec2(cos(v.y*.96+at*.5), sin(v.x+at*.42));
           shimmer+=abs(cos(v.x+v.y));
         }
         float caustic=1.-smoothstep(.22,1.07,shimmer*.45);
-        vec3 sand=vec3(.14,.52,.48)+vec3(.44,.51,.37)*caustic;
+        float shadow=min(length(spot-vec2(-2.89,-2.)),length(spot-vec2(2.31,-3.)));
+        float ao=(.23+.77*smoothstep(.61,2.27,shadow))*(1.-.62*smoothstep(3.5,6.,abs(spot.x)));
+        float light=pow(max(0.,1.-abs(sin(v.x*.68+v.y*.39))),9.);
+        vec3 sand=vec3(.17,.39,.33)*(.78+.21*grain+.12*ripple)+vec3(.23,.43,.32)*(.38*caustic*caustic+.56*light);
+        sand*=ao;
         float d=distance(cameraPosition,vec3(spot.x,0.,spot.y));
         gl_FragColor=vec4(mix(sand,vec3(.007,.105,.18),smoothstep(3.,24.,d)),1.);
         #include <colorspace_fragment>
       }`,
   });
   mesh(root, new T.PlaneGeometry(80, 80, 80, 80).rotateX(-Math.PI / 2), sand);
-  const beams = new T.MeshBasicMaterial({
-    color: 0x79eeff,
+  // Moving surface highlights continue from the sandy bed over reef and fish.
+  root.traverse((o) => {
+    const mat = o.material;
+    if (!mat || !(mat.isMeshLambertMaterial || mat.isMeshPhongMaterial)) return;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.at = uniforms.at;
+      shader.vertexShader =
+        'varying vec3 reefPos;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+        vec4 rp=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          rp=instanceMatrix*rp;
+        #endif
+        reefPos=(modelMatrix*rp).xyz;`
+        );
+      shader.fragmentShader =
+        'uniform float at; varying vec3 reefPos;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        vec2 p=(reefPos.xz+reefPos.y*vec2(.46,.33))*6.;
+        p+=sin(p.yx*.81+at*.63)+.6*cos(p*.58-at*.79);
+        float flare=pow(1.-abs(sin(p.x+p.y*.63)),10.);
+        outgoingLight*=.97+.54*flare+.13*sin(p.y*.65);
+        #include <opaque_fragment>`
+        );
+    };
+  });
+  const beams = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v;uniform float at;
+    void main(){float a=sin(v.x*3.14159);float b=.66+.34*cos(v.x*36.+at*.52);
+    gl_FragColor=vec4(.45,.92,1.,.105*a*a*b*smoothstep(.21,.69,v.y));}`,
     transparent: true,
-    opacity: 0.045,
+
     blending: T.AdditiveBlending,
     depthWrite: false,
   });
@@ -268,7 +338,7 @@ export function dive({ root, world, scene, cam, kit, options, update, focus, aud
   const art = workshop(root, 'reef', kit, world.art.low);
   coralGarden(art);
   art.finish();
-  const school = shoal(root, art.low),
+  const school = shoal(root, art.low, kit),
     motion = lagoon(root, art.low);
   const targets = {
     clown: school.clown,
@@ -281,8 +351,8 @@ export function dive({ root, world, scene, cam, kit, options, update, focus, aud
     photos = {};
   const previousBackground = scene.background;
   world.root.visible = false;
-  scene.background = new T.Color(0x075876);
-  scene.fog = new T.FogExp2(0x086481, 0.072);
+  scene.background = new T.Color(0x053963);
+  scene.fog = new T.FogExp2(0x085379, 0.059);
   let yaw = -0.27,
     pitch = -0.115,
     swim = 0,
@@ -369,13 +439,7 @@ export function dive({ root, world, scene, cam, kit, options, update, focus, aud
       framed = view.z < 1 && Math.hypot(view.x * cam.aspect, view.y) < 0.165 && Math.abs(view.x) < 0.27;
       centeredFor = framed ? centeredFor + dt : 0;
       const arrow =
-        Math.abs(view.x * cam.aspect) > Math.abs(view.y)
-          ? view.x > 0
-            ? '→'
-            : '←'
-          : view.y > 0
-            ? '↑'
-            : '↓';
+        Math.abs(view.x * cam.aspect) > Math.abs(view.y) ? (view.x > 0 ? '→' : '←') : view.y > 0 ? '↑' : '↓';
       const message = framed
         ? hint === 'aim'
           ? '已追上，再拍一次|In focus. Try again.'

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { clamp, random, shore, sunshine, terrain, smooth } from './atlas.mjs';
+import { fireworks } from './fireworks.mjs';
 import { mesh } from './props.mjs';
 
 const color = (v) => new T.Color(v);
@@ -72,14 +73,14 @@ const waterFragment =
   common +
   `
 uniform sampler2D uCoast;
-uniform vec3 uWake;
+uniform vec3 uWake,uBurst,uTint; uniform vec2 uStern;
 uniform float uPark;
 void main(){
   vec2 p=vWorld.xz;
   vec3 look=normalize(cameraPosition-vWorld);
   float farZ=length(cameraPosition.xz-p);
-  float shore=texture2D(uCoast,p/192.+.5).r*44.-36.;
-  if(abs(p.x)>96.||abs(p.y)>96.)shore=-36.;
+  float shore=texture2D(uCoast,vec2((p.x+80.)/352.,p.y/192.)+.5).r*44.-36.;
+  if(abs(p.x+80.)>176.||abs(p.y)>96.)shore=-36.;
   float t=uTime;
   vec2 uv=p*vec2(1.95,3.47);
   float swell=n(p*.39+vec2(-t*.29,t*.12))-.5;
@@ -101,6 +102,10 @@ void main(){
   float alignment=max(0.,dot(reflection,uSun));
   float shine=(1.1*pow(alignment,280.)+1.6*pow(alignment,2100.))*(1.-uDark);
   float glitter=pow(max(0.,dot(reflection,normalize(vec3(-.38,.47,-.82)))),460.)*uDark;
+  vec2 axis=normalize(uBurst.xz-cameraPosition.xz+vec2(.0001));
+  float along=dot(p-cameraPosition.xz,axis);
+  float spread=abs(dot(p-cameraPosition.xz,vec2(-axis.y,axis.x))) / max(1.,along);
+  sea+=uTint*exp(-spread*9.)*smoothstep(0.,.42,rip+.08)*smoothstep(2.,10.,along)*(1.-smoothstep(65.,100.,along));
   sea+=shine*uLight+glitter*vec3(.4,.66,.8);
   sea+=smoothstep(.4,.65,rip)*(.51-.39*uDark);
   float foam=0.;
@@ -112,6 +117,12 @@ void main(){
   }
   vec2 wake=p-uWake.xy;
   foam+=smoothstep(.38,.69,reef+rip)*(1.-smoothstep(.32,2.4,length(wake)))*uWake.z;
+  float aft=-dot(uStern,wake);
+  float flank=abs(dot(wake,vec2(-uStern.y,uStern.x)));
+  float wakeWidth=1.1+aft*.22;
+  float waveTrain=1.-smoothstep(.0,.76,abs(flank-wakeWidth+rip));
+  foam+=smoothstep(0.,1.,aft)*(1.-smoothstep(1.,21.,aft))*uWake.z*
+    (waveTrain+smoothstep(.32,.75,reef+rip)*(1.-smoothstep(.1,wakeWidth+.2,flank)));
   sea=mix(sea,uCloud,min(1.,foam*(.91+wave2)));
   sea=mix(sea,uAir,smoothstep(48.,233.,farZ)*.92);
   gl_FragColor=vec4(sea,1.);
@@ -123,7 +134,7 @@ function coastMap(scene) {
     bytes = new Uint8Array(size * size);
   for (let z = 0; z < size; z++)
     for (let x = 0; x < size; x++) {
-      const east = ((x + 0.5) / size - 0.5) * 192,
+      const east = ((x + 0.5) / size - 0.5) * 352 - 80,
         south = ((z + 0.5) / size - 0.5) * 192;
       let d = shore(scene, east, south);
       if (scene === 'bay') {
@@ -144,11 +155,12 @@ function coastMap(scene) {
 }
 
 export function ground(root, scene, low) {
-  const width = scene === 'bay' ? 144 : 96,
+  const width = scene === 'bay' ? 304 : 96,
     depth = scene === 'bay' ? 110 : 96;
   const geo = new T.PlaneGeometry(width, depth, Math.round(width * (low ? 1.36 : 2)), depth * 2).rotateX(
     -Math.PI / 2
   );
+  if (scene === 'bay') geo.translate(-80, 0, 0);
   const vertices = geo.attributes.position,
     colors = [];
   const sand = color(0xffe1a7),
@@ -170,7 +182,7 @@ export function ground(root, scene, low) {
       .lerp(green, smooth(greenLine - 1, greenLine + 2, d))
       .lerp(moss, smooth(10, 18, d) * (0.7 + 0.21 * Math.sin(x)));
     if (scene === 'bay' && x < 0)
-      c.lerp(sand, 1 - smooth(1.15, 2.18, Math.abs(x + 44 + Math.sin(z * 0.23) * 1.7)));
+      c.lerp(sand, 1 - smooth(1.15, 2.18, Math.abs(x + 204 + Math.sin(z * 0.23) * 1.7)));
     if (scene === 'bay' && x > 38 && z > 0)
       c.lerp(color(0x947864), smooth(0.7, 2, y) * (1 - smooth(2, 4.1, d)));
     if (scene === 'town') c.set(0xb59877);
@@ -205,7 +217,10 @@ export function weather(root, scene, low) {
   Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 0.1, far: 138 });
   sun.shadow.normalBias = 0.025;
   sun.shadow.bias = -0.00028;
+  const show = fireworks(root, low);
   const uniforms = {
+    uBurst: { value: show.reflection },
+    uTint: { value: show.glow },
     uNoise: { value: noiseTexture() },
     uDark: { value: 0 },
     uDay: { value: 1 },
@@ -217,6 +232,7 @@ export function weather(root, scene, low) {
     uShallows: { value: color(0) },
     uDeep: { value: color(0) },
     uLight: { value: color(0) },
+    uStern: { value: new T.Vector2() },
     uWake: { value: new T.Vector3() },
     uCoast: { value: coastMap(scene) },
     uPark: { value: Number(scene === 'park') },
@@ -242,11 +258,11 @@ export function weather(root, scene, low) {
   sky.frustumCulled = false;
   const water = mesh(
     root,
-    new T.PlaneGeometry(510, 510, low ? 130 : 245, low ? 130 : 245).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(710, 570, low ? 130 : 245, low ? 130 : 245).rotateX(-Math.PI / 2),
     mat(waterFragment, true)
   );
   water.castShadow = water.receiveShadow = false;
-  const fog = new T.FogExp2(0xd2ffff, 0.0083);
+  const fog = new T.FogExp2(0xd2ffff, scene === 'bay' ? 0.0053 : 0.0083);
   const lamps = Array.from({ length: low ? 2 : 4 }, () => {
     const l = new T.PointLight(0xff9f47, 0, 6.7, 1.65);
     root.add(l);
@@ -262,6 +278,7 @@ export function weather(root, scene, low) {
   function update({ t, cam, focus, phase, book, wake, clock = Date.now() }) {
     sky.position.copy(cam.position);
     uniforms.uTime.value = t;
+    uniforms.uStern.value.set(wake?.nose || 0, wake?.across || 0);
     if (wake) uniforms.uWake.value.set(wake.x, wake.z, wake.speed);
     else uniforms.uWake.value.z = 0;
     if (!lighting || Math.abs(clock - lastTime) > 10000 || lastPhase !== phase) {
@@ -283,7 +300,8 @@ export function weather(root, scene, low) {
       hemi.groundColor.copy(floor).lerp(moonlit, night);
       hemi.intensity = 1.89 - 0.37 * night;
       sun.intensity = 2.21 + 0.23 * day - 1.12 * night;
-      book.light.emissiveIntensity = 0.24 + night * 2.35;
+      book.light.emissiveIntensity = 0.24 + night * 1.56;
+      if (book.light.userData.halo) book.light.userData.halo.value = night;
       shadowAt.x = 1000;
     }
     const { up, night } = lighting;
@@ -307,5 +325,5 @@ export function weather(root, scene, low) {
     }
     return lighting;
   }
-  return { update, sky, water, sun, hemi, fog, dispose: () => sun.shadow.dispose() };
+  return { show, update, sky, water, sun, hemi, fog, dispose: () => sun.shadow.dispose() };
 }

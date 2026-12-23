@@ -439,6 +439,9 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
   announce();
   const dark = lamp();
   return {
+    get chimeShow() {
+      return playing || afterglow > 0;
+    },
     get phase() {
       return mode();
     },

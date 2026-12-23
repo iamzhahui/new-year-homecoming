@@ -19,11 +19,49 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
     lastLeg = 0,
     push = 0;
   const screen = add("LotusScreen", [-105, -87], 0.84);
-  const paperParts = ["Stem", "Leaf", "Petal"].map((name) => ({
-    key: name.toLowerCase(),
-    piece: screen.getObjectByName("Lotus" + name),
-    height: 0,
-  }));
+  const petals = screen.getObjectByName("LotusPetal");
+  const pot = new T.Mesh(
+    new T.LatheGeometry(
+      [
+        [0, 0],
+        [0.44, 0],
+        [0.46, 0.08],
+        [0.42, 0.13],
+        [0.61, 0.29],
+        [0.63, 0.36],
+        [0.615, 0.39],
+        [0.573, 0.39],
+        [0.57, 0.35],
+        [0, 0.34],
+      ].map(([x, y]) => new T.Vector2(x, y)),
+      64,
+    ),
+    new T.MeshStandardMaterial({ color: 0x519e91, roughness: 0.21 }),
+  );
+  screen.add(pot);
+  for (const [r, y] of [
+    [0.62, 0.38],
+    [0.53, 0.222],
+    [0.445, 0.08],
+  ]) {
+    const rim = new T.Mesh(
+      new T.TorusGeometry(r, 0.012, 8, 64),
+      new T.MeshStandardMaterial({ color: 0xe9b658, metalness: 0.42 }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = y;
+    screen.add(rim);
+  }
+  for (const [x, z, s] of [
+    [-92, -72, 0.75],
+    [-91, -71, 0.94],
+    [-91, -73, 0.56],
+    [-90, -72, 0.52],
+    [-89, -71, 0.82],
+    [-92, -70, 0.68],
+  ]) {
+    add("LotusScreen", [x, z], -0.16, x, s);
+  }
   const tag = add("SilkLamp", [125, 74], 2.49, 0, 0.72);
   tag.traverse((o) => {
     if (o.isMesh && ["Shade", "Fringe"].includes(o.material.name)) {
@@ -33,8 +71,8 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
     }
   });
   const gold = new T.MeshStandardMaterial({ color: 0xefca72 });
-  const cord = new T.Mesh(new T.CylinderGeometry(0.013, 0.013, 1.81, 10), gold);
-  cord.position.y = 1.39;
+  const cord = new T.Mesh(new T.CylinderGeometry(0.013, 0.013, 1.04, 10), gold);
+  cord.position.y = 1.0;
   tag.add(cord);
   const paper = document.createElement("canvas");
   paper.width = 192;
@@ -59,8 +97,6 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
   strip.position.set(0, -1.174, 0.02);
   tag.add(strip);
   const lane = spans[12];
-  add("FestivalSpan", lane.point(10), 0.78, lane.angle);
-  for (const side of [-1, 1]) add("Willow", lane.point(14, side * 4.26), 0.78, 0.68 + side, 0.96);
   api.retryDragon = () => {
     if (!failed) return false;
     request = null;
@@ -115,26 +151,23 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
     if (dragon) dragon.visible = false;
     screen.visible =
       id === "lotus-garden" || Math.hypot(cam.position.x + 105, cam.position.z + 87) < 68;
-    if (screen.visible) {
-      for (const item of paperParts) {
-        const place =
-          id === "lotus-garden" ? v.paper?.includes(item.key) : api.seals?.includes("lotus-garden");
-        item.height = place
-          ? Math.min(1, item.height + (snap || still || id !== "lotus-garden" ? 1 : dt * 3.2))
-          : 0;
-        item.piece.visible = !!place;
-        const w = 1 - T.MathUtils.smoothstep(item.height, 0, 1);
-        item.piece.position.z = 0.75 * w;
-        item.piece.position.y = 0.29 * w;
-        item.piece.rotation.z = -0.19 * w;
-      }
-    }
+    const bloom = still ? 1 : T.MathUtils.smoothstep(t - (api.bloom ?? -9), 0, 1.7);
+    petals.scale.x = petals.scale.z = 0.42 + 0.58 * bloom;
+    petals.rotation.order = "XYZ";
+    petals.rotation.x = 0.66;
+    petals.rotation.y = bloom * 0.26;
     if (id !== "dragon" && failed) {
       failed = false;
       request = null;
     }
-    tag.visible = false;
-    let fov = 65;
+    tag.visible = !!api.ribbon;
+    if (tag.visible) {
+      const [x, z] = api.ribbon;
+      tag.position.set(x, api.ribbon[3], z);
+      tag.rotation.y = api.ribbon[2];
+      tag.rotation.z = still ? 0 : Math.sin(t * 2.8) * 0.085;
+    }
+    let fov = !id && api.focusUntil > t ? 40 : 65;
     const narrow = cam.aspect < 0.85;
     const zoom = (degrees) =>
       Math.min(

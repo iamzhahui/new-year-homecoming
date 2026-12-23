@@ -119,10 +119,10 @@ export function westShore({ add, solid, round, rand }) {
     [-155, -76],
     [-174, -55],
     [-168, -13],
-    [-174, 14],
+    [-174, 11.8],
     [-167, 41],
-    [-162, 61],
-    [-157, 80],
+    [-165.8, 61.2],
+    [-158.92, 80],
   ])
     add("Beacon", [x, z], 0.76, 0, 0.9);
   // Guo Garden. The gate faces west. Its open circle frames garden, plum and lake.
@@ -176,11 +176,10 @@ export function westShore({ add, solid, round, rand }) {
   ])
     add("Plum", [x, z], 0.762, rand() * 6, 0.93);
   for (const [x, z] of [
-    [-195, 7],
-    [-195, 11],
-    [-178, 16.33],
-    [-162, 56.13],
-    [-160, 54.3],
+    [-196, 6.46],
+    [-196, 11.52],
+    [-178, 17.43],
+    [-157, 56.66],
   ])
     add("Beacon", [x, z], 0.72, -0.17, 0.74);
   for (let i = 0; i < 58; i++) {

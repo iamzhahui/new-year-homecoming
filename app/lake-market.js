@@ -60,7 +60,7 @@ export function market({ add, solid, scene, labels, skiff, api }) {
         couplets[+(s > 0)],
         x + s * 1.6,
         2.38,
-        z + 3.344,
+        z + 3.59,
         0.28,
         2.24,
         "#a72316",
@@ -184,7 +184,7 @@ export function market({ add, solid, scene, labels, skiff, api }) {
     const localLamp = api.keepsakes?.lamp;
     const candidate = order?.id === 1 ? order.choice : localLamp || defaultLamp;
     const design = api.activity?.design || localLamp || defaultLamp;
-    const lit = api.activity?.id === "three-pools" ? api.activity.lamp : !!localLamp;
+    const lit = api.activity?.id === "three-pools" ? api.activity.lamp : !!localLamp || !!api.lit;
     rail.visible = pole.visible = bow.lamp.visible = lit;
     bow.style(design, night);
     lampLight.intensity = lit && skiff.visible && night ? 3 : 0;

@@ -51,10 +51,12 @@ export function surfaces() {
           `
  #include <color_fragment>
  vec3 xyz=surfacePosition/${size.toFixed(2)};
+ ${kind === "Bark" ? "xyz*=vec3(5.7,.99,5.7);xyz.xz+=vec2(.089*sin(13.*xyz.y+xyz.z),.08*cos(17.*xyz.y+xyz.x));" : ""}
  vec3 w=weight/max(.001,dot(weight,vec3(1.)));
  vec3 photo=texture2D(surfaceTex,xyz.yz).rgb*w.x+texture2D(surfaceTex,xyz.xz).rgb*w.y+texture2D(surfaceTex,xyz.xy).rgb*w.z;
  ${terrain ? "if(diffuseColor.g>diffuseColor.r*1.03)photo=texture2D(shoreTex,xyz.xz*.42).rgb;" : ""}
  float luminance=dot(photo,vec3(.28,.56,.16));
+ ${kind === "Bark" ? "diffuseColor.rgb*=.72+.72*smoothstep(.27,.52,luminance);" : ""}
  diffuseColor.rgb*=clamp(vec3(.96)+${factor.toFixed(2)}*(mix(vec3(luminance),photo,.26)-.48),.4,1.43);
  `,
         );

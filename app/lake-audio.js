@@ -96,5 +96,52 @@ export function groundSounds(api, signal) {
     tone(now + 0.153, 0.174, 2140, 1780, 0.017);
     tone(now + 0.385, 0.232, 1490, 2025, 0.013);
   }
-  return { step, drums, bird, hush };
+  const played = new Map();
+  function cue(kind) {
+    open();
+    if (!master || !noise || api.mute || document.hidden) return;
+    const t = ctx.currentTime;
+    if (t - (played.get(kind) ?? -10) < 0.46) return;
+    played.set(kind, t);
+    if (kind === "bell") {
+      [110, 110.8, 221, 298, 415, 579, 791, 991].forEach((f, i) =>
+        tone(t + 0.13, 7 - i * 0.72, f * 1.002, f, 0.15 / (1 + 0.55 * i)),
+      );
+      brush(t + 0.12, 360, 0.14);
+    } else if (kind === "crackle") {
+      for (let j = 0; j < 16; j++) {
+        const at = t + 0.15 * j + 0.07 * Math.random();
+        brush(at, 2100 + Math.random() * 2800, 0.26);
+        tone(at, 0.145, 280, 63, 0.108);
+      }
+    } else if (kind === "ink") {
+      for (let j = 0; j < 10; j++) brush(t + j * 0.24, 800 + (j % 3) * 315, 0.19);
+    } else if (kind === "cat") {
+      tone(t, 0.16, 580, 876, 0.071);
+      tone(t + 0.116, 0.47, 878, 409, 0.08);
+    } else if (kind === "boom") {
+      tone(t, 0.96, 133, 36, 0.085);
+      for (let j = 0; j < 6; j++) brush(t + 0.062 * j, 420 + j * 316, 0.15 / (1 + j));
+    } else if (kind === "dance") {
+      drums();
+      for (let j = 0; j < 6; j++) {
+        tone(t + 0.49 * j, 0.36, 232, 81, 0.094);
+        brush(t + 0.49 * j + 0.27, 3910, 0.12);
+      }
+    } else if (kind === "warble") {
+      nextBird = 0;
+      bird(performance.now() / 1000);
+    } else {
+      const notes =
+        kind === "zither"
+          ? [294, 440, 494, 587, 659, 587, 494, 440, 392, 294, 392, 494, 587, 880, 988, 1175]
+          : [523, 659, 784];
+      notes.forEach((f, j) => {
+        const at = t + j * 0.184 + 0.23 * Math.floor(j / 5);
+        brush(at, 3400, 0.042);
+        for (let k = 1; k <= 5; k++) tone(at, 2.1 / k, f * k * 1.004, f * k, 0.077 / (k * k));
+      });
+    }
+  }
+  return { step, drums, bird, hush, cue };
 }

@@ -3,7 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { sky, lake, PALETTES } from "./HangzhouView";
 import { westLakePhase, westLakeSolarTimes } from "./hangzhou-scenes.mjs";
 import { surfaces } from "./lake-surfaces";
-import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
+import { festival, bench, pavilions, venues } from "./lake-festival";
+import { fireworks } from "./lake-fireworks";
 import { shores } from "./lakeside";
 import { loadLibrary } from "./lake-library.mjs";
 import { library } from "./lake-instances";
@@ -14,8 +15,9 @@ import { groundSounds } from "./lake-audio";
 import { westShore } from "./lake-west-bank";
 import { westStops, westWalk } from "./lake-west.mjs";
 import { walkers } from "./lake-people";
-import { itinerary, watch, move } from "./lake-journey.mjs";
+import { itinerary, watch, move, sailTo } from "./lake-journey.mjs";
 import {
+  pagoda,
   woodenPath,
   spans,
   dist,
@@ -79,11 +81,20 @@ export async function explore(canvas, api, signal, update, still, low) {
   kit.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = o.receiveShadow = true;
-      if (["Stone", "Wood", "Tile"].includes(o.material.name))
+      if (["Stone", "Wood", "Tile", "Bark"].includes(o.material.name))
         surf.apply(o.material, o.material.name);
       if (o.material.name.startsWith("Glow")) {
         glowing.add(o.material);
-        o.material.emissive.set(o.material.name === "GlowRed" ? 0xff3011 : 0xffab36);
+        o.material.emissive.set(o.material.name === "GlowRed" ? 0xff691e : 0xffab36);
+        if (o.material.name === "GlowRed") {
+          // Thin silk transmits most light at the centre, darkening at grazing angles.
+          o.material.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              "#include <emissivemap_fragment>",
+              "totalEmissiveRadiance *= 0.24 + 1.32 * pow(abs(dot(normal, normalize(vViewPosition))), 2.4);",
+            );
+          };
+        }
       }
       if (o.material.name === "Leaf") o.castShadow = false;
     }
@@ -108,6 +119,15 @@ export async function explore(canvas, api, signal, update, still, low) {
   mountains(scene, surf, foliage);
   const mist = ridgeMist(scene);
   const bridgeAt = (v) => bridges.some((b) => Math.abs(v - b) < 12);
+  const gates = [
+    8,
+    50,
+    119,
+    spans[7].start + 16,
+    spans[8].start + 16,
+    spans[12].start + 16,
+    spans[14].start + 14,
+  ];
   for (const [i, s] of spans.entries()) {
     const bank = i >= 7;
     if (bank) {
@@ -157,32 +177,45 @@ export async function explore(canvas, api, signal, update, still, low) {
         if (Math.hypot(u, w - 136) < 9 || Math.hypot(u - 27, w - 135) < 6) continue;
         if ((i === 0 && u > 92) || (i >= 9 && i <= 11 && u > 24 && u < 77) || (i === 12 && t < 14))
           continue;
-        if (j % 8 === 2 && dist([u, w], [106, -95]) > 6.2) {
-          add(
-            (i + j + (l > 0 ? 1 : 0)) % 3 ? "Willow" : "Plum",
-            [u, w],
-            0.76,
-            rand() * 6,
-            0.84 + rand() * 0.37,
-          );
-        } else if (j % 13 === 1) add("Beacon", [u, w], 0.75, s.angle);
+        if (
+          t < 4 ||
+          t > s.length - 4 ||
+          project([u, w]).d < 4.04 ||
+          gates.some((g) => Math.abs(g - v) < 5.7) ||
+          bridges.some((b) => Math.abs(v - b) < 14)
+        )
+          continue;
+        // One verge slot per column. Keep a clear bay at gates, ramps and berths.
+        if (j % 6 !== 3) continue;
+        if ((Math.floor(j / 6) + i) % 3 === 1) add("Beacon", [u, w], 0.76, s.angle);
+        else add(l > 0 ? "Willow" : "Plum", [u, w], 0.76, rand() * 6, 0.82 + rand() * 0.22);
       }
     }
   }
-  for (const v of [
-    11,
-    44,
-    67,
-    131,
-    144,
-    spans[3].start - 12,
-    spans[7].start + 11,
-    spans[8].start + 15,
-    spans[12].start + 19,
-    spans[14].start + 10,
-  ]) {
+  // Alternate pairs of peach and willow in the clearings between Su bridges.
+  for (let i = 1; i < bridges.length - 1; i++) {
+    const mid = bridges[i] + 15;
+    for (const side of [-1, 1])
+      add(side > 0 ? "Willow" : "Plum", atRoute(mid, side * 4.21), 0.76, i, 0.93);
+  }
+  const suGate = project(locations[2]).v + 6;
+  // Suspend the note from a slim cord strung on the bridge parapets.
+  const axis = project(locations[2]).s;
+  const cordY = height(atRoute(suGate)) + 3.7;
+  for (const side of [-1, 1]) {
+    const [x, z] = atRoute(suGate, side * 3.79);
+    solid(x, cordY - 1.85, z, 0.052, 3.84, 0.052, 0x812c25, 0, round);
+    solid(x, cordY + 0.09, z, 0.08, 0.118, 0.08, 0xe9b147, 0, round);
+  }
+  const [cx, cz] = atRoute(suGate);
+  solid(cx, cordY, cz, 7.6, 0.022, 0.022, 0xdb9151, axis.angle);
+  for (const v of gates) {
     const q = atRoute(v);
     add("FestivalSpan", q, height(q), project(q).s.angle);
+    for (const side of [-1, 1]) {
+      const [x, z] = atRoute(v, side * 3.18);
+      beacons.push({ position: new T.Vector3(x, height(q), z) });
+    }
   }
   for (const v of bridges) {
     const s = project(atRoute(v)).s;
@@ -203,7 +236,8 @@ export async function explore(canvas, api, signal, update, still, low) {
       const u = x + Math.cos(a) * (r - 2),
         w = z + Math.sin(a) * (r - 2);
       if (
-        !(x === 37 && w < 148) &&
+        x !== 37 &&
+        !(x === 137 && w < 86) &&
         project([u, w]).d > 4.8 &&
         ports.every((pt) => dist(pt, [u, w]) > 6)
       )
@@ -212,13 +246,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   }
   westShore({ add, solid, round, rand });
   const swim = gardens({ add, solid, round, rand, scene, surf });
-  for (const p of [
-    [-105, -87],
-    [-148, 94],
-    [137, 81],
-    [-52, -109],
-  ])
-    add("Pavilion", p);
+  for (const p of pavilions.slice(0, 4)) add("Pavilion", p);
   add("BellHall", [0, 151], 0.78, Math.PI);
   for (const x of [-4, 4]) add("Beacon", [x, 142], 0.76);
   for (let i = 0; i < 4; i++) {
@@ -233,8 +261,30 @@ export async function explore(canvas, api, signal, update, still, low) {
       theta + Math.PI,
     );
   }
-  add("Pagoda", [37, 152], 0.78, 0.25, 1.22);
+  add("Pagoda", [37, 152], 0.78, 0, 1.22);
   const labels = [];
+  const fair = festival({ scene, add, solid, round, labels, still });
+  const flakes = new T.BufferGeometry();
+  const driftSnow = Array.from({ length: 460 }, () => [
+    rand() * 17,
+    rand() * 7,
+    rand() * 10,
+    rand() * 0.73 + 0.56,
+  ]);
+  const crystals = new T.BufferAttribute(new Float32Array(driftSnow.length * 3), 3);
+  flakes.setAttribute("position", crystals);
+  const flurry = new T.Points(
+    flakes,
+    new T.PointsMaterial({
+      color: 0xf4fcff,
+      size: 0.044,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  flurry.frustumCulled = false;
+  scene.add(flurry);
   const skiff = add("Skiff", ports[0], 0);
   const animateMarket = market({ add, solid, scene, labels, skiff, api });
   const frame = director({ scene, cam, add, api, skiff, signal, still, labels });
@@ -267,63 +317,24 @@ export async function explore(canvas, api, signal, update, still, low) {
     return { pivot, sign };
   });
   const idle = ports.map((_, i) => add("Skiff", landing(i), 0, i));
-  const flames = Array.from({ length: 3 }, (_, i) => {
-    const points = new T.BufferGeometry(),
-      pos = new T.BufferAttribute(new Float32Array(540), 3);
-    points.setAttribute("position", pos);
-    const m = new T.Points(
-      points,
-      new T.PointsMaterial({
-        color: [0xffce74, 0xff7766, 0x89eeec][i],
-        size: 0.82,
-        transparent: true,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    m.frustumCulled = false;
-    scene.add(m);
-    return { m, pos };
+  const indoor = [
+    [4, 3.52, -103.6],
+    [-8, 3.52, -103.6],
+    [0.45, 3.86, 148.59],
+  ].map((q) => {
+    const lamp = new T.PointLight(0xffcb86, 0, 9);
+    lamp.position.set(...q);
+    scene.add(lamp);
+    return lamp;
   });
+  const nearby = new T.PointLight(0xffcc92, 0, 9);
+  scene.add(nearby);
   const lights = Array.from({ length: 4 }, () => {
     const l = new T.PointLight(0xff963f, 0, 9);
     scene.add(l);
     return l;
   });
-  for (const v of bridges)
-    for (const side of [-1, 1]) {
-      const q = atRoute(v - 11.7, side * 3.69);
-      add("Beacon", q, height(q), project(q).s.angle);
-    }
   const cull = prepare();
-  locations.forEach((q, i) => {
-    const v = project(q).v;
-    const pos = i === 6 ? [-25.8, 47.64] : atRoute(v + 2, -3.49);
-    const y = i === 6 ? 0.78 : height(pos);
-    const board = document.createElement("canvas");
-    board.width = 144;
-    board.height = 512;
-    const g = board.getContext("2d");
-    g.fillStyle = "#512c1f";
-    g.fillRect(0, 0, 144, 512);
-    g.strokeStyle = "#e1b570";
-    g.lineWidth = 5;
-    g.strokeRect(8, 8, 128, 496);
-    g.fillStyle = "#fff0c7";
-    g.textAlign = "center";
-    g.font = 'bold 83px "Songti SC",serif';
-    Array.from(HANGZHOU_SCENES[i].title).forEach((ch, k) => g.fillText(ch, 72, 124 + k * 106));
-    const texture = new T.CanvasTexture(board);
-    texture.colorSpace = T.SRGBColorSpace;
-    labels.push(texture);
-    const sign = new T.Mesh(
-      new T.BoxGeometry(0.52, 1.86, 0.09),
-      new T.MeshBasicMaterial({ map: texture }),
-    );
-    sign.position.set(pos[0], y + 0.93, pos[1]);
-    sign.rotation.y = i === 6 ? Math.PI : project(q).s.angle + Math.PI * 0.37;
-    scene.add(sign);
-  });
   const haloCanvas = document.createElement("canvas");
   haloCanvas.width = haloCanvas.height = 128;
   const ctx = haloCanvas.getContext("2d");
@@ -335,6 +346,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
   const haloTexture = new T.CanvasTexture(haloCanvas);
+  const skyShow = fireworks(scene, compact, haloTexture);
   const haloMat = new T.SpriteMaterial({
     map: haloTexture,
     blending: T.AdditiveBlending,
@@ -353,7 +365,8 @@ export async function explore(canvas, api, signal, update, still, low) {
     yaw = api.saved?.yaw ?? (byInvite ? Math.PI : -Math.PI / 2),
     pitch = api.saved?.pitch ?? 0.02,
     boat = api.saved?.boat || false;
-  let drag,
+  let tap,
+    drag,
     goal = null,
     route = [],
     last = 0,
@@ -362,6 +375,10 @@ export async function explore(canvas, api, signal, update, still, low) {
     port = -1,
     night = false,
     shade = null;
+  let sitting = null,
+    fishTime = -20,
+    finale = -20,
+    clearing = -20;
   const presses = new Map();
   const keys = new Set(),
     sound = new Audio("/oar.wav");
@@ -378,7 +395,20 @@ export async function explore(canvas, api, signal, update, still, low) {
     goal = null;
     route = [];
   }
+  function stand() {
+    if (!sitting) return;
+    ({ p, yaw, pitch } = sitting);
+    sitting = null;
+  }
+  function face(q, tilt = 0) {
+    yaw = Math.atan2(q[0] - p[0], p[1] - q[1]);
+    pitch = tilt;
+  }
+  const onDeck = () => pagoda(p).terrace;
+  const atPools = () => boat && dist(p, [-30, 94]) < 22;
+  const venue = () => (boat ? { cat: -1, act: -1, seat: -1 } : fair.focus(p));
   function transfer(i, sail) {
+    stand();
     boat = sail;
     p = boat ? landing(i) : ports[i];
     stroke = last;
@@ -396,6 +426,104 @@ export async function explore(canvas, api, signal, update, still, low) {
     board,
     stop,
     splash: audio,
+    rest() {
+      if (sitting) {
+        stand();
+        return;
+      }
+      const { seat } = venue();
+      if (seat < 0) return;
+      stop();
+      keys.clear();
+      presses.clear();
+      sitting = { p, yaw, pitch };
+      p = bench(seat);
+      face(pavilions[seat], -0.045);
+    },
+    pet() {
+      const { cat } = venue();
+      if (cat < 0) return;
+      fair.play("cat", last, effects.cue);
+      return cat;
+    },
+    perform(i) {
+      if (venue().act !== i) return false;
+      face(venues[i], -0.21);
+      fair.play(["zither", "dance", "crackle", "ink"][i], last, effects.cue);
+      return true;
+    },
+    celebrate() {
+      finale = last;
+      face([0, 0], 0.48);
+    },
+    enjoy(i) {
+      if (goal !== null) return false;
+      api.focusUntil = 0;
+      if (
+        (i === 7 && !onDeck()) ||
+        (i === 8 && dist(p, [0, 151]) > 6.1) ||
+        (i === 5 && dist(p, [-146, 77]) > 6) ||
+        (i === 3 && dist(p, [-105, -87]) > 4.4) ||
+        (i === 0 && dist(p, [83, -95]) > 3.5)
+      ) {
+        api.guide(i);
+        return false;
+      }
+      if (i === 6 && !atPools()) {
+        stand();
+        try {
+          route = boat
+            ? sailTo(p, [-30, 108])
+            : [
+                ...itinerary(p, false, 6),
+                { p: landing(3), board: true, pier: 3 },
+                ...sailTo(landing(3), [-30, 108]),
+              ];
+          goal = 6;
+        } catch {
+          return false;
+        }
+        return false;
+      }
+      if (i === 0) {
+        face([108, -95], -0.19);
+        api.snow = last;
+      }
+      if (i === 1) {
+        face([37, 152], -0.045);
+        api.focusUntil = last + 4;
+      }
+      if (i === 2 || i === 9) {
+        const q = atRoute(i === 2 ? suGate : spans[12].start + 16, i === 2 ? 2.84 : 0.53);
+        api.ribbon = [...q, Math.atan2(p[0] - q[0], p[1] - q[1]), i === 2 ? cordY - 1.08 : 3.97];
+        face(q, 0.107);
+        if (i === 9) effects.cue("warble");
+      }
+      if (i === 3) {
+        api.bloom = last;
+        face([-105, -87], -0.18);
+      }
+      if (i === 4) {
+        clearing = last;
+        face(watch[4], 0.25);
+        api.focusUntil = last + 4;
+      }
+      if (i === 5) {
+        fishTime = last;
+        face([-146, 78], -0.68);
+      }
+      if (i === 6) {
+        api.lit = true;
+        face([-30, 91], -0.064);
+      }
+      if (i === 7) face([0, 0], 0.145);
+      if (i === 8) {
+        face(watch[8], 0.13);
+        fair.play("bell", last, effects.cue);
+      }
+      if (i !== 8 && i !== 9) effects.cue("seal");
+      return true;
+    },
     press(code) {
       stop();
       presses.set(code, { remaining: 0.106, held: true });
@@ -407,11 +535,27 @@ export async function explore(canvas, api, signal, update, still, low) {
       else down.held = false;
     },
     guide(index) {
+      stand();
       stop();
       keys.clear();
       presses.clear();
       try {
         route = itinerary(p, boat, index);
+        const approaches = {
+          3: [[-105, -84.84]],
+          5: [
+            [-142, 90],
+            [-146, 87],
+            [-145.17, 80.44],
+          ],
+          7: [
+            [37, 135],
+            [37, 143.29],
+          ],
+          8: [[0, 146.6]],
+          9: [[130, 75.17]],
+        };
+        for (const q of approaches[index] || []) route.push({ p: q });
         if (!route.length) return false;
         goal = index;
         return true;
@@ -463,16 +607,36 @@ export async function explore(canvas, api, signal, update, still, low) {
   on(canvas, "pointerdown", (e) => {
     if (api.activity || api.workshop || api.map) return;
     canvas.setPointerCapture(e.pointerId);
-    drag = [e.clientX, e.clientY];
+    tap = [e.clientX, e.clientY];
+    drag = tap;
     stop();
   });
   on(canvas, "pointermove", (e) => {
     if (!drag) return;
+    if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) > 7) tap = null;
     yaw += (drag[0] - e.clientX) * 0.005;
     pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -1.14, 1.27);
     drag = [e.clientX, e.clientY];
   });
-  on(canvas, "lostpointercapture", () => (drag = null));
+  on(canvas, "pointerup", (e) => {
+    if (!tap || !drag || api.activity || api.workshop || api.map || sitting || boat) return;
+    tap = null;
+    const bounds = canvas.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - bounds.left) * 2) / bounds.width - 1,
+        1 - ((e.clientY - bounds.top) * 2) / bounds.height,
+      ),
+      cam,
+    );
+    const hit = (x, y, z, r) => ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, y, z), r));
+    if (dist(p, [0, 151]) < 6.1 && (hit(0, 3, 151, 1.42) || hit(1.83, 2.27, 149.98, 0.64)))
+      api.touchScene?.(8);
+    if (dist(p, [-105, -87]) < 4.4 && hit(-105, 1.66, -87, 0.78)) api.touchScene?.(3);
+    if (dist(p, [-146, 77]) < 6 && hit(-146, 0, 77, 2.3)) api.touchScene?.(5);
+  });
+  on(canvas, "lostpointercapture", () => (drag = tap = null));
   function illuminate() {
     const date = new Date(),
       idx = westLakePhase(date),
@@ -529,10 +693,20 @@ export async function explore(canvas, api, signal, update, still, low) {
         h.position.y += 2.78;
       }
     });
+    const evening = mix((k) => [0.34, 0.05, 0.57, 1][k]);
+    indoor.forEach((l) => (l.intensity = 10 + evening * 32));
+    const sites = [...pavilions, ...venues, [-146, 79], [37, 139], [37, 144], [-52, -104]];
+    const nearest = sites.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
+    nearby.position.set(
+      nearest[0],
+      nearest[0] === 37 ? 6.6 : 3.61,
+      nearest[1] + (nearest[0] === -105 ? 1.39 : 0),
+    );
+    nearby.intensity = 7 + evening * (nearest[0] === -105 ? 16 : 26);
     lights.forEach((l, i) => {
       l.position.copy(beacons[i].position);
       l.position.y += 2.47;
-      l.intensity = 48 * afterDark;
+      l.intensity = 48 * evening;
     });
   }
   let prevStroke = 0,
@@ -583,20 +757,21 @@ export async function explore(canvas, api, signal, update, still, low) {
       }
     }
     if (!route.length) {
-      const target = watch[goal];
-      yaw = Math.atan2(target[0] - p[0], p[1] - target[1]);
-      pitch =
-        goal === 7
-          ? 0.61
-          : goal === 4
-            ? 0.22
-            : goal === 10
-              ? -0.29
-              : goal === 11
-                ? 0.03
-                : goal === 6
-                  ? -0.067
-                  : 0.017;
+      const target = { 5: [-146, 77], 7: [0, 0], 9: venues[0] }[goal] || watch[goal];
+      face(
+        target,
+        {
+          3: -0.19,
+          4: 0.22,
+          5: -0.64,
+          6: -0.067,
+          7: 0.126,
+          8: 0.14,
+          9: -0.22,
+          10: -0.29,
+          11: 0.03,
+        }[goal] ?? 0.017,
+      );
       stop();
     }
   }
@@ -641,6 +816,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       r = hit("KeyD") - hit("KeyA"),
       turn = hit("ArrowRight") - hit("ArrowLeft");
     if (f || r || turn) stop();
+    if (f || r) stand();
     const prev = p;
     if (!locked) {
       yaw += turn * dt * 1.65;
@@ -675,12 +851,17 @@ export async function explore(canvas, api, signal, update, still, low) {
     }
     const stillTime = still ? 0 : t;
     if (!journal && !api.workshop) {
-      const walkY = westWalk(p) ? height(p) : onIsland(p) || project(p).d > 4 ? 0.78 : height(p);
+      const walkY =
+        westWalk(p) || dist(p, [37, 152]) < 17
+          ? height(p)
+          : onIsland(p) || project(p).d > 4
+            ? 0.78
+            : height(p);
       const bob = dx && !still && !boat ? 0.016 * Math.sin(advance * 7) : 0;
       const seat = boat ? (cam.aspect < 0.85 ? 0.94 : 0.56) : 0;
       cam.position.set(
         p[0] - Math.sin(yaw) * seat,
-        boat ? 1.65 + 0.039 * Math.sin(stillTime * 2) : walkY + 1.61 + bob,
+        boat ? 1.65 + 0.039 * Math.sin(stillTime * 2) : walkY + (sitting ? 1.09 : 1.61) + bob,
         p[1] + Math.cos(yaw) * seat,
       );
       cam.rotation.set(pitch, -yaw, 0, "YXZ");
@@ -706,7 +887,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     if (shifted) water.userData.fresh = true;
     if (
       shifted ||
-      t - dayCheck > 1.38 ||
+      t - dayCheck > (dx > 0 ? 0.36 : 1.38) ||
       shade === null ||
       Math.hypot(cam.position.x - sun.target.position.x, cam.position.z - sun.target.position.z) >
         10
@@ -733,8 +914,32 @@ export async function explore(canvas, api, signal, update, still, low) {
     );
     const local = walk(cam, p, dt, t, still, !boat && !locked);
     animateMarket(cam, stillTime, night, still);
-    swim(cam, stillTime);
-    mist(journal, stillTime, dt, still);
+    const snowAge = t - (api.snow ?? -10);
+    flurry.visible = !still && snowAge < 8 && dist(p, locations[0]) < 23;
+    if (flurry.visible) {
+      flurry.material.opacity = Math.min(0.92, (8 - snowAge) * 0.55);
+      driftSnow.forEach(([x, y, z, speed], j) =>
+        crystals.setXYZ(
+          j,
+          81 + x + 0.46 * Math.sin(t + j),
+          2.31 + ((y + 14 - snowAge * speed) % 7),
+          -100 + z + 0.23 * Math.cos(t + z),
+        ),
+      );
+      crystals.needsUpdate = true;
+    }
+    fair.frame(t, p, effects.cue);
+    swim(
+      cam,
+      stillTime,
+      Math.min(1, (t - fishTime) * 0.72) * Math.max(0, 1 - (t - fishTime) * 0.135),
+    );
+    mist(
+      journal || (dist(p, locations[4]) < 13 ? { id: "twin-peaks", fog: t - clearing > 6 } : null),
+      stillTime,
+      dt,
+      still,
+    );
     drift(stillTime, night, p, cam);
     if (t - shadowCheck > (compact ? 0.26 : 0.132)) {
       sun.shadow.needsUpdate = true;
@@ -743,42 +948,45 @@ export async function explore(canvas, api, signal, update, still, low) {
     if ((t - tick > 0.14 || shifted || tick < 0) && !journal) {
       const shop = shopAt(p);
       port = nearPier();
-      const close = onIsland(p)
-        ? 6
-        : locations.findIndex((pt, i) => dist(p, pt) < (i === 6 ? 33 : 10));
+      const close =
+        onIsland(p) || atPools() || (boat && dist(p, landing(3)) < 9)
+          ? 6
+          : boat
+            ? -1
+            : dist(p, [37, 152]) < 17
+              ? 7
+              : dist(p, [0, 151]) < 9
+                ? 8
+                : dist(p, [-146, 77]) < 10
+                  ? 5
+                  : dist(p, [137, 81]) < 14
+                    ? 9
+                    : locations.findIndex((pt, i) => i !== 6 && dist(p, pt) < 10);
       const west = boat
         ? -1
         : westStops.findIndex((s) => dist(p, s.p) < (s.name === "茅家埠茶径" ? 11 : 7));
-      const state = { p, yaw, local, port, boat, close, goal, shade, shop, route, west };
+      const state = {
+        p,
+        yaw,
+        local,
+        port,
+        boat,
+        close,
+        goal,
+        shade,
+        shop,
+        route,
+        west,
+        ...venue(),
+        sitting: !!sitting,
+        high: onDeck(),
+        pools: atPools(),
+      };
       update((old) => (old && Object.keys(state).every((k) => old[k] === state[k]) ? old : state));
-      api.saved = { p, yaw, pitch, boat };
+      api.saved = sitting ? { ...sitting, boat } : { p, yaw, pitch, boat };
       tick = t;
     }
-    flames.forEach(({ m, pos }, i) => {
-      m.visible = night && !still;
-      if (!m.visible) return;
-      const age = (t + i * 2.4) % 7.2,
-        cycle = Math.floor((t + i * 2.4) / 7.2),
-        k = Math.min(1, age / 2.3);
-      m.position.set(
-        82 * Math.cos(cycle * 2.3 + i * 2),
-        24 + 5 * i,
-        76 * Math.sin(cycle * 2.3 + i * 2),
-      );
-      m.material.opacity = 1 - k * k;
-      for (let j = 0; j < 180; j++) {
-        const a = j * 2.4,
-          b = Math.acos(j / 90 - 1),
-          d = 20 * (1 - Math.exp(-age * 1.54)) * (0.88 + 0.12 * Math.cos(j));
-        pos.setXYZ(
-          j,
-          d * Math.cos(a) * Math.sin(b),
-          d * Math.cos(b) - 3.4 * age * age,
-          d * Math.sin(a) * Math.sin(b),
-        );
-      }
-      pos.needsUpdate = true;
-    });
+    skyShow(t, !still && night, !still && t - finale < 10, () => effects.cue("boom"));
     renderScene();
     if (journal && loaded) api.shown?.(loaded);
     sun.shadow.autoUpdate = false;
@@ -800,6 +1008,11 @@ export async function explore(canvas, api, signal, update, still, low) {
     keys.clear();
     presses.clear();
     for (const prop of [
+      "rest",
+      "pet",
+      "perform",
+      "celebrate",
+      "enjoy",
       "board",
       "guide",
       "stop",

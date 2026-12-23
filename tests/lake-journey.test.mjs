@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
+  height,
+  pagoda,
   woodenPath,
   atRoute,
   dist,
@@ -20,7 +22,8 @@ import {
   walkable,
 } from "../app/lake-route.mjs";
 import { westPath, westRise, westStops, guoWall } from "../app/lake-west.mjs";
-import { itinerary, promenade, move } from "../app/lake-journey.mjs";
+import { bench, pavilions, venues } from "../app/lake-festival.js";
+import { itinerary, promenade, move, sailTo } from "../app/lake-journey.mjs";
 import { decodeLibrary } from "../app/lake-library.mjs";
 import { readSouvenirs, validLamp } from "../app/lake-craft.mjs";
 
@@ -79,9 +82,14 @@ test("Compressed, browser-decoded and legacy browser loads produce the same Blen
     "LotusStem",
     "LotusLeaf",
     "LotusPetal",
+    "GingerTail",
+    "CalicoTail",
+    "InkCatTail",
+    "Zither",
+    "Fan",
   ])
     assert.ok(nodes.has(name), name);
-  for (const person of ["Scholar", "Tea", "Lantern"])
+  for (const person of ["Scholar", "Tea", "Lantern", "Child", "Dancer", "Grandma", "Grandpa"])
     for (const side of ["L", "R"]) {
       const knee = nodes.get(person + "Knee" + side);
       const hip = nodes.get(person + "Leg" + side);
@@ -95,6 +103,12 @@ test("Every landmark, island path, shop, west detour and boat can reach all 17 s
   assert.equal(westStops.length, 5);
   const entries = [
     ...stops,
+    ...venues,
+    ...pavilions.map((_, i) => bench(i)),
+    [39.7, 143.29],
+    [0, 146.6],
+    [-145.17, 80.44],
+    [130, 75.17],
     ...rim.filter((_, i) => i % 4 === 0),
     ...gardenPaths.flat(),
     ...westPath,
@@ -134,6 +148,39 @@ test("Every landmark, island path, shop, west detour and boat can reach all 17 s
       assert.equal(boat, false);
       assert.ok(dist(p, dest) < 0.6);
     }
+});
+test("Each Leifeng staircase connects the ground to the terrace without a shortcut through the walls", () => {
+  for (const [dx, dz] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    let p = [37 + dx * 16, 152 + dz * 16];
+    for (let j = 0; j < 40; j++) {
+      const q = move(p, -dx * 0.2, -dz * 0.2, false);
+      assert.ok(height(q) >= height(p) && height(q) - height(p) < 0.19);
+      p = q;
+    }
+    assert.ok(pagoda(p).terrace);
+    assert.equal(height(p), 4.44);
+    assert.ok(!walkable([37 + 6 * dx, 152 + 6 * dz]));
+    const mid = [37 + 12 * dx, 152 + 12 * dz];
+    const blocked = move(mid, dz * 5, dx * 5, false);
+    assert.ok(dist(mid, blocked) < 1.7);
+    assert.ok(!walkable([37 + 10 * dx + 3 * dz, 152 + 10 * dz + 3 * dx]));
+  }
+});
+test("The Three Pools excursion rounds the island and ends within view of all three stupas", () => {
+  let p = landing(3);
+  for (const step of sailTo(p, [-30, 108])) {
+    const n = Math.ceil(dist(p, step.p) / 0.1);
+    for (let i = 0; i <= n; i++)
+      assert.ok(navigable(p.map((v, j) => v + ((step.p[j] - v) * i) / n)));
+    p = step.p;
+  }
+  assert.deepEqual(p, [-30, 108]);
+  assert.ok(stupas.every((s) => dist(p, s) < 24));
 });
 test("Footsteps switch with the actual surface and the island footbridges", () => {
   for (const p of [[-28, 61], [-181, 15], [-157, 54], [-146, 83], stops[10]]) {

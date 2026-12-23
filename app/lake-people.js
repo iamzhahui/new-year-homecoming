@@ -27,15 +27,26 @@ export function walkers(add, rand, api) {
       islandWay[i][1] * (1 - k) + islandWay[i + 1][1] * k,
     ];
   }
-  for (let i = 0; i < 34; i++) {
-    const name = ["Tea", "Scholar", "Lantern"][visitorType(i)];
+  for (let i = 0; i < 106; i++) {
+    const pair = Math.floor((i - 34) / 2);
+    const name =
+      i < 34
+        ? ["Tea", "Scholar", "Lantern"][visitorType(i)]
+        : (i % 2
+            ? ["Child", "Lantern", "Grandma", "Dancer"]
+            : ["Grandma", "Grandpa", "Tea", "Lantern", "Dancer"])[pair % (i % 2 ? 4 : 5)];
     const body = add(name, [0, 0], 0.78, 0, 0.95 + rand() * 0.113);
     const joints = ["LegL", "LegR", "ArmR", "ArmL", "KneeL", "KneeR"].map((s) =>
       body.getObjectByName(name + s),
     );
     let speed = (i % 2 ? 1 : -1) * (0.83 + rand() * 0.42);
     let v = (i * lap) / 25 + 13;
-    const side = Math.sign(speed) * (1.07 + rand() * 1.37);
+    let side = Math.sign(speed) * (1.07 + rand() * 1.37);
+    if (i >= 34) {
+      speed = (pair % 2 ? 1 : -1) * (0.78 + 0.07 * (pair % 6));
+      v = ((pair + 0.46) * lap) / 36 + (i % 2) * 0.49;
+      side = Math.sign(speed) * (0.83 + (i % 2) * 0.91 + 0.22 * Math.cos(pair));
+    }
     let point = (k) => promenade(k, side);
     if (i === 25 || i === 26) {
       speed = i === 25 ? 0.31 : -0.27;
@@ -78,7 +89,7 @@ export function walkers(add, rand, api) {
       person.v += move;
       const q = point(person.v);
       const cameraDistance = Math.hypot(q[0] - cam.position.x, q[1] - cam.position.z);
-      body.visible = cameraDistance < 53 && cameraDistance > 0.47;
+      body.visible = cameraDistance < (i < 34 ? 53 : 32) && cameraDistance > 0.79;
       if (!body.visible) continue;
       if (canTalk && dist(q, p) < near) {
         local = i;
@@ -96,7 +107,7 @@ export function walkers(add, rand, api) {
       const lift = move ? Math.cos(person.step) : 0;
       body.position.set(
         q[0],
-        (i >= 25 && i !== 28 ? 0.79 + westRise(q) : height(q)) + 0.022 * Math.abs(stride),
+        (i >= 25 && i < 34 && i !== 28 ? 0.79 + westRise(q) : height(q)) + 0.022 * Math.abs(stride),
         q[1],
       );
       for (let j = 0; j < 2; j++) {

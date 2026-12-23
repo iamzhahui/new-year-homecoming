@@ -393,6 +393,19 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
   return (
     <>
       <Lake
+        join={(dragon) => {
+          start("three-pools", mute);
+          openBoat(null, dragon);
+        }}
+        earn={(id) =>
+          setSeals((prev) => {
+            const next = hangzhouSealIds([...prev, id]);
+            try {
+              localStorage.setItem(HANGZHOU_SEALS_KEY, JSON.stringify(next));
+            } catch {}
+            return next;
+          })
+        }
         phaseChanged={changePhase}
         activity={activity}
         lakeRef={lakeRef}
@@ -401,7 +414,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
         onMute={onMute}
         onLanguage={onLanguage}
         close={onClose}
-        {...{ still, mute, en, start, names, seals, low, keepsakes, remember }}
+        {...{ still, mute, en, names, seals, low, keepsakes, remember }}
       />
       {play && (
         <section

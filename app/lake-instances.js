@@ -36,9 +36,13 @@ export function library(scene, kit, low) {
     }
     if (!groups.has(name)) groups.set(name, []);
     const position = new T.Vector3(x, y, z);
+    // Keep the trunk base on its pad, vary crown width separately from height.
+    const tree = name === "Willow" || name === "Plum";
+    const width = tree ? 1 + 0.108 * Math.sin(x * 3.63 + z) : 1;
+    const depth = tree ? 1 + 0.124 * Math.cos(x + z * 1.71) : 1;
     const matrix = new T.Matrix4()
       .makeRotationY(angle)
-      .scale(new T.Vector3(k, k, k))
+      .scale(new T.Vector3(k * width, k, k * depth))
       .setPosition(position);
     const prop = { matrix, position };
     groups.get(name).push(prop);
@@ -47,6 +51,24 @@ export function library(scene, kit, low) {
   };
   kit.updateMatrixWorld(true);
   function prepare() {
+    // Reserve the lamp envelope first, also at the seams between garden generators.
+    const occupied = [
+      ...beacons,
+      ...(groups.get("FestivalSpan") || []),
+      ...(groups.get("Pavilion") || []),
+    ];
+    for (const kind of ["Plum", "Willow"]) {
+      if (!groups.has(kind)) continue;
+      groups.set(
+        kind,
+        groups.get(kind).filter((tree) => {
+          if (occupied.some((other) => other.position.distanceTo(tree.position) < 4.8))
+            return false;
+          occupied.push(tree);
+          return true;
+        }),
+      );
+    }
     const layers = [];
     for (const [name, items] of groups) {
       const [near, far, radius] = bands[name];

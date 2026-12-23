@@ -81,7 +81,23 @@ export function project(p) {
   return out;
 }
 export const bridges = [25, ...Array.from({ length: 6 }, (_, i) => spans[3].start + 15 + i * 30)];
+// Local dimensions match the eight-sided stone plinth and its four flights.
+export function pagoda(p) {
+  const x = Math.abs(p[0] - 37) / 1.22,
+    z = Math.abs(p[1] - 152) / 1.22;
+  const r = Math.max(x, z, (x + z) * Math.SQRT1_2),
+    side = Math.min(x, z);
+  const terrace = r > 6.68 && r < 7.59;
+  const flight = side < 1.37 && r >= 7.59 && r <= 12.5;
+  const outside = r > 8.87 && (side > 2.06 || r > 12.5);
+  return {
+    walk: terrace || flight || outside,
+    terrace,
+    rise: terrace ? 3.66 : flight ? 3.66 * Math.min(1, Math.max(0, (12.26 - r) / 4.27)) : 0,
+  };
+}
 export function height(p) {
+  if (dist(p, [37, 152]) < 17) return 0.78 + pagoda(p).rise;
   if (westRise(p) > 0) return 0.78 + westRise(p);
   let v = project(p).v;
   return 0.78 + Math.max(0, ...bridges.map((b) => 1.55 * (1 - ((v - b) / 12) ** 2)));
@@ -177,6 +193,8 @@ function terrace([x, z]) {
 }
 export function walkable(p) {
   if (Math.abs(p[0] + 105) < 1.27 && Math.abs(p[1] + 87) < 0.56) return false;
+  if (dist(p, [37, 152]) < 16.65) return pagoda(p).walk;
+  if (Math.abs(p[0]) < 1.45 && p[1] > 145 && p[1] < 148.52) return true;
   if (onIsland(p)) return gardenWalk(p);
   if (terrace(p) || westWalk(p)) return true;
   return (

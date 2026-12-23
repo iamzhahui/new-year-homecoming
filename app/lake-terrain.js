@@ -348,10 +348,10 @@ export function gardens({ add, solid, round, rand, scene, surf }) {
   }
   // Clear sightlines along both axes, and from the south lookout to the lamps.
   for (const [x, z] of [
-    [-30.2, 46.9],
-    [-25.8, 46.9],
-    [-31, 75.3],
-    [-25, 75.3],
+    [-31.8, 48.72],
+    [-24.2, 48.72],
+    [-31.6, 73.25],
+    [-24.4, 73.25],
     [-41, 59],
     [-15, 59],
   ])
@@ -404,15 +404,16 @@ export function gardens({ add, solid, round, rand, scene, surf }) {
       fish.push({ body, cx, cz, r, a, tail, v: 0.225 + rand() * 0.265 });
     }
   }
-  return (cam, t) => {
-    for (const { body, cx, cz, r, a, v, tail } of fish) {
+  return (cam, t, feed = 0) => {
+    for (const { body, cx, cz, r: spread, a, v, tail } of fish) {
+      const r = spread * (1 - 0.64 * feed);
       body.visible = Math.hypot(cx - cam.position.x, cz - cam.position.z) < 32;
       if (!body.visible) continue;
       const k = t * v + a;
       body.position.set(
         cx + r * Math.sin(k),
         -0.201 + 0.052 * Math.sin(t * 2 + a),
-        cz + r * 0.64 * Math.cos(k) + 0.37 * Math.cos(a),
+        cz + feed * 1.72 + r * 0.64 * Math.cos(k) + 0.37 * Math.cos(a),
       );
       body.rotation.y = Math.atan2(Math.cos(k), -0.64 * Math.sin(k)) + 0.078 * Math.sin(6 * t + a);
       tail.rotation.y = 0.38 * Math.sin(6 * t + a - 1.07);

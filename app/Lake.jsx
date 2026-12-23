@@ -150,7 +150,8 @@ export default function Lake({
   mute,
   en,
   close,
-  start,
+  join,
+  earn,
   names,
   seals,
   keepsakes,
@@ -161,6 +162,14 @@ export default function Lake({
   const [state, update] = useState(null),
     [map, show] = useState(false),
     [order, setOrder] = useState(null);
+  const [memories, collect] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("hz-fair-1"));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
   const [outlook, watch] = useState(null);
   const [message, talk] = useState(""),
     [error, fail] = useState(false),
@@ -248,6 +257,92 @@ export default function Lake({
     return () => window.removeEventListener("keydown", key);
   }, []);
   const { p, local, port, boat, close: near, goal, shade, shop, west } = state || {};
+  const action = en
+    ? [
+        "Turn to the snow",
+        "Focus on reflections",
+        "Hang a wish",
+        "Wake the lotus",
+        "Watch the mist lift",
+        "Call the koi",
+        "Sail to the towers",
+        "Climb the stairs",
+        "Ring the bell",
+        "Follow the oriole",
+      ]
+    : [
+        "回望残雪",
+        "对焦湖光",
+        "系上年笺",
+        "唤醒荷花",
+        "等云开",
+        "唤锦鲤",
+        "泛舟看三塔",
+        "拾级登塔",
+        "敲响晚钟",
+        "循声寻莺",
+      ];
+  if (state?.high) action[7] = tr("凭栏望湖", "Lake panorama");
+  if (state?.pools) action[6] = tr("船头挂灯", "Light the bow");
+  const namesOfCats = en
+    ? ["Citrus", "Ink", "Sesame", "Pearl", "Pomelo", "Bean"]
+    : ["橘子", "墨点", "芝麻", "珍珠", "柚子", "豆包"];
+  const shows = en
+    ? ["Play the zither", "Join the dance", "Firecrackers", "Paint a couplet"]
+    : ["点一曲古筝", "共舞一曲", "放鞭炮", "挥毫写春联"];
+  const count = (items, k) => items.filter((x) => typeof x === "string" && x.startsWith(k)).length;
+  function mark(key, name) {
+    const next = [...new Set([...memories, key])];
+    collect(next);
+    try {
+      localStorage.setItem("hz-fair-1", JSON.stringify(next));
+    } catch {}
+    const cats = count(next, "cat"),
+      acts = count(next, "act");
+    talk(name + " · " + tr("寻猫 ", "Cats ") + cats + "/6 · " + tr("游园 ", "Fair ") + acts + "/4");
+    if (next.length === 10 && memories.length < 10) api.current.celebrate();
+  }
+  function enjoy() {
+    if (!api.current.enjoy(near)) return;
+    const id = HANGZHOU_SCENES[near].id;
+    earn(id);
+    const fresh = !seals.includes(id);
+    if (fresh && seals.length === 9)
+      talk(
+        tr("十景齐了 · 去湖边放一场烟花吧", "All ten seals! Set off your fireworks by the lake"),
+      );
+    else
+      talk(
+        title(near) +
+          " · " +
+          (en
+            ? fresh
+              ? "Seal collected"
+              : action[near]
+            : [
+                "雪消桥脊，白堤似断",
+                "一湖天光落入波心",
+                "年笺已系，春风有信",
+                "一瓣一瓣，花开见莲",
+                "云开双峰现",
+                "锦鲤游来了",
+                "灯映三潭",
+                "站在塔台看西湖",
+                "钟声过湖，新年安好",
+                "黄莺啼处，灯签迎春",
+              ][near]) +
+          (fresh && !en ? "  ✓" : ""),
+      );
+  }
+  useEffect(() => {
+    const a = api.current;
+    a.touchScene = (i) => {
+      if (i === near && goal === null) enjoy();
+    };
+    return () => {
+      delete a.touchScene;
+    };
+  });
   const guide = (i) => {
     talk("");
     show(false);
@@ -348,9 +443,12 @@ export default function Lake({
                 </div>
                 <small>
                   {tr(
-                    "选地点自动寻路，去三潭印月会换船上岛。按方向键或拖动画面随时接管。",
-                    "Select a route. Three Pools includes the boat crossing. Drag or steer to take over.",
+                    "点景名带路，拖动可停。柳浪闻莺听筝看扇舞，沿湖找猫，集齐可放烟花。",
+                    "Pick a route. Drag to stop. Find cats and visit the Willow Shore fair for fireworks.",
                   )}
+                  {" · "}
+                  {tr("寻猫", "Cats")} {count(memories, "cat")}/6 · {tr("游园", "Fair")}{" "}
+                  {count(memories, "act")}/4
                 </small>
               </section>
             ) : outlook ? (
@@ -406,6 +504,12 @@ export default function Lake({
             )}
             {!map && !order && !outlook && (
               <>
+                {goal === null && near >= 0 && !boat && shop < 0 && (
+                  <div key={near} className="lakeInscription">
+                    <i>{tr("西湖", "湖")}</i>
+                    {title(near)}
+                  </div>
+                )}
                 <div className="lakeMsg">
                   {goal !== null ? (
                     <button onClick={() => api.current.stop()}>
@@ -447,7 +551,19 @@ export default function Lake({
                         <button
                           onClick={() => {
                             api.current.greet(local);
-                            talk((hosts[local] ?? greetings[visitorType(local)])[en ? 1 : 0]);
+                            talk(
+                              local < 34
+                                ? (hosts[local] ?? greetings[visitorType(local)])[en ? 1 : 0]
+                                : tr(
+                                    [
+                                      "听见筝声了吗？去柳浪闻莺找找看。",
+                                      "白堤的橘猫又在桥头晒太阳了！",
+                                      "塔前的石阶通到回廊，能望见湖心。",
+                                      "带一盏绢灯上船吧，灯会跟着你走。",
+                                    ][local % 4],
+                                    "Follow the music to the fair on Willow Shore.",
+                                  ),
+                            );
                           }}
                         >
                           {tr("拜年", "Greet")}
@@ -458,32 +574,81 @@ export default function Lake({
                           {boat ? tr("靠岸", "Land") : tr("登船", "Board")}
                         </button>
                       )}
-                      {near >= 0 && shop < 0 && (
+                      {state.seat >= 0 && (
+                        <button onClick={() => api.current.rest()}>
+                          {state.sitting ? tr("起身", "Stand") : tr("坐下休息", "Sit")}
+                        </button>
+                      )}
+                      {state.cat >= 0 && (
                         <button
-                          className="lakePrimary"
                           onClick={() => {
-                            talk("");
-                            start(HANGZHOU_SCENES[near].id, mute);
+                            const i = api.current.pet();
+                            if (i >= 0) mark("cat" + i, namesOfCats[i]);
                           }}
                         >
-                          {title(near)} ›
+                          {tr("摸摸", "Pet ")}
+                          {namesOfCats[state.cat]}
+                          {memories.includes("cat" + state.cat) ? " ✓" : ""}
+                        </button>
+                      )}
+                      {state.act >= 0 && (
+                        <button
+                          className="lakePerformance"
+                          onClick={() => {
+                            if (api.current.perform(state.act))
+                              mark("act" + state.act, shows[state.act]);
+                          }}
+                        >
+                          {shows[state.act]}
+                          {memories.includes("act" + state.act) ? " ✓" : ""}
+                        </button>
+                      )}
+                      {near >= 0 && shop < 0 && !state.sitting && (
+                        <button className="lakePrimary" onClick={enjoy}>
+                          {action[near]}
+                        </button>
+                      )}
+                      {near === 6 && !boat && !state.sitting && (
+                        <>
+                          <button onClick={() => join(false)}>{tr("双人同游", "Pair up")}</button>
+                          <button onClick={() => join(true)}>
+                            {tr("组队龙舟", "Dragon boat")}
+                          </button>
+                        </>
+                      )}
+                      {!still && (memories.length === 10 || seals.length === 10) && (
+                        <button
+                          onClick={() => {
+                            talk("");
+                            api.current.celebrate();
+                          }}
+                        >
+                          {tr("放烟花", "Fireworks")}
                         </button>
                       )}
                       {boat && (
-                        <button onClick={() => guide(dist(p, island) < 33 ? 1 : 6)}>
-                          {dist(p, island) < 33
+                        <button onClick={() => guide(state.pools || dist(p, island) < 33 ? 1 : 6)}>
+                          {state.pools || dist(p, island) < 33
                             ? tr("返回白堤", "Bai Pier")
                             : tr("划向三潭", "Three Pools")}
                         </button>
                       )}
-                      {near < 0 && port < 0 && !boat && local < 0 && shop < 0 && west < 0 && (
-                        <small>
-                          {tr(
-                            "拖动环顾 · WASD 行走 · 点小地图寻路",
-                            "Drag to look · WASD · Map to explore",
-                          )}
-                        </small>
-                      )}
+                      {state.seat < 0 &&
+                        state.cat < 0 &&
+                        state.act < 0 &&
+                        near < 0 &&
+                        port < 0 &&
+                        !boat &&
+                        local < 0 &&
+                        shop < 0 &&
+                        west < 0 && (
+                          <small>
+                            {tr(
+                              "拖动环顾 · WASD 行走 · 点小地图寻路",
+                              "Drag to look · WASD · Map to explore",
+                            )}
+                          </small>
+                        )}
                     </>
                   )}
                 </div>

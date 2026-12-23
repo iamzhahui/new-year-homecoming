@@ -92,7 +92,7 @@ export function westWalk(p) {
   )
     return false;
   if (x < -194 && z < 0.15 && z > -6) return false;
-  if (x < -194 && z > 11.12 && z < 19) return false;
+  if (x < -194 && z > 11.12 && z < 19 && (x < -204 || x > -196)) return false;
   if (westInteriors.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)) return true;
   return westLines.some((line, i) =>
     line.some((q, k) => k > 0 && distance(p, q, line[k - 1]) < (i === 0 ? 2.34 : 1.39)),

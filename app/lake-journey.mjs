@@ -111,6 +111,14 @@ function detour(start, end, nodes, ok) {
     }
   }
 }
+export function sailTo(p, destination) {
+  return detour(p, destination, waterWaypoints, navigable).map((p) => ({ p }));
+}
+const towerNodes = Array.from({ length: 32 }, (_, i) => {
+  const a = (i * Math.PI) / 16;
+  const r = (7.12 * 1.22) / Math.cos(a - (Math.round(i / 4) * Math.PI) / 4);
+  return [r, 16.2].map((d) => [37 + d * Math.sin(a), 152 + d * Math.cos(a)]);
+}).flat();
 function byMain(p, stop) {
   const path = [],
     idx = stop - 10;
@@ -133,10 +141,7 @@ function byMain(p, stop) {
           [-103.5, -87.85],
           [27, 135],
           [37, 136],
-          ...Array.from({ length: 16 }, (_, i) => [
-            37 + 13 * Math.sin((i * Math.PI) / 8),
-            152 + 13 * Math.cos((i * Math.PI) / 8),
-          ]),
+          ...towerNodes,
           [-146, 84],
           [-141, 87],
           [-138, 98],

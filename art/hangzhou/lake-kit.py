@@ -3,7 +3,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'south'))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from studio import *
-from lake_details import winter_bridge, lotus_screen, distant_sets, western_garden, sculling_boat, egrets, bell_tower, torus, lacquer, taper, bridge, trees, garden_stones, fish, studio_house, tea, open_pavilion, horizon_tower
+from lake_details import fair, winter_bridge, lotus_screen, distant_sets, western_garden, sculling_boat, egrets, bell_tower, torus, lacquer, taper, bridge, trees, garden_stones, fish, studio_house, tea, open_pavilion, horizon_tower
 clear()
 rng.seed(1964)
 tile = 'Tile/364443'
@@ -62,15 +62,15 @@ jade = 'Wood/28645e'
 with group('FestivalSpan'):
     # Cambered cords, hanging silk, interlaced decorative knot and tassel
     for side in [-1, 1]:
-        beam(mahogany, (side * 3.53, 0, 0), (side * 3.53, 0, 5.2), .099, .069, 12)
-        profile(stone, side * 3.53, 0, 0, [(0, .22), (.22, .24), (.52, .14)])
+        beam(mahogany, (side * 4.01, 0, 0), (side * 4.01, 0, 5.2), .099, .069, 12)
+        profile(stone, side * 4.01, 0, 0, [(0, .22), (.22, .24), (.52, .14)])
         for z in [.65, 3.6, 4.82, 5.1]:
-            torus(gold, side * 3.53, 0, z, .096, .025)
+            torus(gold, side * 4.01, 0, z, .096, .025)
         for k in range(3):
             lantern(side * 3.18, 0, 3.98 - k * .72, .28)
-        beam(mahogany, (side * 3.55, 0, 4.53), (side * 2.82, 0, 4.53), .053)
+        beam(mahogany, (side * 4.01, 0, 4.53), (side * 2.82, 0, 4.53), .053)
     for h in [0, .12]:
-        stroke(gold, [(x / 10, 0, 4.27 + h + .053 * (x / 10)**2) for x in range(-35, 36)], .016, 5)
+        stroke(gold, [(x / 10, 0, 4.27 + h + .053 * (x / 10)**2) for x in range(-40, 41)], .016, 5)
     for x in [-2.36, -1.24, 1.24, 2.36]:
         lantern(x, 0, 3.88 + .053 * x * x, .297)
     for k in [0, .045, -.045]:
@@ -88,6 +88,19 @@ with group('Pavilion'):
                     box(jade, j * (.9 + .1 * k), -2.68, 2.91 - .05 * k, .044, .082, .17 + .09 * k)
             lantern(0, -2.87, 2.63, .24)
     hall(3, 0, 6, False)
+    for i in range(6):
+        with at(a=i*pi/3):
+            for j in range(-8,9):
+                box('Wood/8c4729',j*.177,-3.27,3.48,.079,1.26,.11)
+            for s in (-1,1):
+                for j in range(5):
+                    x=s*(.88+.117*j)
+                    box(gold,x,-2.76,2.88-.084*j,.064,.049,.083)
+                for j in range(6):
+                    beam(jade,(s*1.45,-2.68,2.59+j*.112),(s*(1.43-.086*j),-2.68,2.59+j*.112),.03)
+            if i%3:
+                box('Wood/a53b27',0,-2.57,.556,2.64,.39,.061)
+                box(gold,0,-2.36,.52,2.62,.013,.024)
     roof(4.62, 3.55, 6, 2.32)
 with group('Pagoda'):
     # Stone platform with sloped stair rails, lintels, landings, and inset
@@ -235,10 +248,26 @@ with group('Skiff'):
         box('Wood/844833', 0, i, .405, 1.483, .289, .093)
     for s in [-1, 1]:
         box(mahogany, 0, s * 2.397, .61, .79, .123, .64)
-for n, cloth, trim in [('Tea', 'Cloth/689c8d', 'fff1c5'), ('Scholar', 'Cloth/394964', 'c5cdc9'), ('Lantern', 'Cloth/ab3430', 'f6ce85')]:
+for n, cloth, trim in [('Tea', 'Cloth/689c8d', 'fff1c5'), ('Scholar', 'Cloth/394964', 'c5cdc9'), ('Lantern', 'Cloth/ab3430', 'f6ce85'),
+                       ('Grandma', 'Cloth/624863', 'ccb8ac'), ('Child', 'Cloth/e07828', 'fff0bc'),
+                       ('Dancer', 'Cloth/b93855', 'ffcd9a'), ('Grandpa', 'Cloth/434a55', 'a6bba7')]:
     with group(n):
         skin = 'f1b68c'
-        hair = '271d20'
+        hair = 'a29e94' if n in ('Grandma','Grandpa') else '271d20'
+        if n=='Grandpa':
+            profile('Cloth/3d4147',0,.014,1.604,[(0,.147),(.104,.146),(.167,.092),(.185,.042)],24)
+            taper(hair,[(-.062,-.119,1.46),(0,-.134,1.477),(.062,-.119,1.46)],.009)
+            for s in [-1,1]:
+                with at(.049*s,-.125,1.526):
+                    taper(gold,[(.041*cos(j*pi/12),0,.038*sin(j*pi/12)) for j in range(25)],.0035)
+        if n=='Child':
+            for s in [-1,1]:
+                orb(hair,.122*s,0,1.669,.073)
+                torus(red,.119*s,0,1.636,.063,.013)
+                orb('f09680',.071*s,-.101,1.5,.023,.012,.016)
+        if n in ('Grandma','Child'):
+            torus('Cloth/b62924',0,0,1.369,.137,.034)
+            box('Cloth/b62924',.062,-.13,1.212,.091,.054,.342,a=.16)
         profile(cloth, 0, 0, 0, [(.26, .28, .21), (.66, .207, .16), (.99, .14, .105), (1.18, .167, .11), (1.34, .197, .108), (1.386, .1, .085)], 32, wrinkle=.044)
         profile(trim, 0, 0, .275, [(0, .282, .218), (.028, .28, .215)], 32)
         profile(dark, 0, 0, .96, [(0, .16, .127), (.082, .151, .121)])
@@ -302,9 +331,20 @@ for n, cloth, trim in [('Tea', 'Cloth/689c8d', 'fff1c5'), ('Scholar', 'Cloth/394
         taper('af413e', [(-.029, -.12, 1.478), (-.016, -.124, 1.474), (0, -.125, 1.472), (.016, -.124, 1.474), (.029, -.12, 1.478)], .0045, 6)
         for s in [-1, 1]:
             orb('fff5d2', s * .045, -.117, 1.532, .003, n=6, bands=3)
+        if n=='Child':
+            # Shorter limbs, relatively larger head. Change joint origins too.
+            for (part, mat), (verts, _, _, _) in bins.items():
+                if part.startswith(n):
+                    verts[:] = [(x*.85,y*.85,z*.68+max(0,z-1.36)*.31) for x,y,z in verts]
+            for part,(p,parent) in pivots.items():
+                if part.startswith(n):
+                    p.x*=.85
+                    p.y*=.85
+                    p.z*=.68
 distant_sets()
 winter_bridge()
 lotus_screen()
+fair()
 export(ROOT / 'art' / 'hangzhou' / 'library', 'lake-kit', ROOT / 'public' / 'hangzhou')
 
 # Stage a readable gallery only after GLB export. Instances use collection offsets.
@@ -324,7 +364,7 @@ for i, root in enumerate([o for o in scene.objects if o.type == 'EMPTY' and not 
     coll.asset_mark()
     coll.asset_data.description = 'West Lake / ' + name + ' / metres, origin at ground or waterline'
     coll.asset_data.tags.new('West Lake')
-    coll.asset_data.tags.new('NPC' if name in ('Tea', 'Lantern', 'Scholar') else 'Environment')
+    coll.asset_data.tags.new('NPC' if name in ('Tea', 'Lantern', 'Scholar','Grandpa','Grandma','Child','Dancer') else 'Environment')
     if name.endswith('Far'):
         coll.asset_data.tags.new('LOD')
     if name in ('LakesideHouse', 'TeaService', 'Teapot', 'SilkLamp', 'SilkStock'):

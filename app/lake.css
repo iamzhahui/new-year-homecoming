@@ -55,7 +55,72 @@
   font-size: 22px;
   touch-action: none;
 }
+.lakeInscription {
+  position: absolute;
+  pointer-events: none;
+  left: 2%;
+  top: calc(79px + env(safe-area-inset-top));
+  font:
+    600 clamp(22px, 2.4vw, 38px)/1.4 "STKaiti",
+    "Kaiti SC",
+    "Songti SC",
+    serif;
+  letter-spacing: 0.14em;
+  text-shadow:
+    0 1px 3px #14231d,
+    0 1px 10px #0a2722;
+  background: linear-gradient(90deg, #142b29a3, transparent);
+  padding: 5px 24px 6px 10px;
+  animation: lakeInk 6s both;
+}
+.lakeInscription i {
+  display: inline-block;
+  vertical-align: middle;
+  writing-mode: vertical-rl;
+  background: #ae3926;
+  border: 1px solid #efc592;
+  border-radius: 3px;
+  font:
+    normal 12px/1.32 "STKaiti",
+    serif;
+  margin-right: 9px;
+  padding: 3px 1px;
+  text-shadow: none;
+}
+.lakeInscription::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f3db9b 20%, transparent);
+}
+@keyframes lakeInk {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  72% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lakeInscription {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .lakeInscription {
+    max-width: 54%;
+    font-size: 20px;
+    letter-spacing: 0.04em;
+  }
+}
 .lakeMsg {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 96%;
+  width: max-content;
   bottom: 90px;
 }
 .lakeMsg small {

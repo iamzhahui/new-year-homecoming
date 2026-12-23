@@ -472,76 +472,110 @@ def garden_stones():
 
 
 def trees():
-    bark = 'Wood/584033'
-    for low in [False, True]:
-        with group('WillowFar' if low else 'Willow'):
-            taper(bark, [(0, 0, -.08), (.1, 0, .27), (.17, 0, 1.02), (.01, .02, 1.87), (.2, .03, 2.45),
-                  (.57, .12, 3.41), (.71, .29, 4.26)], [.33, .245, .19, .175, .151, .111, .042], 8 if low else 14)
-            if not low:
-                for j in range(8):
-                    with at(a=j*tau/8):
-                        taper(bark, [(0, 0, .4), (.2, 0, .077),
-                              (.53, 0, -.033)], [.123, .102, .033], 6)
-            for j in range(10):
-                with at(.17, 0, 2.06+j*.126, j*2.39):
-                    r = u(1.87, 3.87)
-                    h = u(1.53, 3.13)
-                    taper(bark, [(0, 0, 0), (.44, .03, .61), (r*.44, .14, h*.74), (r*.78, -.04,
-                          h), (r, 0, h+.14)], [.118, .094, .057, .038, .014], 4 if low else 7)
-                    for k in range(5 if low else 13):
-                        x = r+u(-.63, .68)
-                        y = u(-.87, .83)
-                        length = u(1.35, min(4.19, h+1.88))
-
-                        def curve(t):
-                            return (x+.24*sin(3.5*t)+.21*t, y+.123*sin(4*t+j)+t*.2, h+.26-length*t)
-                        taper('Leaf/7f8340', [(r*.78, -.04, h)]+[curve(i/5)
-                              for i in range(6)], [.026, .015, .012, .009, .008, .006, .003], 3)
-                        for l in range(5 if low else 17):
-                            a = l*2.4+k*.67
-                            v = Vector(curve(l/(5 if low else 17)))
-                            side = Vector((cos(a), sin(a), 0))
-                            w = Vector((-sin(a), cos(a), 0))*(.067 if low else .026)
-                            d = side*u(.105, .185) + \
-                                Vector((.051, .011, -(.58 if low else u(.16, .33))))
-                            mesh('Leaf/'+pick(['667c32', '809142', 'acb34f', '566d36', '95a449']),
-                                 [v, v+.33*d+w, v+d, v+.38*d-w], [(0, 1, 2), (0, 2, 3)])
-        with group('PlumFar' if low else 'Plum'):
-            taper(bark, [(0, 0, -.07), (-.067, .076, .66), (.14, .02, 1.22),
-                  (.057, .21, 1.72), (.31, .22, 2.54)], [.268, .197, .143, .114, .074])
-            for i in range(14):
-                with at(.13, .13, 1.26+i*.064, i*2.4):
-                    r = u(1.69, 3.42)
-                    h = u(1.15, 3.36)
-                    start = (r*.57, .03, h*.7)
-                    taper(dark, [(0, 0, 0), (.55, .17, h*.48), start], [.097, .065, .031])
-                    for j in range(3 if low else 6):
-                        y = u(-.91, .98)
-                        z = h+u(-.68, .76)
-                        mid = (r*.81, y*.58, z*.8)
-                        taper(dark, [start, mid, (r, y, z)], [.036, .018, .004], 4)
-                        for k in range(4 if low else 8):
-                            t = u(.05, 1)
-                            v = Vector(start).lerp(Vector(mid), t *
-                                                   2) if t < .5 else Vector(mid).lerp(Vector((r, y, z)), t*2-1)
-                            c = pick(['fb8190', 'ffdadd', 'fff0e3', 'ce3953', 'e9879c'])
-                            with at(*v, u(0, tau), s=u(.052, .109)*(1.53 if low else 1)):
-                                if low:
-                                    mesh('Leaf/'+c, [(-1, 0, -.8), (1, 0, -.8), (1, 0, .83), (-1, 0,
-                                         1.02), (0, 1, 0), (0, -1, 0)], [(0, 1, 2, 3), (0, 4, 2, 5)])
-                                else:
-                                    # Each blossom has five folded petals, anthers and an angled normal.
-                                    n = Vector((u(-.86, .86), u(-.85, .85),
-                                               u(.02, .82))).normalized()
-                                    v1 = n.orthogonal().normalized()
-                                    v2 = n.cross(v1)
-                                    def petal(a, d, h): return (v1*cos(a)+v2*sin(a))*d+n*h
-                                    for b in range(5):
-                                        a = b*tau/5
-                                        mesh('Leaf/'+c, [(0, 0, 0), petal(a-.55, .68, .19), petal(a-.31, 1, .43), petal(
-                                            a+.04, .92, .48), petal(a+.34, 1, .45), petal(a+.53, .69, .22)], [(0, 1, 2, 3), (0, 3, 4, 5)])
-                                    mesh('Leaf/ffba43', [petal(a*tau/6, .267, .23)
-                                         for a in range(6)]+[n*.36], [(6, i, (i+1) % 6) for i in range(6)])
+    # Each fan grows from a swept bough. Match the large silhouette at both LODs.
+    for low in (False, True):
+        for willow in (True, False):
+            state = rng.getstate()
+            rng.seed(435 if willow else 778)
+            bark = 'Bark/705740' if willow else 'Bark/674638'
+            with group(('Willow' if willow else 'Plum') + ('Far' if low else '')):
+                h = 2.34 if willow else 1.85
+                taper(bark, [(0, 0, -.18), (.04, 0, .19), (.06, .08, .54),
+                             (-.06, .11, 1.02), (-.17, .08, 1.46), (-.16, .05, h)],
+                      [.48, .34, .275, .233, .203, .155], 7 if low else 16)
+                if not low:
+                    for k in range(11):
+                        with at(a=k*2.4):
+                            taper('Wood/473329', [(0, -.18, .56), (0, -.29, .2),
+                                  (.08, -.47, .06), (.17, -.74, -.02)], [.07, .104, .07, .012])
+                if not low:
+                    # Raised cambium seams twist up from the exposed root flare.
+                    for notch in range(37):
+                        a = notch*2.399
+                        def ridge(t):
+                            f = t*(h-.22)
+                            theta = a+.21*sin(f*3+notch*.91)
+                            r = .223+.13*exp(-f*3)+.014*cos(f*9+a)-.025*f
+                            return (.051*cos(f*2.1)-.045*f+r*cos(theta),
+                                    .073*sin(f*1.83)+r*sin(theta),.075+f)
+                        taper('Bark/'+pick(['634933','533c32','896552','7d5a40']),
+                              [ridge(j/10) for j in range(11)],
+                              [.009+.011*sin(pi*j/10)**2 for j in range(11)],4)
+                for i in range(9):
+                    rng.seed((123 if willow else 199)+i)
+                    with at(-.15, .07, h-.48+.06*i, i*2.399):
+                        reach = u(1.82, 3.18) if i < 7 else u(.52, 1.43)
+                        rise = u(1.96, 3.13) if i < 7 else u(3.18, 4)
+                        def bough(t):
+                            return Vector((reach*t, .36*sin(5*t+i)-.36*sin(i),
+                                           rise*(1-(1-t)**(2.12 if willow else 1.31))))
+                        taper(bark, [bough(j/8) for j in range(9)],
+                              [.132*(1-j/8)**1.4+.012 for j in range(9)], 5 if low else 10)
+                        for j in range(5):
+                            base = bough(.32+j*.16)
+                            side = (-1)**j
+                            tip = base + Vector((.51, side*(.92-.069*j), .34+.18*sin(i+j)))
+                            mid = base.lerp(tip, .47)+Vector((-.081, 0, .17))
+                            taper(bark, [base, mid, tip], [.044, .027, .007], 5)
+                            if willow:
+                                for k in range(3 if low else 5):
+                                    rng.seed(504*i+29*j+k)
+                                    a = mid.lerp(tip, u(.02, 1)) if k%3 else base.lerp(mid,u(.08,.96))
+                                    length = min(a.z+h-.47+.06*i-1.25, u(1.34, 3.56))
+                                    drift = u(-.16, .26)
+                                    def shoot(t):
+                                        return a+Vector((.33*(1-exp(-t*6))+drift*t+.065*sin(t*5),
+                                            side*(.18*sin(3*t)+.056*sin(7*t)), -length*t**1.29))
+                                    shade = pick(['889443','899f4a','6b8a45','96aa50','aabb62','5d7838'])
+                                    count = 8 if low else 18
+                                    if not low:
+                                        taper('Leaf/757337', [shoot(n/10) for n in range(11)],
+                                              [.012-.009*n/10 for n in range(11)], 3)
+                                    for n in range(count):
+                                        t = n/count
+                                        point = shoot(t)
+                                        d = shoot(min(t+.12, 1))-point
+                                        w = Vector((cos(n*2.4), sin(n*2.4), 0))
+                                        end = point + d.normalized()*u(.17,.32)+w*u(.07,.185)
+                                        e = Vector((-w.y,w.x,.28))*(.075 if low else .028)
+                                        q = point.lerp(end,.42)+Vector((0,0,.041))
+                                        mesh('Leaf/'+shade,[point,q+e,end,q-e,q+Vector((.012,.012,0))],
+                                             [(0,1,2,3)] if low else [(0,1,4),(4,1,2),(0,4,3),(4,2,3)],True)
+                            else:
+                                for k in range(3):
+                                    rng.seed(987*i+54*j+k)
+                                    stem = mid.lerp(tip, .48*k)
+                                    end = stem+Vector((u(-.32,.44), u(-.28,.29), u(.39,.87)))
+                                    taper('Wood/854937', [stem, stem.lerp(end,.42)+Vector((.058,0,.036)),end],
+                                          [.016,.01,.003],4)
+                                    for n in range(5 if low else 10):
+                                        t = u(.18,1)
+                                        a = n*2.4+i
+                                        normal = Vector((cos(a),sin(a),u(-.43,1.24))).normalized()
+                                        c = stem.lerp(end,t)+normal*.043
+                                        v = normal.orthogonal().normalized()
+                                        w = normal.cross(v)
+                                        r = u(.047,.089)
+                                        if not low:
+                                            taper('Bark/994f45',[stem.lerp(end,t),c],.006,3)
+                                        if not low and n%4 == 1:
+                                            orb('Leaf/c04c66', *c, .027, .028, .037, n=5,bands=3)
+                                            mesh('Leaf/88974b',[c,c+v*.05+w*.11,c+w*.24,c-v*.02+w*.13],[(0,1,2,3)])
+                                            continue
+                                        color = pick(['fff1eb','ffd6d7','ffb8c1','ffdfda','f69aaa'])
+                                        if low or n in (4,7,8):
+                                            mesh('Leaf/'+color,[c+1.31*r*(v*cos(q*1.257)+w*sin(q*1.257)) for q in range(5)],[(0,1,2,3,4)])
+                                            continue
+                                        for m in range(5):
+                                            b = m*tau/5+a
+                                            x = (v*cos(b)+w*sin(b))*r
+                                            y = (w*cos(b)-v*sin(b))*r
+                                            mesh('Leaf/'+color,[c+x*s+y*l+normal*r*z for s,l,z in
+                                                [(0,0,0),(.52,-.42,.18),(.91,-.32,.35),(1,.01,.31),
+                                                 (.91,.32,.37),(.52,.42,.18),(.53,0,.06)]],
+                                                 [(0,1,6),(1,2,3,6),(6,3,4,5),(0,6,5)],True)
+                                        orb('Leaf/ea9a46',*(c+normal*.014),.017,n=5,bands=3)
+            rng.setstate(state)
 
 
 def bell_tower(roof):
@@ -886,122 +920,126 @@ def western_garden():
 
 
 def winter_bridge():
-    """Patchy banks of melting snow, in the coordinate system of StoneBridge."""
     with group('BridgeSnow'):
         def crown(y): return 1.55*(1-(y/12)**2)
-        for side in [-1, 1]:
-            # The bridge stays clear down the middle. Snow clings to stone
-            # at the edge and around the baluster feet after a bright morning.
-            for n in range(7):
-                start = -11.98+n*3.42
-                length = u(2.67, 3.4)
-                vertices = []
-                faces = []
-                for k in range(17):
-                    y = start+length*k/16
-                    w = (.755+.162*sin(3*y)+.09*cos(5*y)+u(-.126, .144))*(.75 if side < 0 else 1)
-                    w *= max(.071, sin(k*pi/16)**.44)*(.46+.55*abs(y)/12)
-                    for i in range(6):
-                        t = i/5
-                        x = 3.65-t*w
-                        drift = .093*(1-t)**.69*(.87+.31*sin(6*y+t)+u(-.14, .13))
-                        vertices.append((x*side, y, crown(y)+.008+drift))
-                        j = len(vertices)-1
-                        if k*i:
-                            faces.append((j-7, j-1, j, j-6)[::side])
-                mesh('Paper/f5fcff', vertices, faces, True)
+        for side in (-1,1):
+            verts,faces=[],[]
+            for j in range(97):
+                y = j*.25-12
+                gap = 1/(1+exp((2.72-abs(y))*2))
+                wide = (.26 + gap*(3.09 if side < 0 else 2.21)
+                        +.13*sin(y*2)+.093*cos(y*4.4))
+                for k in range(16):
+                    f = k/15
+                    x = side*(3.75-f*wide)
+                    z = crown(y)+(.056+(.073+.125*gap+.046*cos(y*2+f))*((1-f)**.42))*(1-.47*f)
+                    if k == 15 or j in (0,96): z = crown(y)-.013
+                    verts.append((x,y,z))
+                    a=len(verts)-1
+                    if j*k: faces.append((a-17,a-1,a,a-16)[::side])
+            mesh('Paper/f3faff',verts,faces,True)
             for j in range(17):
-                y = j*1.5-12
-                if j % 5 == 1 and side < 0:
-                    continue
-                profile('Paper/f6fcfe', side*3.78, y, crown(y)+1.177,
-                        [(.001, .124), (.064, .129), (.093, .098), (.108, .036)], 10)
-            for k in range(90):
-                y = u(-11.9, 11.9)
-                w = u(.02, .126)
-                x = (3.4-u(0, 1.14))*side
-                mesh('Paper/e5f1f8', [(x+w*cos(a*pi/4), yy, crown(yy)+.011)
-                     for a in range(8) for yy in [y+w*sin(a*pi/4)*.81]], [tuple(range(8))])
+                y=j*1.5-12
+                profile('Paper/f7fbff',side*3.78,y,crown(y)+1.14,
+                        [(0,.143),(.08,.171),(.142,.123),(.181,.056)],14)
+                if j<16:
+                    beam('Paper/eaf3fa',(side*3.78,y,crown(y)+.91),
+                         (side*3.78,y+1.5,crown(y+1.5)+.91),.076,n=10)
 
 
 def lotus_screen():
-    """Free-standing, pierce-cut paper art for the Quyuan winter festival."""
-    with group("LotusScreen"):
-        centre = 1.352
-        satin = "Paper/ae2019"
-        peach = "Paper/da4424"
-        blush = "Paper/e95f3b"
+    # Flower with three cupped whorls, golden anthers, seed pod, folded pads.
+    with group('LotusScreen'):
+        with group('LotusStem',parent='LotusScreen'):
+            for x,y,z in [(0,0,1.05),(.39,.08,.68),(-.32,.14,.79)]:
+                taper('Leaf/708347',[(0,0,-.13),(.07,0,.27),(x*.76,y,.51),(x,y,z)],.018)
+        with group('LotusLeaf',parent='LotusScreen'):
+            for x,y,z,r in [(.39,.08,.68,.42),(-.32,.14,.79,.38),(-.2,-.26,.29,.33)]:
+                for j in range(36):
+                    def pad(k,w):
+                        a=k*tau/36
+                        return (x+r*w*cos(a),y+r*w*sin(a),z+.12*w**2+.026*w*sin(5*a)+.13*w*sin(a))
+                    for k in range(4):
+                        mesh('Leaf/'+['396c55','418368','579678','7baa76'][k],
+                             [pad(j,(k+.04)/4),pad(j+1,(k+.04)/4),pad(j+1,(k+1.04)/4),pad(j,(k+1.04)/4)],[(0,1,2,3)],True)
+                    if j%3==0: beam('Leaf/afc78a',pad(j,0),pad(j,.94),.004)
+        with group('LotusPetal',(0,0,1.02),parent='LotusScreen'):
+            for layer,count in enumerate([10,8,6]):
+                for i in range(count):
+                    with at(0,0,1.02,i*tau/count+layer*.43):
+                        def petal(t,u):
+                            width = (.173-.023*layer)*sin(t*pi)**.68
+                            rise = (.082+.091*layer)*t+.078*t*t-.061*t**6
+                            return (.05+t*(.468-layer*.111)-.029*t**3,
+                                    u*width,.023*layer+rise+.074*u*u*sin(t*pi)+.013*t*sin(i+u*2))
+                        points = [petal(.001+.998*j/16,k/5-1) for j in range(17) for k in range(11)]
+                        faces = [(a,a+11,a+12,a+1) for a in range(176) if a%11!=10]
+                        mesh('Paper/fff7e9',points,faces,True)
+                        colors = bins['LotusPetal','Paper'][2]
+                        for j in range(len(points)):
+                            t = (j//11)/16
+                            edge = abs(j%11-5)/5
+                            rose = min(1,.093+.74*t**3+.13*edge+.042*cos(j%11*2.57))
+                            colors[j-len(points)] = (1-.17*rose,.88-.826*rose,.769-.476*rose,1)
+            profile('Leaf/b9af39',0,0,1.11,[(0,.05),(.163,.112),(.176,.1)],24)
+            for j in range(30):
+                a=j*tau/30
+                beam('Leaf/ffce55',(.08*cos(a),.08*sin(a),1.14),(.158*cos(a),.158*sin(a),1.256),.005)
+                orb('Leaf/ffb526',.158*cos(a),.158*sin(a),1.256,.017,n=6,bands=4)
+                if j%3==0:orb('Leaf/7d852c',.071*cos(a),.071*sin(a),1.29,.013,n=6,bands=4)
 
-        def circle(r, y=-.047):
-            return [(r*cos(i*tau/96), y, centre+r*sin(i*tau/96)) for i in range(97)]
-        walltile("Paper/ffedc8", circle(.887, 0)[:-1], (0, .047, 0))
-        for r, rad, c in [(.905, .063, mahogany), (.854, .018, gold), (.81, .009, satin), (.946, .011, gold)]:
-            taper(c, circle(r), rad, 8)
-        for j in range(36):
-            a = tau*j/36
-            x, z = .832*cos(a), centre+.832*sin(a)
-            mesh(satin, [(x+.016*cos(b*pi/2+a), -.053, z+.016*sin(b*pi/2+a))
-                 for b in range(4)], [(0, 1, 2, 3)])
-        for s in [-1, 1]:
-            box(mahogany, 1.014*s, 0, .094, .19, .827, .168)
-            box(mahogany, 1.014*s, 0, 1.281, .109, .127, 2.38)
-            box(lacquer, .633*s, 0, .313, .778, .096, .073)
-            taper(dark, [(s*1.018, 0, .363), (s*.75, 0, .618), (s*.521, 0, .618)], .043, 7)
-            for z in [.16, .42, .49, 1.27, 1.41, 2.32, 2.41]:
-                box(gold, s*1.014, 0, z, .117, .132, .039)
-            profile(gold, s*1.014, 0, 2.459, [(0, .099),
-                    (.046, .121), (.11, .058), (.179, .021)], 10)
-            lantern(.831*s, -.111, 2.112, .146)
-        box(lacquer, 0, 0, .451, 2.17, .186, .09)
-        box(mahogany, 0, .018, 2.392, 2.276, .179, .077)
-        with group("LotusStem", (0, 0, 0), "LotusScreen"):
-            for side in [-1, 1]:
-                taper(satin, [(0, -.06, .73), (.042, -.06, .846),
-                      (.034, -.06, 1.001), (.26*side, -.06, 1.123)], .017, 6)
-                for k in range(3):
-                    z = .696+.063*k
-                    taper(satin, [(x*side, -.064, z+.018*sin(x*36))
-                          for x in [j*.021 for j in range(11+3*k)]], .008, 5)
-            taper(satin, [(.03, -.068, .83), (.061, -.068, 1.04),
-                  (-.029, -.068, 1.308), (0, -.068, 1.48)], .021, 8)
-        with group("LotusLeaf", (0, 0, 0), "LotusScreen"):
-            # Tapered cut-outs separate the leaf ribs. The backing paper
-            # remains visible between the strips and through the petal cuts.
-            for s in [-1, 1]:
-                base = (s*.166, -.077, 1.072)
 
-                def edge(t):
-                    return (s*(.15+.507*sin(t*pi*.81)), -.076, 1.059+.267*t+.052*sin(4.74*t)+.036*cos(t*21))
-                for i in range(12):
-                    a = i/12
-                    b = (i+.84)/12
-                    mesh(satin if i % 3 else peach, [base, edge(a), edge(
-                        (a+b)*.5), edge(b)], [(0, 1, 2), (0, 2, 3)])
-                taper(satin, [edge(j/36) for j in range(37)], .013, 5)
-                taper(satin, [(s*.19, -.073, 1.105), (s*.416, -.073, 1.016),
-                      (s*.47, -.073, 1.084)], .012, 5)
-        with group("LotusPetal", (0, 0, 0), "LotusScreen"):
-            for k in range(-4, 5):
-                a = k*.309
-                length = .59-.021*abs(k)
-                y = -.099+.004*abs(k)
-
-                def petal(t, sign):
-                    w = .146*(sin(pi*t)**.87)*sign
-                    return (sin(a)*length*t+w*cos(a), y-.009*sin(pi*t), 1.421+cos(a)*length*t-w*sin(a))
-                for s in [-1, 1]:
-                    edge = [petal(i/10, s) for i in range(11)]
-                    inner = [(x*.735+sin(a)*length*i/10*.265, yy, z*.735+(1.421+cos(a)
-                              * length*i/10)*.265) for i, (x, yy, z) in enumerate(edge)]
-                    mesh(satin, edge+inner, [(i, i+1, i+12, i+11) for i in range(10)])
-                tip = [petal(i/10, 1) for i in range(1, 10)]+[petal(i/10, -1)
-                                                              for i in range(9, 0, -1)]
-                tip = [(x*.57, y-.001, 1.421+(z-1.421)*.57) for x, y, z in tip]
-                mesh(blush if k % 2 else peach, tip, [tuple(range(len(tip)))])
-            for j in range(-4, 5):
-                taper(peach, [(0, -.127, 1.323), (j*.029, -.127, 1.46)], .014, 6)
-                orb(gold, j*.029, -.136, 1.465, .024, n=8, bands=4)
-            taper(satin, [(-.22, -.125, 1.447), (0, -.125, 1.369), (.22, -.125, 1.447)], .027, 7)
+def fair():
+    with group("Zither"):
+        for s in [-1,1]:
+            for k in [-1,1]:
+                beam(dark,(s*.68,k*.17,0),(s*.61,k*.13,.81),.04)
+            box(gold,s*.61,0,.766,.094,.436,.03)
+        box(mahogany,0,0,.82,1.89,.435,.144)
+        for j in range(21):
+            y=(j-10)*.018
+            x=(j-10)*.046
+            beam('Paper/fff2cb',(-.81,y,.913),(x,y,.965),.0024,n=4)
+            beam('Paper/fff2cb',(x,y,.965),(.81,y,.913),.0024,n=4)
+            for s in [-1,1]:
+                beam(dark,(x+s*.032,y,.889),(x,y,.963),.007,n=4)
+                orb(gold,s*.82,y,.91,.007,n=6,bands=3)
+        for s in (-1,1):
+            box('Wood/462423',s*.874,0,.899,.139,.434,.023)
+            for j in range(3):torus(gold,s*.874,.102*(j-1),.914,.039,.003,12)
+    with group('Fan'):
+        for j in range(22):
+            with at(a=(j-10.5)*.103):
+                beam('Wood/c7945c',(0,0,0),(0,-.44,0),.005)
+                mesh('Paper/'+('fff4c6' if j%2 else 'ed7165'),[(-.009,-.145,0),(.009,-.145,0),(.025,-.44,.016),(-.025,-.44,.016)],[(0,1,2,3)])
+                beam(gold,(-.025,-.434,.017),(.025,-.434,.017),.005)
+    for n,c in [('Ginger','ce7d36'),('InkCat','3c3946'),('Calico','eee1c4')]:
+        with group(n):
+            ivory='fff1df'
+            orb(c,0,.03,.229,.126,.24,.125,18,12)
+            orb(ivory,0,-.119,.207,.102,.099,.117)
+            orb(c,0,-.175,.356,.152,.125,.135,20,14)
+            for s in (-1,1):
+                for j in (-1,1):
+                    y=.15*j+.033
+                    profile(c,s*.074,y,0,[(.03,.036),(.16,.044),(.245,.061)],10)
+                    orb(ivory,s*.074,y-.025,.037,.044,.062,.036)
+                profile(c,s*.094,-.16,.417,[(0,.061,.048),(.075,.046,.031),(.139,.004)],12)
+                mesh('Paper/e9978c',[(s*.056,-.206,.46),(s*.129,-.206,.46),(s*.099,-.187,.542)],[(0,1,2)])
+                orb('a8be75',s*.059,-.29,.366,.027,.012,.029)
+                orb(ink,s*.059,-.3,.366,.009,.007,.025)
+                orb(ivory,s*.055,-.305,.376,.005)
+                orb(ivory,s*.028,-.291,.326,.044,.026,.033)
+                for j in range(3):
+                    beam(ivory,(s*.038,-.312,.322),(s*.192,-.316,.306+j*.021),.0016,n=4)
+            orb('bf7669',0,-.318,.337,.016,.009,.011)
+            torus(red,0,-.134,.274,.107,.012)
+            orb(gold,0,-.24,.252,.024)
+            for j in range(4):
+                orb('98502d' if n!='InkCat' else '777174',.069,.05*j,.315,.062,.021,.039)
+            with group(n+'Tail',(0,.217,.244),n):
+                taper(c,[(0,.217,.244),(.055,.32,.273),(.09,.364,.365),(.06,.381,.502),(-.011,.373,.556),(-.069,.356,.53)], [.036,.034,.033,.029,.026,.013],10)
+                orb(ivory,-.068,.356,.53,.022)
 
 
 def distant_sets():
@@ -1027,14 +1065,14 @@ def distant_sets():
                     box(stone, s*3.78, b, .54, .221, .197, 1.21)
     with group("FestivalSpanFar"):
         for s in [-1, 1]:
-            beam(mahogany, (s*3.53, 0, 0), (s*3.53, 0, 5.17), .093, n=5)
+            beam(mahogany, (s*4.01, 0, 0), (s*4.01, 0, 5.17), .093, n=5)
         for x in [-3.18, -2.36, -1.24, 1.24, 2.36, 3.18]:
             h = 3.88+.053*x*x
             for k in range(3 if abs(x) > 3 else 1):
                 profile("GlowRed/de371c", x, 0, h-k*.72,
                         [(-.24, .17), (-.067, .29), (.096, .29), (.24, .17)], 8)
             beam(gold, (x, 0, h-.51), (x, 0, h+.46), .036, n=5)
-        taper(gold, [(x*.5, 0, 4.27+.053*(x*.5)**2) for x in range(-7, 8)], .024, 5)
+        taper(gold, [(x*.5, 0, 4.27+.053*(x*.5)**2) for x in range(-8, 9)], .024, 5)
         taper(red, [(.39*sin(3*a/24*tau), 0, 3.88+.39*sin(2*a/24*tau)) for a in range(25)], .059, 5)
         beam(red, (0, 0, 3.61), (0, 0, 2.96), .061, n=5)
     with group("TeaRowFar"):

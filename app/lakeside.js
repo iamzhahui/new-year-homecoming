@@ -49,11 +49,11 @@ export function shores(scene, rand) {
           u,
           0.763,
           v,
-          u + 0.035,
+          u + 0.019,
           0.763,
           v + 0.017,
           u + rand() * 0.22 - 0.11,
-          0.81 + rand() * 0.31,
+          0.8 + rand() * 0.19,
           v - 0.09,
         );
       }
@@ -128,11 +128,12 @@ export function shores(scene, rand) {
   }
   const blade = new T.BufferGeometry();
   blade.setAttribute("position", new T.Float32BufferAttribute(grass, 3));
+  blade.computeVertexNormals();
   scene.add(
     new T.Mesh(
       blade,
-      new T.MeshBasicMaterial({
-        color: 0x8a9957,
+      new T.MeshLambertMaterial({
+        color: 0x718049,
         side: T.DoubleSide,
         fog: true,
       }),

@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {test} from "node:test";
+import {newYearStops} from "../app/new-year-stops.mjs";
+import {POST} from "../app/stations/hongcun/room/route.js";
+import {POST as chaoyangPOST} from "../app/stations/chaoyang/duet/route.js";
+const manifest=JSON.parse(await readFile(new URL("../public/integration-stations.json",import.meta.url),"utf8"));
+const home=await readFile(new URL("../app/page.jsx",import.meta.url),"utf8");
+test("All nine mapped stations are accounted for; released entries lazy load their own scenes",async()=>{
+  assert.deepEqual(manifest.stations.map(x=>x.id),newYearStops.map(x=>x.id));
+  for(const x of manifest.stations){
+    if(x.id==="hangzhou")continue;
+    assert.equal(home.includes(`import("./stations/${x.id}/index.jsx")`),x.mode==="integrated-preview",x.id);
+    if(x.mode==="integrated-preview")assert.ok((await readFile(new URL(`../app/stations/${x.id}/index.jsx`,import.meta.url),"utf8")).includes("export default"));
+  }
+});
+test("Only verified online multiplayer is disclosed; non-durable Hongcun endpoint is disabled",async()=>{
+  assert.deepEqual(manifest.multiplayer,["hangzhou"]);
+  assert.match(home,/pairEnabled=\{false\}/);
+  assert.equal(POST().status,503);
+  assert.equal(chaoyangPOST().status,503);
+});

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Map,
   Stamp,
@@ -21,6 +21,19 @@ import Roam from "./Roam";
 import "./hangzhou.css";
 import { newYearStops } from "./new-year-stops.mjs";
 import { WEST_STEPS, WEST_MASK, westSegment, westWarmth } from "./west-lake.mjs";
+// Only fully integrated station branches enter this registry; other cities
+// keep their previous playable preview until their committed releases pass QA.
+const stations = {
+  hongcun: lazy(() => import("./stations/hongcun/index.jsx")),
+  beijing: lazy(() => import("./stations/beijing/index.jsx")),
+  hemu: lazy(() => import("./stations/hemu/index.jsx")),
+  sanya: lazy(() => import("./stations/sanya/index.jsx")),
+  harbin: lazy(() => import("./stations/harbin/index.jsx")),
+  chaoyang: lazy(() => import("./stations/chaoyang/index.jsx")),
+  chengdu: lazy(() => import("./stations/chengdu/index.jsx")),
+  guangzhou: lazy(() => import("./stations/guangzhou/index.jsx")),
+};
+
 const stops = [
   [
     73,
@@ -295,19 +308,19 @@ export default function Page() {
   }
   const music=useRef(null)
   function soundtrack(){
-    if(mute||document.hidden)return
+    if(mute||document.hidden||walking)return
     const player=music.current??=new Audio("/spring.mp3")
     player.loop=true
     if(player.paused)player.play().catch(()=>{})
   }
   useEffect(()=>{
-    function resume(){if(document.hidden||mute)music.current?.pause();else if(music.current)soundtrack()}
+    function resume(){if(document.hidden||mute||walking)music.current?.pause();else if(music.current)soundtrack()}
     resume()
     document.addEventListener('visibilitychange',resume)
     document.addEventListener('pointerup',soundtrack)
     document.addEventListener('keydown',soundtrack)
     return ()=>{document.removeEventListener('pointerup',soundtrack);document.removeEventListener('keydown',soundtrack);document.removeEventListener('visibilitychange',resume);music.current?.pause()}
-  },[mute])
+  },[mute,walking])
   function go(i) {
     soundtrack();
     if (dest >= 0) return;
@@ -332,7 +345,13 @@ export default function Page() {
     P("link");
   }
   function launchStation(index){ if(index===0){setHangzhouTour(true);}else{walkTo(newYearStops[index]);} }
-  if(walking)return <Roam station={walking} tr={tr} close={()=>walkTo(null)} mute={mute}/>
+  if(walking){
+    const Station=stations[walking.id];
+    const close=()=>walkTo(null);
+    return Station ? <Suspense fallback={<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
+      <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} pairEnabled={false} clockOffset={offset.current}/>
+    </Suspense> : <Roam station={walking} tr={tr} close={close} mute={mute}/>;
+  }
   const button = (label, icon, action) => (
     <button title={tr(label)} aria-label={tr(label)} onClick={action}>
       {icon}
@@ -343,7 +362,7 @@ export default function Page() {
       {hangzhouTour ? <Hangzhou onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
-          {newYearStops.map(({name,id,headline},i)=><button className="citySeal" key={id} title={tr(headline)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
+          {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} title={tr(headline)+" · "+tr(status)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
           <MapPin size={16} fill="#b32816"/>{tr(name)}</button>)}
           {dest>=0&&<><Flight from={origin<0||origin===dest?[9,77]:points[origin]} to={points[dest]} still={still} done={()=>{setOrigin(dest);D(-1);launchStation(dest)}}/><div className="airlabel">{tr("飞往 |Flying to ")}{tr(newYearStops[dest].name)}</div></>}
         </div>

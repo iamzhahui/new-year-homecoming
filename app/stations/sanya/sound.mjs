@@ -1,0 +1,119 @@
+// Original synthesized surf, footsteps, hull horn and pentatonic chimes.
+// No audio context or sample is created before the first gesture.
+export function soundscape(prefs) {
+  let ctx,
+    output,
+    wash,
+    filter,
+    music,
+    noise,
+    muted = prefs.mute;
+  let level = prefs.ambience ?? 0.65,
+    notes = prefs.music ?? 0.38,
+    lastNote = 0,
+    bar = 0;
+  function adjust() {
+    if (!ctx) return;
+    output.gain.setTargetAtTime(muted ? 0 : 0.57, ctx.currentTime, 0.045);
+    music.gain.setTargetAtTime(notes, ctx.currentTime, 0.048);
+  }
+  function unlock() {
+    if (muted || !window.AudioContext) return;
+    if (!ctx) {
+      ctx = new AudioContext();
+      output = ctx.createGain();
+      output.connect(ctx.destination);
+      music = ctx.createGain();
+      music.connect(output);
+      const bed = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+      const data = bed.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      noise = ctx.createBufferSource();
+      noise.buffer = bed;
+      noise.loop = true;
+      wash = ctx.createGain();
+      wash.gain.value = 0;
+      filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 540;
+      noise.connect(filter);
+      filter.connect(wash);
+      wash.connect(output);
+      noise.start();
+      adjust();
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+  function tone(freq, delay = 0.001, vol = 0.12, duration = 0.6, dest = output, type = 'sine') {
+    if (!ctx || muted) return;
+    const at = ctx.currentTime + delay;
+    const osc = ctx.createOscillator(),
+      env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    env.gain.setValueAtTime(0.00001, at);
+    env.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.00001, at + duration);
+    osc.connect(env);
+    env.connect(dest);
+    osc.start(at);
+    osc.stop(at + duration + 0.03);
+  }
+  return {
+    unlock,
+    settings(m, a, b) {
+      muted = m;
+      level = a;
+      notes = b;
+      unlock();
+      adjust();
+    },
+    step(wood) {
+      tone(wood ? 138 : 82, 0.001, 0.08, 0.113, output, 'triangle');
+    },
+    cue(kind) {
+      if (kind === 'boat') {
+        tone(195, 0.01, 0.13, 1.47, output, 'triangle');
+        tone(247, 0.04, 0.09, 1.39);
+      } else if (kind === 'snap') {
+        tone(888, 0.005, 0.09, 0.081, output, 'triangle');
+        tone(440, 0.061, 0.11, 0.09);
+      } else if (kind === 'miss') tone(188, 0.012, 0.1, 0.28);
+      else
+        (kind === 'arrive' ? [392, 494, 587, 784] : [622, 932]).forEach((v, i) =>
+          tone(v, i * 0.107, 0.15, 0.67)
+        );
+    },
+    note(i) {
+      tone([392, 440, 523.25, 587.33, 659.25, 784][i % 6], 0, 0.21, 1.34);
+    },
+    update(t, region, game, paused) {
+      if (!ctx || muted) return;
+      const dive = game === 'reef' || game === 'shark';
+      const splash = ['jet', 'surf', 'river', 'funnel', 'drop'].includes(game);
+      const f = dive ? 160 : splash ? 1190 : 630 + 324 * Math.sin(t * 1.37);
+      filter.frequency.setTargetAtTime(f, ctx.currentTime, 0.21);
+      const a = dive ? 0.37 : splash ? 0.29 : region === 'town' ? 0.03 : 0.17 + 0.105 * Math.sin(t * 1.37);
+      wash.gain.setTargetAtTime(level * a * (paused ? 0.42 : 1), ctx.currentTime, 0.19);
+      if (t - lastNote > 0.53 && !paused) {
+        const score = [
+          64, 67, 69, 72, 0, 69, 67, 0, 62, 64, 67, 64, 0, 62, 60, 0, 55, 60, 62, 64, 67, 0, 69, 0, 67, 64,
+          62, 60, 0, 0, 0, 0,
+        ];
+        const key = score[bar % score.length];
+        if (key) tone(440 * 2 ** ((key - 69) / 12), 0, 0.126, 1.26, music, 'triangle');
+        if (bar % 4 === 0) tone(bar % 8 === 0 ? 130.813 : 98, 0, 0.17, 2.5, music);
+        bar++;
+        lastNote = t;
+      }
+    },
+    visibility(hidden) {
+      if (!ctx) return;
+      if (hidden) ctx.suspend().catch(() => {});
+      else unlock();
+    },
+    dispose() {
+      if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
+    },
+  };
+}

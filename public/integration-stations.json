@@ -1,0 +1,52 @@
+{
+  "stations": [
+    {
+      "id": "hangzhou",
+      "mode": "integrated-preview",
+      "commit": "6df4a7a8550a6f8e59c5c10b8fe6f1e8edd8a3a3"
+    },
+    {
+      "id": "hongcun",
+      "mode": "integrated-preview",
+      "commit": "3ea647d6e347511923e1fb2ad8d20f47b1fee78e"
+    },
+    {
+      "id": "beijing",
+      "mode": "integrated-preview",
+      "commit": "5c484b934208552dde7948fd8ca701015572d494"
+    },
+    {
+      "id": "hemu",
+      "mode": "integrated-preview",
+      "commit": "f47ebc1821decb06193832301a485411a50f454c"
+    },
+    {
+      "id": "sanya",
+      "mode": "integrated-preview",
+      "commit": "67ecfab1bc1a214c2a37c147fa0777520ba79f65"
+    },
+    {
+      "id": "harbin",
+      "mode": "integrated-preview",
+      "commit": "2595498bd2c4b4ecc258230cd1589c0b281d4f73"
+    },
+    {
+      "id": "chaoyang",
+      "mode": "integrated-preview",
+      "commit": "636b078f05aa14671e0db22597c218c59657cf8c"
+    },
+    {
+      "id": "chengdu",
+      "mode": "integrated-preview",
+      "commit": "344c87b120478d96a9ed77af8f2c93830bcc937b"
+    },
+    {
+      "id": "guangzhou",
+      "mode": "integrated-preview",
+      "commit": "ed39b503b62d3ccad23a1410b057c8651696c236"
+    }
+  ],
+  "multiplayer": [
+    "hangzhou"
+  ]
+}

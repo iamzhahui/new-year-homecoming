@@ -1,0 +1,25 @@
+.cd-station { position: fixed; inset: 0; background: #263b32; color: #fff2d6; font: 16px/1.45 system-ui, sans-serif; z-index: 5; }
+.cd-station * { box-sizing: border-box; }
+.cd-station canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.cd-station button { min-height: 40px; padding: 7px 13px; border: 1px solid #c59e69; border-radius: 10px; background: #603328; color: #fff2d6; font: inherit; cursor: pointer; box-shadow: none; }
+.cd-station button:focus-visible { outline: 3px solid #f7d773; outline-offset: 2px; }
+.cd-top, .cd-controls { position: absolute; display: flex; gap: 6px; align-items: center; }
+.cd-top { top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; flex-wrap: wrap; }
+.cd-top button:first-child { margin-right: auto; }
+.cd-controls { bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+.cd-controls button { width: 42px; padding: 4px; font-size: 20px; touch-action: none; }
+.cd-panel { position: absolute; bottom: 76px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(94%, 520px); padding: 14px 18px; border: 1px solid #b88c58; border-radius: 16px; background: #342219ed; text-align: center; }
+.cd-panel p { margin: 6px 0 10px; }
+.cd-map { top: 68px; bottom: auto; width: 360px; max-height: calc(100% - 145px); overflow: auto; overscroll-behavior: contain; }
+.cd-map svg { display: block; width: 100%; max-height: 270px; margin: auto; }
+.cd-destinations, .cd-choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.cd-destinations button { flex: 1 1 42%; font-size: 14px; }
+.cd-game > button { margin: 4px; }
+.cd-pulse { color: #ffdc6a; text-shadow: 0 0 12px #ffb52e; font-weight: 800; }
+@media (max-width: 480px) {
+  .cd-top { left: 6px; right: 6px; gap: 4px; }
+  .cd-top button, .cd-panel button { font-size: 14px; padding: 6px 9px; }
+  .cd-controls { gap: 4px; }
+  .cd-controls button { width: 38px; min-height: 42px; }
+  .cd-panel { padding: 10px; }
+}

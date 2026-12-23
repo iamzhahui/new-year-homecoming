@@ -1,0 +1,585 @@
+import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { bridge, byId, heightAt, parade, spawn, waterTrail } from "./village.mjs";
+import { move, nearby, free, route, itinerary, wallAt, belowEaves, distance } from "./walk.mjs";
+import { noiseMap, patina, vec, lampField, canvasMap } from "./matter.mjs";
+import { landscape } from "./landscape.mjs";
+import { innView } from "./postcards.mjs";
+import { oxWalk } from "./ox.mjs";
+import { newTrip, flow, scoreboard, steer } from "./river.mjs";
+import { riverView } from "./river-view.mjs";
+import { villageLife } from "./life.mjs";
+import { disposeGroup, fish } from "./models.mjs";
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const rad=Math.PI/180;
+const portraitBearing=(camera,subject)=>Math.atan2(camera.x-subject.x,camera.z-subject.z);
+const bearing=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]);
+
+async function buildings(signal) {
+  const request=await fetch("/places/hongcun/waterside.bin",{signal});
+  if(!request.ok) throw Error("Cannot load waterside.bin ("+request.status+")");
+  const bytes=await new Response(request.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  signal.throwIfAborted();
+  const model=await new GLTFLoader().parseAsync(bytes,"/places/hongcun/");
+  return model.scene;
+}
+
+function routeMarks(scene){
+  const marks=new T.InstancedMesh(new T.CircleGeometry(.105,12).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:0xffcd65,transparent:true,opacity:.86}),18);
+  marks.frustumCulled=false;
+  marks.count=0;
+  scene.add(marks);
+  const dot=new T.Matrix4();
+  return (pos,path)=>{
+    marks.count=0;
+    let p=pos;
+    for(const q of path){
+      const d=distance(p,q);
+      for(let i=.85;i<d;i+=.91) {
+        const x=p[0]+(q[0]-p[0])*i/d, y=p[1]+(q[1]-p[1])*i/d;
+        dot.makeTranslation(x,heightAt(x,y)+.126,-y);
+        marks.setMatrixAt(marks.count++,dot);
+        if(marks.count===18) break;
+      }
+      p=q;
+      if(marks.count===18) break;
+    }
+    marks.instanceMatrix.needsUpdate=true;
+  };
+}
+
+// Static buildings and trees use a cached directional shadow. A single
+// instanced soft patch stays under each moving pair of feet without stale
+// silhouettes left behind in the shadow map.
+function footShadows(scene,actors){
+  const map=canvasMap(64,(ctx,n)=>{
+    const halo=ctx.createRadialGradient(32,32,3,32,32,32);
+    halo.addColorStop(0,"#161427aa");halo.addColorStop(.46,"#26141758");halo.addColorStop(1,"#23110e00");
+    ctx.fillStyle=halo;ctx.fillRect(0,0,n,n);
+  });
+  const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
+  const disks=new T.InstancedMesh(new T.PlaneGeometry(1.16,.76).rotateX(-Math.PI/2),material,actors.length);
+  disks.frustumCulled=false;
+  const up=new T.Vector3(0,1,0),normal=new T.Vector3(),stamp=new T.Object3D();
+  for(const actor of actors)actor.body.traverse(child=>{child.castShadow=false;});
+  scene.add(disks);
+  return ()=>{
+    disks.count=0;
+    for(const {body} of actors){
+      if(!body.visible)continue;
+      const x=body.position.x,y=-body.position.z;
+      const sx=heightAt(x+.05,y)-heightAt(x-.05,y),sy=heightAt(x,y+.05)-heightAt(x,y-.05);
+      normal.set(-sx,.1,sy).normalize();
+      stamp.quaternion.setFromUnitVectors(up,normal);
+      stamp.position.copy(body.position);
+      stamp.position.y+=.028;
+      stamp.updateMatrix();
+      disks.setMatrixAt(disks.count++,stamp.matrix);
+    }
+    disks.instanceMatrix.needsUpdate=true;
+  };
+}
+
+export async function enter(canvas,signal,options,emit) {
+  const model=await buildings(signal);
+  if(signal.aborted){disposeGroup(model);return;}
+  const scene=new T.Scene();
+  const camera=new T.PerspectiveCamera(60,1,.045,240);
+  const low=options.low;
+  const renderer=new T.WebGLRenderer({
+    canvas,antialias:!low,alpha:false,powerPreference:low?"low-power":"high-performance",
+  });
+  let outdoors, closed=false;
+  function dispose(){
+    if(closed) return;
+    closed=true;
+    renderer.setAnimationLoop(null);
+    outdoors?.dispose();
+    disposeGroup(scene);
+    renderer.dispose();
+  }
+  signal.addEventListener("abort",dispose,{once:true});
+  const grain=noiseMap();
+  signal.addEventListener("abort",()=>grain.dispose(),{once:true});
+  const life=villageLife(scene,low);
+  const contacts=footShadows(scene,[life.player,life.visitor,...life.team,...life.people]);
+  const field=lampField(life.sources);
+  signal.addEventListener("abort",()=>field.map.value.dispose(),{once:true});
+  const windows=new Set();
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    o.receiveShadow=o.castShadow=true;
+    const m=o.material;
+    if(m.name==="Window") windows.add(m);
+    if(["Roof","Metal","Wood","Plaster"].includes(m.name))m.side=T.DoubleSide;
+    if(["Stone","Wood","Plaster","Roof"].includes(m.name))patina(m,grain,field);
+  });
+  scene.add(model);
+  outdoors=landscape(scene,renderer,grain,low);
+  patina(outdoors.ground.material,grain,field);
+  const trail=routeMarks(scene);
+  const keys=new Set();
+  const lensTarget=new T.Vector3();
+  let waveStart=-100,trip=null,river=null,previousRiver="",waterClock=0;
+  const opening=(canvas.clientWidth<.8*canvas.clientHeight?-35:spawn[2])*rad;
+  const state={
+    pos:spawn.slice(0,2),yaw:opening,heading:opening,
+    pitch:-.16,moving:false,firstPerson:false,parading:false,leg:0,finale:false,photo:null,
+    save:options.save, path:[], goal:null, pause:false,look:false,
+  };
+  const on=(el,name,fn,extra={})=>el.addEventListener(name,fn,{...extra,signal});
+  let drag, stick=[0,0], lastStatus="",lastUi=0, lastMotion=0, stepMeters=0;
+  let queue=[], fullLength=0, tracking=null, view=null;
+  let clock=performance.now(), elapsed=0, lastRender=-Infinity;
+  let overrideLamp, priorLamp="";
+  const resetInput=()=>{keys.clear();stick=[0,0];drag=null;};
+  function endRiver(finished=false){
+    if(!trip)return;
+    const result=finished?scoreboard(trip):null;
+    river.dispose();
+    camera.up.set(0,1,0);
+    trip=river=null;
+    outdoors.water.forceUpdate=true;
+    emit("riverEnd",result);
+  }
+  const stop=(announce=false)=>{
+    endRiver();
+    if(announce&&tracking) emit("stopped",tracking);
+    state.path=[];state.goal=null;state.parading=false;state.finale=false;state.leg=0;
+    state.moving=false;tracking=null;queue=[];fullLength=0;
+    resetInput();
+  };
+  function jump(id) {
+    const p=byId[id];
+    if(!p)return;
+    stop();
+    state.pos=[p.x,p.y];
+    state.yaw=state.heading=p.yaw*rad;
+    state.pitch=-.16;
+    outdoors.water.forceUpdate=true;
+    lastStatus="";
+  }
+  function go(id,walk=null) {
+    const place=byId[id];
+    if(!place)return;
+    const waterLeg=walk?.startsWith("water-")?Number(walk.at(-1)):-1;
+    const points=walk==="parade"?parade:walk==="ox"?oxWalk:waterLeg>=0?waterTrail.slice(waterLeg,waterLeg+2):[[place.x,place.y]];
+    const path=itinerary(state.pos,points);
+    if(!path){emit("blocked");return;}
+    stop();
+    state.path=path;
+    state.goal=id;
+    state.parading=walk==="parade";
+    tracking=walk;
+    queue=points.slice();
+    fullLength=queue.length;
+    state.pitch=-.19;
+    lastMotion=-Infinity;
+  }
+  function aim(p) {
+    const path=route(state.pos,p);
+    if(!path)return;
+    stop(true);
+    state.path=path;
+    lastMotion=-Infinity;
+  }
+  function compose(id) {
+    stop();
+    state.photo=id;
+    view=id?{pan:id==="bridge"||id==="moon"?.15:0,tilt:0,zoom:1}:null;
+    outdoors.water.forceUpdate=true;
+  }
+  const ctl={
+    go,jump,stop,compose,
+    findFriend(pos){
+      if(free(...pos))aim(pos);
+    },
+    startRiver(gentle){
+      if(!options.save.lamp)return;
+      stop();
+      trip=newTrip(gentle,Math.floor(Math.random()*16));
+      river=riverView(scene,trip,options.save.lamp);
+      waterClock=0;previousRiver="";
+      outdoors.water.forceUpdate=true;
+      emit("river",scoreboard(trip));
+    },
+    endRiver:()=>endRiver(),
+    steer(side){steer(trip,side);},
+    pauseRiver(){
+      if(!trip)return;
+      trip.paused=!trip.paused;
+      clock=performance.now();
+      emit("river",scoreboard(trip));
+    },
+    wave(){if(elapsed-waveStart>.68){waveStart=elapsed;emit("drum");}},
+    routePhoto(){
+      state.photo="parade";
+      view={pan:0,tilt:0,zoom:1};
+      outdoors.water.forceUpdate=true;
+    },
+    unfreeze(){state.photo=null;view=null;},
+    set(patch){
+      const paused=options.paused;
+      Object.assign(options,patch);
+      if(options.paused)resetInput();
+      if(paused!==options.paused){clock=performance.now();outdoors.water.forceUpdate=true;}
+    },
+    joystick(x,y){stick=[x,y];},
+    turn(amount){state.yaw+=amount;lastMotion=elapsed;},
+    center(){state.yaw=state.heading;state.pitch=-.16;lastMotion=elapsed;},
+    view(patch){if(view) Object.assign(view,patch);},
+    pose:()=>({
+      pos:[...state.pos],yaw:state.moving?state.heading:state.yaw,walking:state.moving&&!options.paused,
+      lamp:options.save.carry?options.save.lamp:null,writing:options.save.couplet!==null,
+      celebrating:state.parading||state.finale,
+    }),
+    capture(pair=false){
+      outdoors.water.forceUpdate=true;
+      // Render the keepsake at a higher resolution than a narrow live view.
+      const oldRatio=renderer.getPixelRatio(),originalPhase=options.phase;
+      const at=performance.now();
+      const printRatio=Math.min(2.55,Math.max(oldRatio,(pair?1460:1820)/Math.max(width,height)));
+      try{
+        if(printRatio>oldRatio)renderer.setPixelRatio(printRatio);
+        const take=phase=>{
+          options.phase=phase;
+          outdoors.water.forceUpdate=true;
+          draw(at,true);
+          return canvas.toDataURL("image/jpeg",.93);
+        };
+        return pair?[take(2),take(4)]:[take(originalPhase)];
+      }finally{
+        options.phase=originalPhase;
+        if(printRatio>oldRatio)renderer.setPixelRatio(oldRatio);
+        if(pair||printRatio>oldRatio)draw(at,true);
+      }
+    },
+  };
+  const bindings=["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"];
+  on(window,"keydown",e=>{
+    if(options.paused||state.photo||e.altKey||e.ctrlKey||e.metaKey||!bindings.includes(e.code))return;
+    e.preventDefault();
+    if(trip){
+      if(e.code==="KeyA"||e.code==="ArrowLeft")steer(trip,-1);
+      if(e.code==="KeyD"||e.code==="ArrowRight")steer(trip,1);
+      return;
+    }
+    keys.add(e.code);
+  });
+  on(window,"keyup",e=>keys.delete(e.code));
+  on(window,"blur",()=>{
+    resetInput();
+    if(trip&&!trip.paused)ctl.pauseRiver();
+  });
+  on(document,"visibilitychange",()=>{resetInput();clock=performance.now();});
+  on(canvas,"webglcontextlost",e=>{
+    e.preventDefault();
+    renderer.setAnimationLoop(null);
+    emit("lost");
+  });
+  on(canvas,"pointerdown",e=>{
+    if(options.paused||drag||e.button!==0)return;
+    if(trip){
+      const rect=canvas.getBoundingClientRect();
+      steer(trip,e.clientX-rect.left<rect.width/2?-1:1);
+      return;
+    }
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+  });
+  on(canvas,"pointermove",e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    drag.moved+=Math.abs(dx)+Math.abs(dy);
+    drag.x=e.clientX;drag.y=e.clientY;
+    if(view){
+      view.pan=clamp(view.pan-dx*.003,-.65,.65);
+      view.tilt=clamp(view.tilt+dy*.002,-.27,.27);
+    }else{
+      state.yaw-=dx*.005;
+      state.pitch=clamp(state.pitch+dy*.004,-.82,.59);
+      lastMotion=elapsed;
+    }
+  });
+  const ray=new T.Raycaster(), groundPlane=new T.Plane(new T.Vector3(0,1,0),0);
+  on(canvas,"pointerup",e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    if(drag.moved<9&&!state.photo&&!options.paused){
+      const rect=canvas.getBoundingClientRect();
+      ray.setFromCamera({x:(e.clientX-rect.left)/rect.width*2-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+      groundPlane.constant=-heightAt(...state.pos);
+      const p=ray.ray.intersectPlane(groundPlane,new T.Vector3());
+      if(p&&p.distanceTo(camera.position)<36){
+        // Refine the hit on the bridge and stairs and reject clicks straight
+        // through a wall. Map guidance can still navigate around the building.
+        for(let i=0;i<3;i++){
+          groundPlane.constant=-heightAt(p.x,-p.z);
+          if(!ray.ray.intersectPlane(groundPlane,p))return;
+        }
+        const target=[p.x,-p.z],steps=Math.ceil(distance(state.pos,target)*5);
+        let accessible=free(...target);
+        for(let i=1;i<steps&&accessible;i++){
+          if(wallAt(state.pos[0]+(target[0]-state.pos[0])*i/steps,
+            state.pos[1]+(target[1]-state.pos[1])*i/steps))accessible=false;
+        }
+        if(accessible&&!state.parading&&!state.finale)aim(target);
+      }
+    }
+    drag=null;
+  });
+  on(canvas,"lostpointercapture",()=>{drag=null;});
+
+  function advance(dt) {
+    const held=k=>Number(keys.has(k));
+    const side=stick[0]+held("KeyD")-held("KeyA");
+    const forward=stick[1]+(held("KeyW")||held("ArrowUp"))-(held("KeyS")||held("ArrowDown"));
+    const turn=held("ArrowRight")-held("ArrowLeft");
+    if(turn) {
+      state.yaw+=dt*turn*2.34;
+      lastMotion=elapsed;
+    }
+    const input=Math.hypot(side,forward);
+    const was=state.pos;
+    if(input>.06) {
+      state.finale=false;
+      if(state.path.length){
+        // Preserve the held key or finger while cancelling a guided walk.
+        const heldKeys=[...keys],currentStick=stick;
+        stop(true);
+        heldKeys.forEach(k=>keys.add(k));stick=currentStick;
+      }
+      const speed=(keys.has("ShiftLeft")||keys.has("ShiftRight")?6.6:4.55)*dt/Math.max(input,1);
+      const dx=speed*(Math.cos(state.yaw)*side+Math.sin(state.yaw)*forward);
+      const dy=speed*(Math.cos(state.yaw)*forward-Math.sin(state.yaw)*side);
+      state.heading=Math.atan2(dx,dy);
+      state.pos=move(state.pos,dx,dy);
+    }else if(state.path.length){
+      const goal=state.path[0],d=distance(state.pos,goal);
+      const step=dt*(state.parading?3.18:tracking?3.56:5.15);
+      if(d<.001||d<=step) {
+        state.pos=goal;
+        state.path.shift();
+        if(queue.length && distance(goal,queue[0])<.05) {
+          queue.shift();
+          if(state.parading)state.leg=fullLength-queue.length;
+          if(tracking)emit("checkpoint",{kind:tracking,index:fullLength-queue.length,total:fullLength});
+        }
+        if(!state.path.length) {
+          const id=state.goal,kind=tracking;
+          stop();
+          if(id){
+            state.finale=kind==="parade";
+            state.yaw=state.heading=(kind==="water-0"?90:byId[id].yaw)*rad;
+            state.pitch=-.15;
+            emit("arrive",{id,kind});
+          }
+        }
+      }else{
+        state.heading=bearing(state.pos,goal);
+        if(elapsed-lastMotion>1.65){
+          const turn=angleDiff(state.heading,state.yaw);
+          state.yaw+=turn*(1-Math.exp(-dt*5.4));
+        }
+        state.pos=was.map((x,i)=>x+(goal[i]-x)*step/d);
+      }
+    }
+    const walked=distance(was,state.pos);
+    state.moving=walked>.001;
+    stepMeters+=walked;
+    if(stepMeters>.92){
+      stepMeters%=.92;
+      emit("footstep",{pos:state.pos,parade:state.parading});
+    }
+  }
+
+  function placeCamera() {
+    const {yaw,pitch,pos:[x,y]}=state;
+    const h=heightAt(x,y);
+    const portrait=camera.aspect<.8;
+    const framing=state.photo;
+    let first=false;
+    const leg=state.finale?parade.length:state.leg;
+    const pageant=(state.parading&&leg>0)||state.finale;
+    state.cinema=options.cinema&&!options.firstPerson;
+    const fromWater=pageant&&state.cinema;
+    if(fromWater&&((leg>=3&&leg<=11)||leg>=15)) {
+      // Hold the lens above open water. Aim between the leader and the
+      // second follower, keeping the row of lights and its reflection in view.
+      lensTarget.copy(vec(x,y,h+1.04));
+      const partner=life.team.at(-1).body;
+      if(partner.visible&&partner.position.distanceTo(lensTarget)<11)lensTarget.lerp(partner.position.clone().add(new T.Vector3(0,1.02,0)),.48);
+      if(leg<=11)camera.position.copy(vec(0,12.7,2.61));
+      else if(leg===15)camera.position.copy(vec(Math.max(4,x+3.6),-33.5,3.1));
+      else {
+        const midY=state.finale?-40.1:Math.min(-26,y+3.55);
+        camera.position.copy(vec(portrait?12.6:9.1,midY-1.7,2.78));
+        if(state.finale)lensTarget.copy(vec(bridge.x,-40.1,1.63));
+      }
+      camera.lookAt(lensTarget);
+      camera.rotation.reorder("YXZ");
+      camera.rotation.y-=view?.pan||0;
+      camera.rotation.x+=view?.tilt||0;
+      const coverage=Math.atan((life.team.length*.97+1.15)/(camera.position.distanceTo(lensTarget)*camera.aspect))*2/rad;
+      camera.fov=clamp(coverage,portrait?70:50,portrait?105:65)/(view?.zoom||1);
+    }else if(framing==="bridge"||framing==="moon"||framing==="home"||framing==="trees"||framing==="window"||framing==="rain"){
+      // Off-axis cameras are on the bank, at the inn door and upstairs.
+      const preset={
+        bridge:[[portrait?16.3:10,-45.6,2.03],[bridge.x,-39.83,1.52],portrait?61:47],
+        moon:[[0,3.8,1.86],[0,21,1.36],portrait?65:47],
+        home:innView(camera.aspect),
+        trees:[[-34,20.7,2.07],[-36.86,27.31,2.39],portrait?83:66],
+        rain:[[-9.26,-9.95,2.31],[-9,-6,.99],portrait?83:64],
+        window:[[17.35,13,4.89],[0,13,1.13],portrait?63:53],
+      }[framing];
+      camera.position.copy(vec(...preset[0]));
+      camera.lookAt(vec(...preset[1]));
+      camera.rotation.reorder("YXZ");
+      camera.rotation.y-=view.pan;
+      camera.rotation.x+=view.tilt;
+      camera.fov=Math.min(138,preset[2]/view.zoom);
+    }else{
+      let range=portrait?5.68:5.14;
+      const sin=Math.sin(yaw),cos=Math.cos(yaw);
+      for(let t=.16;t<=range;t+=.12){
+        if(wallAt(x-sin*t,y-cos*t)||(pageant&&t>2&&belowEaves(x-sin*t,y-cos*t))){range=Math.max(0,t-.27);break;}
+      }
+      if(range<1.52||options.firstPerson||framing==="free") {range=0;first=true;}
+      const backX=x-sin*range,backY=y-cos*range;
+      const lift=first?1.59:1.52+range*(pageant?.287:.218);
+      const at=Math.max(h+lift,heightAt(backX,backY)+1.05);
+      camera.position.copy(vec(backX,backY,at));
+      camera.rotation.set((first?pitch+.086:pageant?-.225:pitch)+(view?.tilt||0),-yaw-(view?.pan||0),0,"YXZ");
+      camera.fov=(portrait?67:59)/(view?.zoom||1);
+    }
+    camera.updateProjectionMatrix();
+    state.firstPerson=first;
+  }
+  function foreground(save) {
+    const enabled=state.firstPerson&&!state.photo&&save.carry&&save.lamp;
+    const key=JSON.stringify(save.lamp);
+    if(priorLamp!==key) {
+      priorLamp=key;
+      if(overrideLamp)disposeGroup(overrideLamp);
+      overrideLamp=save.lamp?fish(save.lamp,true):null;
+      if(overrideLamp)scene.add(overrideLamp);
+    }
+    if(!overrideLamp)return;
+    overrideLamp.visible=!!enabled;
+    if(!enabled)return;
+    const size=camera.aspect<.8?.124:.18;
+    overrideLamp.scale.setScalar(size);
+    overrideLamp.quaternion.copy(camera.quaternion);
+    overrideLamp.position.set(.26*Math.min(camera.aspect,1.82),-.215-size,-.78);
+    overrideLamp.position.applyQuaternion(camera.quaternion).add(camera.position);
+  }
+
+  let width=0,height=0;
+  function draw(time,force=false) {
+    if(closed||signal.aborted)return;
+    if(!force&&(document.hidden||options.paused))return;
+    const live=drag||state.path.length||state.moving||keys.size||stick[0]||stick[1]||
+      options.room?.partner?.walking||state.waveTime<3||(trip&&!trip.waiting&&!trip.paused);
+    const delay=live?(low?33:22):options.still?125:low?75:50;
+    if(!force&&time-lastRender<delay-.6)return;
+    const dt=clamp((time-clock)*.001,0,.075);
+    lastRender=clock=time;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    if(w!==width||h!==height) {
+      width=w;height=h;
+      renderer.setPixelRatio(Math.min(devicePixelRatio,low?1.25:1.65,Math.sqrt(2350000/(w*h))));
+      renderer.setSize(w,h,false);
+      camera.aspect=w/h;
+      outdoors.water.forceUpdate=true;
+    }
+    elapsed+=dt;
+    if(trip) {
+      if(!trip.paused&&!trip.waiting)waterClock+=dt;
+      const event=flow(trip,dt);
+      if(event==="hit"||event==="miss")emit("petal",event);
+      if(event==="finish")endRiver(true);
+      else{
+        river.update(waterClock,camera,options.still,event);
+        const current=scoreboard(trip);
+        const key=JSON.stringify(current);
+        if(previousRiver!==key){emit("river",current);previousRiver=key;}
+        state.firstPerson=false;
+      }
+    }
+    if(!trip){
+      if(!options.paused&&!state.photo&&!force)advance(dt);
+      placeCamera();
+    }
+    state.save=options.save;
+    state.room=options.room;
+    state.waveTime=elapsed-waveStart;
+    const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),trip?4:options.phase,options.still,Date.now()+(options.offset||0));
+    field.glow.value=.03+light.night*.96;
+    for(const m of windows){
+      m.emissive.setHex(0xff912b);
+      m.emissiveIntensity=light.night*.89;
+    }
+    life.tick(elapsed,state,light.night,options.still);
+    if((state.parading||state.finale)&&(!options.cinema||state.firstPerson||(!state.finale&&(state.leg<3||state.leg>=12&&state.leg<15)))){
+      for(const companion of life.team){
+        if(Math.hypot(camera.position.x-companion.body.position.x,camera.position.z-companion.body.position.z)<5.62)companion.body.visible=false;
+      }
+    }
+    if(state.photo==="bridge"){
+      life.player.body.position.copy(vec(bridge.x,bridge.center,heightAt(bridge.x,bridge.center)+.035));
+    }
+    if(state.photo==="moon"){
+      // The NPC takes the lens on the south bank while you pose at the
+      // opposite edge, so your fish and the north gate really reflect together.
+      life.player.body.position.copy(vec(2.38,19.47,.035));
+    }
+    if(["bridge","moon","home","trees"].includes(state.photo)){
+      const peer=state.room?.partner,subject=life.player.body,other=life.visitor.body;
+      const paired=!!peer&&!peer.away&&peer.near===(state.photo==="home"?"inn":state.photo);
+      if(state.photo==="home")subject.position.copy(vec(paired?-8.46:-9,-10.84,.03));
+      if(state.photo==="trees")subject.position.copy(vec(-36.73,26.4,.035));
+      subject.rotation.y=portraitBearing(camera.position,subject.position);
+      if(paired){
+        other.visible=true;
+        if(state.photo==="bridge"){
+          subject.position.copy(vec(-3,-40.99,heightAt(-3,-40.99)+.03));
+          other.position.copy(vec(-3,-39.04,heightAt(-3,-39.04)+.03));
+        }
+        if(state.photo==="moon")other.position.copy(vec(.23,19.56,.035));
+        if(state.photo==="home")other.position.copy(vec(-9.52,-10.77,.03));
+        if(state.photo==="trees")other.position.copy(vec(-35.52,26.64,.035));
+        subject.rotation.y=portraitBearing(camera.position,subject.position);
+        other.rotation.y=portraitBearing(camera.position,other.position);
+        life.visitor.pose(elapsed,false,options.still,true);
+      }
+    }
+    if(trip){life.player.body.visible=life.visitor.body.visible=false;}
+    life.positionLight();
+    contacts();
+    foreground(state.save);
+    trail(state.pos,options.paused||state.photo||!options.marks?[]:state.path);
+    renderer.render(scene,camera);
+    if(time-lastUi>125||!lastStatus||force){
+      const [x,y]=state.pos;
+      const place=nearby(x,y);
+      const status={
+        near:place?.id||null,goal:state.goal,tracking,walking:!!state.path.length,
+        finale:state.finale,leg:state.leg,sky:light.sky, minutes:Math.floor(light.minutes),
+        pos:state.moving?[x,y]:state.pos.slice(), yaw:Math.round(state.yaw*36)/36,
+        pan:view?.pan||0,tilt:view?.tilt||0,zoom:view?.zoom||1,
+        path:state.path.slice(),first:state.firstPerson,
+      };
+      const key=JSON.stringify(status);
+      if(key!==lastStatus){lastStatus=key;emit("status",status);}
+      lastUi=time;
+    }
+  }
+  draw(performance.now(),true);
+  renderer.setAnimationLoop(t=>{
+    try{draw(t);}catch(error){dispose();emit("error",error);}
+  });
+  return ctl;
+}

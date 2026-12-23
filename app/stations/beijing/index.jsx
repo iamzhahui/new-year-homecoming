@@ -1,0 +1,238 @@
+"use client";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Camera, Download, RefreshCw } from "lucide-react";
+import Viewport from "./viewport.jsx";
+import { entrance,places } from "./plan.mjs";
+import { archive, bilingual, readBook,writeBook } from "./festival.mjs";
+import { downloadPhoto,getPhoto,savePhoto } from "./album.mjs";
+import { soundscape } from "./sound.mjs";
+import { Guide } from "./guide.jsx";
+import { Reward,Journal } from "./journal.jsx";
+import { Postcard } from "./postcard.jsx";
+import { Listening } from "./listening.jsx";
+import { gather,listenAt,tracks } from "./listening.mjs";
+import { Panel,Top,Walking,RideBar,Settings } from "./controls.jsx";
+import { Rabbit,Paper,Sweets,Dumplings,Print } from "./crafts.jsx";
+import { Dinner,Stones,Visit } from "./courtyard.jsx";
+import { Drum,Signs,Tea,SoundCard,Stage,Bridge,IceIntro,LensBar } from "./culture.jsx";
+import "./beijing.css";
+
+const activities={drum:Drum,lane:Signs,ink:Print,sweet:Sweets,rabbit:Rabbit,bridge:Bridge,
+  sound:SoundCard,tea:Tea,stage:Stage,stone:Stones,home:Dumplings,paper:Paper,dinner:Dinner,
+  qiao:Visit,lu:Visit,yan:Visit,ice:IceIntro};
+const headings={map:"什刹海游图|Shichahai map",book:"年礼手账|My journal",settings:"游玩设置|Settings",
+  reward:"北京年礼|Beijing keepsake",photo:"此刻什刹海|Shichahai moment",clock:"看天色|Time of day",
+  card:"什刹海年帖|Shichahai greeting card"};
+const prefsKey="nian.beijing.preferences.v1";
+const initialHud={pos:entrance,yaw:0,near:places.drum,time:"…"};
+const initial={en:false,mute:false,low:false,still:false,snow:true,phase:0,first:false,effects:.82,music:.31};
+function localPrefs(initialProps) {
+  const s={...initial,still:window.matchMedia("(prefers-reduced-motion: reduce)").matches};
+  try {
+    const stored=JSON.parse(localStorage.getItem(prefsKey)||"{}");
+    for(const k of ["first","snow","low","mute","still","en"])if(typeof stored[k]==="boolean")s[k]=stored[k];
+    for(const k of ["effects","music"])if(typeof stored[k]==="number" && stored[k]>=0 && stored[k]<=1)s[k]=stored[k];
+  } catch {}
+  for(const [k,v] of Object.entries(initialProps)) if(typeof v==="boolean")s[k]=v;
+  return s;
+}
+
+export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,clockOffset=0}) {
+  const [settings,setSettings]=useState({...initial,en:!!en,mute:!!mute,low:!!low,still:!!still});
+  const [audio]=useState(()=>soundscape(!onClose&&!close));
+  const [book,remember]=useState({}),[hud,report]=useState(initialHud);
+  const [page,setPage]=useState(null),[mission,assign]=useState(null);
+  const [loaded,ready]=useState(false),[error,lost]=useState(false),[attempt,retry]=useState(0);
+  const [photo,storePhoto]=useState(null),[notice,notify]=useState(""),[warning,warn]=useState("");
+  const [mounted,start]=useState(false);
+  const config=useRef({}),events=useRef({}),api=useRef(null),first=useRef({en,mute,low,still});
+  const t=useMemo(()=>bilingual(settings.en),[settings.en]),id=page?.id,kind=page?.kind;
+  const spot=places[id];
+  const Game=activities[id];
+  const track=kind==="listen"?page.track:null;
+  const signal=track?listenAt(hud,track):null;
+  const overlay=kind && kind!=="lens" && kind!=="ice" && !track;
+  const exit=onClose||close;
+  const cue=audio.hit;
+
+  useEffect(()=>{
+    let active=true;
+    const setup=()=>{
+      if(!active)return;
+      setSettings(localPrefs(first.current));remember(readBook());start(true);
+      getPhoto("bridge").then(data=>{if(active && data)storePhoto(data);}).catch(()=>{});
+    };
+    queueMicrotask(setup);
+    return ()=>{ active=false;audio.dispose(); };
+  },[audio]);
+  useEffect(()=>{
+    if(!notice)return;
+    const handle=setTimeout(()=>notify(""),3500);
+    return ()=>clearTimeout(handle);
+  },[notice]);
+  useEffect(()=>{
+    if(!mounted)return;
+    const unlock=()=>audio.unlock(settings);
+    window.addEventListener("keydown",unlock);
+    return ()=>window.removeEventListener("keydown",unlock);
+  },[settings,audio,mounted]);
+
+  function change(name,value) {
+    const s={...settings,[name]:value};
+    setSettings(s);
+    if(name==="mute"){onMute?.(value);if(!value)audio.unlock(s);}
+    audio.update(s);
+    try {localStorage.setItem(prefsKey,JSON.stringify(s));} catch {}
+    if(name==="low") {
+      config.current.restore={pos:hud.pos,yaw:hud.yaw};
+      ready(false);setPage(null);retry(n=>n+1);
+    }
+  }
+  function cancel() {api.current?.stopPath();assign(null);}
+  function hide() {
+    audio.stopVoice();
+    if(track){cancel();api.current?.resetHeld();}
+    if(kind==="ice")api.current?.leaveIce();
+    if(kind==="lens")api.current?.setFocus(null);
+    setPage(null);
+  }
+  function open(kind,id,firstStroke) {
+    audio.stopVoice();
+    api.current?.resetHeld();cancel();
+    setPage({kind,id,firstStroke});
+    if(firstStroke==null)cue("click");
+    else cue(firstStroke?"rim":"drum",0,-.25);
+  }
+  const showMap=goal=>open("map",goal);
+  const openBook=entry=>open("book",entry);
+  const openCard=()=>open("card");
+  function interact(id,firstStroke) {
+    if(activities[id] && !page)open("game",id,firstStroke);
+  }
+  function visit(id,instant) {
+    hide();cancel();
+    api.current?.visit(id,instant);
+  }
+  function win(key,data) {
+    const updated=archive(book,key,data);
+    if(updated===book)return;
+    if(!writeBook(updated))warn("本机存档空间不足，这次进度暂留在当前页面。|Progress is available for this session only.");
+    if(key==="paper")onGift?.({station:"beijing",kind:"paper",design:data});
+    audio.stopVoice();cue("success");assign(null);remember(updated);setPage({kind:"reward",id:key});
+  }
+  function saveShot() {
+    if(!api.current?.framed())return;
+    const image=api.current.snapshot(),birds=api.current.birds();
+    storePhoto(image);
+    savePhoto("bridge",image).catch(()=>warn("照片暂存在本页，可点保存照片。|Download your photo before leaving."));
+    api.current.setFocus(null);
+    win("bridge",{time:hud.time,phase:settings.phase,birds});
+  }
+  function photoMode() {
+    if(!api.current)return;
+    const image=api.current.snapshot();
+    cancel();setPage({kind:"photo",image});
+  }
+  function follow(task,value) {
+    setPage(null);assign({task,value});
+    if(task==="drum"){
+      audio.drum(value,true);
+      api.current.visit("lane",false);
+    } else if(!api.current.nextSign(value))assign(null);
+  }
+  function arrived(dest,i) {
+    if(mission?.task==="drum" && dest==="lane")win("drum",{done:true,taps:mission.value});
+    else if(mission?.task==="lane" && dest==="clue") {
+      assign(null);setPage({kind:"game",id:"lane",clue:i});
+    }
+  }
+  function leave() {
+    api.current.leaveIce();setPage(null);
+  }
+  function launch(course) {
+    api.current.launch(course);setPage({kind:"ice"});
+  }
+  function frame() {
+    setPage({kind:"lens",id:"bridge"});api.current.setFocus("lens");
+  }
+  function listen(next,taken=[]) {
+    cancel();api.current.resetHeld();
+    setPage({kind:"listen",id:"sound",track:next,taken});
+  }
+  function collect() {
+    if(!track)return;
+    if(hud.travelling){cancel();return;}
+    if(!signal.near){api.current.followSound(track);return;}
+    if(!signal.tuned){api.current.faceSound(track);return;}
+    const taken=gather(page.taken,track,signal);
+    const next=tracks.find(p=>!taken.includes(p.note));
+    if(next) {
+      cue(track.tone);
+      listen(next,taken);
+    } else {
+      api.current.resetHeld();
+      audio.replay(taken);win("sound",{notes:taken,trail:taken});
+    }
+  }
+  const actions={map:()=>showMap(),book:()=>openBook(),settings:()=>open("settings"),clock:()=>open("clock"),camera:photoMode};
+  const handlers={
+    ready:()=>ready(true),manual:()=>assign(null),
+    lost:()=>{
+      const shore=places.ice;
+      config.current.restore=hud.riding?{pos:shore.at,yaw:shore.yaw*Math.PI/180}:{pos:hud.pos,yaw:hud.yaw};
+      audio.stopVoice();setPage(null);assign(null);lost(true);
+    },
+    status:h=>{
+      audio.position({...h,quiet:!!overlay||kind==="lens"});
+      report(prev=>prev.pos===h.pos && prev.time===h.time && prev.yaw===h.yaw && prev.tilt===h.tilt &&
+        prev.target===h.target && prev.travelling===h.travelling && prev.near===h.near &&
+        prev.birds===h.birds && prev.watch===h.watch && !h.riding && !prev.riding?prev:h);
+    },
+    shortcut:code=>({KeyB:actions.book,KeyM:actions.map,KeyC:actions.camera})[code]?.(),
+    escape:()=>{if(page)hide();else if(hud.travelling)cancel();else actions.settings();},
+    interact,arrive:arrived,shutter:saveShot,collect,cue,visibility:audio.pause,
+    foot:()=>cue("foot",0,0,.32),
+    blocked:()=>notify("这儿走不通，换条巷子试试。|That path is blocked. Try another alley."),
+    finishIce:data=>{api.current.leaveIce();win("ice",data);}
+  };
+  useLayoutEffect(()=>{
+    config.current={...settings,clockOffset,progress:book,paused:!!overlay,track,restore:config.current.restore};
+    events.current=handlers;
+  });
+
+  const gameProps={id,t,book,en:settings.en,cue,audio,frame,follow,launch,listen:()=>listen(tracks[0]),win:data=>win(id,data),
+    firstStroke:page?.firstStroke,
+    clue:page?.clue??null,onMatch:()=>page.clue===2?win("lane",{done:true}):follow("lane",page.clue+1)};
+  return <div className={"bj"+(settings.still?" bj-still":"")+(settings.en?" bj-en":"")}
+    lang={settings.en?"en":"zh-CN"} onPointerDownCapture={()=>audio.unlock(settings)}>
+    {mounted && <Viewport key={attempt} api={api} config={config} events={events}/>}
+    {!loaded || error?<div className="bj-loading" role="status">
+      <span className="bj-seal">京</span><h2>{t("北京 · 什刹海|Shichahai, Beijing")}</h2>
+      {error?<><p>{t("立体街景没能载入，请重试或使用省电画质。|The 3D scene could not load. Retry or use low power.")}</p>
+        <button className="bj-primary" onClick={()=>{lost(false);ready(false);setSettings({...settings,low:true});retry(n=>n+1);}}>
+          <RefreshCw/>{t("用省电画质重试|Retry in low power")}</button>
+        {exit && <button className="bj-sub" onClick={exit}>{t("返回九站|Back")}</button>}</>:<p>{t("街坊们正挂灯笼…|Hanging the lanterns…")}</p>}
+    </div>:!page?<><Top {...{t,hud,settings,change,actions,exit,book}}/>
+      <Walking {...{t,hud,api,settings,change,interact,mission:mission?.task,book,cancel,openMap:showMap}}/></>:
+      kind==="ice"?<RideBar {...{t,hud,api,leave}}/>:
+      kind==="listen"?<Listening {...{t,hud,api,track,signal,audio}} taken={page.taken}
+        choose={target=>listen(target,page.taken)} leave={hide} act={collect}/>:
+      kind==="lens"?<LensBar {...{t,hud,api}} close={hide} shot={saveShot}/>:
+      <Panel {...{kind,t}} title={t(kind==="game"?spot.activity:headings[kind])}
+        tag={kind==="game"?t(spot.name)+(t(spot.name).includes(t(spot.npc))?"":" · "+t(spot.npc)):null} close={hide}>
+        {kind==="game" && <Game key={id+"-"+page.clue} {...gameProps}/>}
+        {kind==="map" && <Guide {...{t,hud,book,visit,openBook}} play={dest=>open("game",dest)} want={id}/>}
+        {kind==="book" && <Journal {...{t,book,photo,visit,audio,openCard}} selected={id} openMap={showMap}/>}
+        {kind==="card" && <Postcard {...{t,book,photo,audio,openBook}}/>}
+        {kind==="reward" && <Reward {...{t,id,book,photo,audio,visit,openBook,openCard}} close={hide} again={()=>open("game",id)}/>}
+        {["settings","clock"].includes(kind) && <Settings {...{t,settings,change}} timeOnly={kind==="clock"} camera={photoMode} reset={()=>visit("drum",true)}/>}
+        {kind==="photo" && <div className="bj-photo">
+          <div role="img" aria-label={t("照片|Snapshot")} style={{backgroundImage:"url("+page.image+")"}}/>
+          <button className="bj-primary" onClick={()=>downloadPhoto(page.image)}><Download/>{t("保存照片|Save photo")}</button>
+          <button className="bj-sub" onClick={hide}><Camera/>{t("继续取景|Continue")}</button>
+        </div>}
+      </Panel>}
+    {notice && <div className="bj-toast" role="status">{t(notice)}</div>}
+    {warning && <button className="bj-warn" onClick={()=>warn("")}><AlertCircle/>{t(warning)}</button>}
+  </div>;
+}

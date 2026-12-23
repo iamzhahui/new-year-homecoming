@@ -1,0 +1,1460 @@
+.sy-root {
+  --ink: #163f42;
+  --teal: #12675f;
+  --tide: #073e43;
+  --red: #b33a20;
+  --paper: #fff6de;
+  --line: #cfb88a;
+  --gold: #ffda82;
+  --top: max(18px, env(safe-area-inset-top));
+  --bottom: max(24px, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #19889a;
+  color: var(--ink);
+  user-select: none;
+  touch-action: none;
+  font:
+    500 15px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.sy-root * {
+  box-sizing: border-box;
+}
+.sy-root :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.sy-root :is(h1, h2, h3) {
+  font-family: 'Songti SC', 'STSong', Georgia, serif;
+  letter-spacing: 0.05em;
+  font-weight: 800;
+  line-height: 1.24;
+}
+.sy-root button,
+.sy-root a,
+.sy-root select {
+  appearance: none;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 16px;
+  margin: 0;
+  background: #fffaf0;
+  border: 1px solid #d5ba8a;
+  border-radius: 13px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  box-shadow: 0 2px 0 #a87e4524;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.sy-root select {
+  width: 100%;
+  appearance: auto;
+  text-overflow: ellipsis;
+}
+.sy-root button svg,
+.sy-root a svg {
+  flex: none;
+  max-width: 22px;
+  max-height: 22px;
+  stroke-width: 1.9;
+}
+.sy-root :is(button, a, select):focus-visible {
+  outline: 3px solid #ffb82a;
+  outline-offset: 3px;
+}
+.sy-root button[aria-pressed='true'],
+.sy-root .sy-primary {
+  color: #fff9df;
+  background: var(--red);
+  border-color: #792915;
+  box-shadow:
+    inset 0 0 0 2px #ffd58a59,
+    0 3px 0 #7c311926;
+}
+.sy-root .sy-icon {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.sy-root .sy-dark,
+.sy-root .sy-tools button,
+.sy-root .sy-camera,
+.sy-root .sy-place button {
+  background: #083841d9;
+  border: 1px solid #fff1be78;
+  color: #fff8de;
+  box-shadow:
+    0 3px 9px #12373733,
+    inset 0 0 0 2px #173e41a3;
+}
+@media (hover: hover) {
+  .sy-root :is(button, a):hover:not(:disabled) {
+    filter: brightness(1.09);
+    transform: translateY(-2px);
+  }
+}
+.sy-root button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sy-root button:active:not(:disabled),
+.sy-root a:active {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+.sy-root .sy-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+}
+.sy-root .sy-canvas:active {
+  cursor: grabbing;
+}
+.sy-root .sy-top {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: var(--top) max(24px, env(safe-area-inset-right)) 50px max(24px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(#08384392, transparent);
+}
+.sy-root .sy-place,
+.sy-root .sy-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+.sy-root .sy-place {
+  color: white;
+  text-shadow: 0 1px 4px #00272dba;
+}
+.sy-root .sy-place h1 {
+  font-size: clamp(21px, 2.25vw, 33px);
+}
+.sy-root .sy-place small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.sy-root .sy-seal {
+  font:
+    800 17px/1.1 'Songti SC',
+    serif;
+  letter-spacing: 0.02em;
+  border: 1px solid #ffd27d;
+  background: #b83823;
+  padding: 4px 6px;
+  color: #fff4c6;
+  box-shadow:
+    inset 0 0 0 2px #aa301b,
+    inset 0 0 0 3px #ffcf78,
+    0 3px 6px #18232130;
+  border-radius: 9px;
+  text-shadow: none;
+}
+.sy-root .sy-tools button {
+  position: relative;
+  border-radius: 28px;
+  height: 46px;
+}
+.sy-root .sy-tools i {
+  position: absolute;
+  right: 4px;
+  top: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ef422c;
+  border: 2px solid #ffde89;
+}
+.sy-root .sy-loading {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(at 15% 10%, #368d88, transparent 72%), #064e59;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--paper);
+  z-index: 8;
+}
+.sy-root .sy-loading strong {
+  font:
+    800 28px/1.25 'Songti SC',
+    serif;
+  letter-spacing: 0.13em;
+}
+.sy-root .sy-loading svg {
+  color: var(--gold);
+}
+.sy-root .sy-stick {
+  --pad: clamp(106px, 12vw, 139px);
+  position: absolute;
+  bottom: calc(var(--bottom) + 13px);
+  left: max(29px, env(safe-area-inset-left));
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 50%;
+  border: 1.5px solid #ffffffcf;
+  box-shadow:
+    inset 0 0 0 4px #fcf4cc39,
+    0 4px 13px #182b3e30;
+  background: #14383d52;
+  display: grid;
+  place-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+.sy-root .sy-stick b {
+  width: calc(var(--pad) * 0.42);
+  height: calc(var(--pad) * 0.42);
+  background: #fff9dded;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 3px 7px #143a4f45,
+    inset 0 0 0 3px #ffefc4,
+    inset 0 0 0 4px #d6954777;
+}
+.sy-root .sy-stick svg {
+  position: absolute;
+  pointer-events: none;
+  color: white;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.7;
+}
+.sy-root .sy-stick svg:nth-child(1) {
+  top: 4px;
+  left: calc(50% - 9px);
+}
+.sy-root .sy-stick svg:nth-child(2) {
+  right: 4px;
+  top: calc(50% - 9px);
+}
+.sy-root .sy-stick svg:nth-child(3) {
+  bottom: 4px;
+  left: calc(50% - 9px);
+}
+.sy-root .sy-stick svg:nth-child(4) {
+  left: 4px;
+  top: calc(50% - 9px);
+  transform: rotate(180deg);
+}
+.sy-root .sy-take {
+  position: absolute;
+  right: max(34px, env(safe-area-inset-right));
+  bottom: calc(var(--bottom) + 11px);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.sy-root .sy-camera {
+  width: 61px;
+  height: 61px;
+}
+.sy-root .sy-camera svg {
+  max-width: 27px;
+  max-height: 27px;
+  width: 27px;
+  height: 27px;
+}
+.sy-root .sy-take small,
+.sy-root .sy-controls {
+  color: white;
+  font-size: 13px;
+  text-shadow:
+    0 1px 5px #1e2827,
+    0 1px 3px #18222e;
+  font-weight: 650;
+}
+.sy-root .sy-controls,
+.sy-root .sy-foot,
+.sy-root .sy-toast,
+.sy-root .sy-goal {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  bottom: var(--bottom);
+  width: max-content;
+  max-width: 92%;
+}
+.sy-root .sy-controls {
+  padding: 4px 12px;
+  border-radius: 18px;
+  font-size: 12px;
+  letter-spacing: 0.055em;
+  background: #09323b69;
+}
+.sy-root .sy-talk,
+.sy-root .sy-route {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--bottom) + 42px);
+  max-width: calc(100% - 332px);
+  min-height: 57px;
+  gap: 12px;
+  border-radius: 34px;
+  padding: 9px 20px;
+  color: #fff7d0;
+  background: #af331e;
+  border: 1px solid #ffdf91;
+  box-shadow:
+    inset 0 0 0 3px #c03c22,
+    inset 0 0 0 4px #ffc96799,
+    0 5px 18px #511d1273;
+}
+.sy-root .sy-talk span {
+  font-size: 13px;
+  color: #ffe4a4;
+  border-right: 1px solid #ffedbe80;
+  padding-right: 13px;
+}
+.sy-root .sy-talk b {
+  font-size: 17px;
+}
+.sy-root .sy-talk kbd {
+  border: 1px solid #ffe58b85;
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: #fff1be;
+  font-size: 12px;
+}
+.sy-root .sy-talk > svg {
+  display: none;
+}
+.sy-root .sy-foot,
+.sy-root .sy-options,
+.sy-root .sy-actions,
+.sy-root .sy-play {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.sy-root .sy-foot {
+  flex-wrap: nowrap;
+}
+.sy-root .sy-play {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: calc(var(--bottom) + 18px);
+  flex-direction: column;
+  align-items: flex-end;
+}
+.sy-root .sy-play button {
+  touch-action: none;
+  max-width: 180px;
+}
+.sy-root .sy-play .sy-primary {
+  min-width: 105px;
+  min-height: 56px;
+  border-radius: 32px;
+  font-size: 17px;
+}
+.sy-root .sy-play .sy-dark {
+  border-radius: 24px;
+}
+.sy-root .sy-goal,
+.sy-root .sy-toast {
+  top: calc(var(--top) + 64px);
+  bottom: auto;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #fff7df;
+  background: #082f3ac9;
+  border: 1px solid #ffe5aa8c;
+  padding: 9px 22px;
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: 1;
+}
+.sy-root .sy-goal span {
+  color: var(--gold);
+  font-size: 14px;
+}
+.sy-root .sy-goal progress {
+  height: 7px;
+  width: 100%;
+  accent-color: var(--gold);
+}
+.sy-root .sy-leave {
+  position: absolute;
+  left: max(26px, env(safe-area-inset-left));
+  top: calc(var(--top) + 65px);
+  border-radius: 24px;
+}
+.sy-root .sy-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: clamp(80px, 16vmin, 136px);
+  aspect-ratio: 1;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #1a3a4266,
+    0 0 25px #e9e58340;
+  pointer-events: none;
+}
+.sy-root .sy-reticle:after {
+  position: absolute;
+  content: '';
+  inset: 48%;
+  background: white;
+  border-radius: 50%;
+}
+.sy-root .sy-reticle.is-locked {
+  border-color: #ffea87;
+  box-shadow:
+    0 0 0 3px #184a445a,
+    0 0 0 7px #ffbd5255;
+}
+.sy-root .sy-sheet {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(466px, 95vw);
+  max-width: none;
+  max-height: calc(100dvh - var(--top) - var(--bottom));
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid #ffe1a4;
+  border-radius: 23px;
+  box-shadow:
+    inset 0 0 0 5px #fff7e0,
+    inset 0 0 0 6px #d6b777,
+    0 24px 71px #04252f63;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.sy-root .sy-wide {
+  width: min(804px, 96vw);
+}
+.sy-root .sy-sheet::backdrop {
+  background: #0a283a69;
+  backdrop-filter: blur(3px);
+}
+.sy-root .sy-sheet[open] > div {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 23px 27px 26px;
+}
+.sy-root:not([data-still]) .sy-sheet[open] {
+  animation: sy-open 0.18s ease-out;
+}
+@keyframes sy-open {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.sy-root .sy-sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.sy-root .sy-sheet-title h2 {
+  font-size: clamp(22px, 3.3vw, 29px);
+}
+.sy-root .sy-sheet-title h2:before {
+  content: '';
+  width: 5px;
+  height: 0.92em;
+  display: inline-block;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: var(--red);
+  vertical-align: -0.045em;
+}
+.sy-root .sy-sheet-title button {
+  background: transparent;
+  border-color: #c6b692;
+}
+.sy-root .sy-sheet p {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.sy-root .sy-sheet small {
+  font-size: 13px;
+  color: #4b665c;
+  display: block;
+}
+.sy-root .sy-sheet label {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.sy-root .sy-sheet input[type='range'] {
+  accent-color: var(--red);
+  flex: 1;
+  height: 31px;
+}
+.sy-root .sy-options button,
+.sy-root .sy-actions button,
+.sy-root .sy-actions a {
+  flex: 1 0 auto;
+}
+.sy-root .sy-quote {
+  display: grid;
+  gap: 5px;
+  border-block: 1px dashed var(--line);
+  padding: 14px 0;
+}
+.sy-root .sy-quote b {
+  color: var(--red);
+}
+.sy-root .sy-switches {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.sy-root .sy-switches button {
+  justify-content: space-between;
+}
+.sy-root .sy-switches span {
+  display: grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+}
+.sy-root .sy-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sy-root .sy-tabs button {
+  flex: 1 0 auto;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.sy-root .sy-map-main {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.sy-root .sy-chart {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1.15;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(153deg, #89d8cb, #32969e);
+  border: 1px solid #187d75;
+  border-radius: 16px;
+}
+.sy-root .sy-chart > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sy-root .sy-north {
+  position: absolute;
+  right: 13px;
+  top: 10px;
+  display: grid;
+  justify-items: center;
+  color: #1b4743;
+  font:
+    700 13px Georgia,
+    serif;
+}
+.sy-root .sy-north svg {
+  rotate: -45deg;
+}
+.sy-root .sy-pin {
+  position: absolute;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.sy-root .sy-pin[aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+  z-index: 1;
+}
+.sy-root .sy-pin span {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #146362;
+  border: 2px solid #fffce0;
+  color: #fff1cd;
+  box-shadow: 0 2px 7px #21453744;
+  display: grid;
+  place-items: center;
+  font:
+    bold 15px Georgia,
+    serif;
+}
+.sy-root .sy-pin[aria-pressed='true'] span {
+  background: #b73b25;
+  box-shadow:
+    0 0 0 5px #fff7e4aa,
+    0 2px 6px #5f362260;
+}
+.sy-root .sy-you {
+  position: absolute;
+  pointer-events: none;
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%);
+  width: 19px;
+  height: 23px;
+  translate: -50% -50%;
+  z-index: 3;
+  filter: drop-shadow(0 1px 3px #1239);
+}
+.sy-root .sy-you:after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  clip-path: inherit;
+  background: #1264cd;
+}
+.sy-root .sy-waypoints {
+  display: grid;
+  max-height: 385px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 2px;
+}
+.sy-root .sy-waypoints button {
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed #beab786e;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 8px;
+}
+.sy-root .sy-waypoints button[aria-pressed='true'] {
+  background: #f7dfae;
+  color: #923117;
+  border-radius: 10px;
+}
+.sy-root .sy-waypoints span {
+  width: 19px;
+  font:
+    700 16px Georgia,
+    serif;
+}
+.sy-root .sy-waypoints button svg:last-child {
+  margin-left: auto;
+}
+.sy-root .sy-map-go {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sy-root .sy-map-go > div {
+  margin-right: auto;
+}
+.sy-root .sy-map-go b {
+  font-size: 18px;
+}
+.sy-root .sy-map-go button {
+  flex-shrink: 0;
+}
+.sy-root .sy-photo,
+.sy-root .sy-card {
+  display: block;
+  width: 100%;
+  max-height: min(295px, 37dvh);
+  object-fit: contain;
+  border-radius: 9px;
+  background: #2045430a;
+}
+.sy-root .sy-film {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  flex-shrink: 0;
+  padding: 3px;
+}
+.sy-root .sy-film button {
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #c2b596;
+  flex-shrink: 0;
+}
+.sy-root .sy-film img {
+  width: 66px;
+  height: 46px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.sy-root .sy-album {
+  display: grid;
+  grid-template-columns: 1.27fr 1fr;
+  gap: 21px;
+}
+.sy-root .sy-album > div {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+.sy-root .sy-album h3 {
+  font-size: 21px;
+}
+.sy-root .sy-mark,
+.sy-root .sy-earned {
+  color: #a4321e;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sy-root .sy-mark {
+  border: 3px double currentColor;
+  align-self: flex-start;
+  padding: 6px 14px;
+  font:
+    700 18px 'Songti SC',
+    serif;
+  border-radius: 10px;
+}
+.sy-root .sy-window {
+  padding: 12px;
+  background: #955c3b;
+  box-shadow:
+    inset 0 0 0 3px #be8a4f,
+    inset 0 0 0 5px #794633;
+  border-radius: 6px;
+}
+.sy-root .sy-window img {
+  border-radius: 2px;
+}
+.sy-root .sy-entry {
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 4px;
+}
+.sy-root .sy-entry button {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: #13554d;
+  padding: 0;
+}
+.sy-root .sy-chimes {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  height: 146px;
+  border-top: 5px solid #7e3f28;
+  background: #ffedbe;
+}
+.sy-root .sy-chimes button {
+  margin-top: calc(21px + var(--i) * 8px);
+  height: 60px;
+  position: relative;
+  background: linear-gradient(to right, #bb6b2d, #ffe793, #b86c25);
+  color: #562700;
+  border-radius: 18px 18px 4px 4px;
+}
+.sy-root .sy-chimes button:before {
+  position: absolute;
+  content: '';
+  width: 2px;
+  background: #743c26;
+  bottom: 100%;
+  height: calc(21px + var(--i) * 8px);
+}
+.sy-root .sy-chimes button:after {
+  position: absolute;
+  content: '';
+  width: 8px;
+  background: #c32f23;
+  top: 100%;
+  height: 19px;
+}
+.sy-root .sy-melody {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  height: 42px;
+}
+.sy-root .sy-melody span {
+  background: #247574;
+  color: white;
+  position: relative;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+.sy-root .sy-cut {
+  display: flex;
+  gap: 11px;
+  justify-content: space-around;
+  align-items: center;
+}
+.sy-root .sy-cut > div,
+.sy-root .sy-toppings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.sy-root .sy-cut button,
+.sy-root .sy-toppings button {
+  padding: 6px;
+  min-width: 44px;
+}
+.sy-root .sy-cut button i {
+  height: 14px;
+  width: 14px;
+  rotate: 45deg;
+  background: var(--red);
+}
+.sy-root .sy-cut button[aria-pressed='true'] i {
+  background: var(--paper);
+}
+.sy-root .sy-flower {
+  max-width: 50%;
+  width: 186px;
+  flex-shrink: 1;
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .sy-root {
+    --top: max(12px, env(safe-area-inset-top));
+    --bottom: max(15px, env(safe-area-inset-bottom));
+  }
+  .sy-root .sy-controls,
+  .sy-root .sy-talk kbd,
+  .sy-root .sy-talk span {
+    display: none;
+  }
+  .sy-root .sy-talk > svg {
+    display: block;
+    width: 15px;
+  }
+  .sy-root .sy-top {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+  .sy-root .sy-place h1 {
+    font-size: 19px;
+    max-width: 40vw;
+  }
+  .sy-root .sy-place small {
+    font-size: 11px;
+  }
+  .sy-root .sy-tools,
+  .sy-root .sy-place {
+    gap: 5px;
+  }
+  .sy-root .sy-tools button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+  }
+  .sy-root .sy-tools svg {
+    width: 21px;
+    height: 21px;
+  }
+  .sy-root .sy-seal {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  .sy-root .sy-stick {
+    --pad: 99px;
+    left: max(16px, env(safe-area-inset-left));
+  }
+  .sy-root .sy-take {
+    right: max(17px, env(safe-area-inset-right));
+  }
+  .sy-root .sy-talk,
+  .sy-root .sy-route {
+    left: 54%;
+    bottom: calc(var(--bottom) + 30px);
+    padding: 8px 13px;
+    gap: 3px;
+    min-height: 49px;
+    max-width: calc(100% - 211px);
+    width: max-content;
+    font-size: 14px;
+  }
+  .sy-root .sy-talk b {
+    font-size: 15px;
+  }
+  .sy-root .sy-sheet[open] > div {
+    padding: 16px 18px 20px;
+    gap: 12px;
+  }
+  .sy-root .sy-sheet button:not(.sy-pin) {
+    padding-inline: 11px;
+  }
+  .sy-root .sy-play {
+    right: max(14px, env(safe-area-inset-right));
+  }
+  .sy-root .sy-play .sy-primary {
+    font-size: 15px;
+  }
+  .sy-root .sy-leave {
+    top: auto;
+    bottom: calc(var(--bottom) + 121px);
+    left: max(16px, env(safe-area-inset-left));
+  }
+  .sy-root .sy-goal {
+    top: calc(var(--top) + 70px);
+    max-width: 94%;
+    font-size: 14px;
+    padding: 8px 15px;
+  }
+  .sy-root .sy-options button {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-width: 610px) {
+  .sy-root .sy-map-main,
+  .sy-root .sy-album {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .sy-root .sy-chart {
+    aspect-ratio: 1.25;
+    max-height: 39dvh;
+  }
+  .sy-root .sy-waypoints {
+    grid-template-columns: 1fr 1fr;
+    max-height: 147px;
+  }
+  .sy-root .sy-waypoints button {
+    font-size: 13px;
+    text-align: left;
+    gap: 3px;
+  }
+  .sy-root .sy-waypoints span {
+    width: 13px;
+    font-size: 14px;
+  }
+  .sy-root .sy-waypoints svg {
+    width: 14px;
+  }
+  .sy-root .sy-tabs {
+    gap: 5px;
+  }
+  .sy-root .sy-tabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .sy-root .sy-map-go {
+    gap: 5px;
+  }
+  .sy-root .sy-map-go b {
+    font-size: 15px;
+  }
+  .sy-root .sy-map-go button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .sy-root .sy-album {
+    gap: 22px;
+  }
+  .sy-root .sy-chimes button {
+    min-width: 39px;
+  }
+}
+@media (max-width: 379px) {
+  .sy-root .sy-seal {
+    display: none;
+  }
+  .sy-root .sy-place h1 {
+    font-size: 16px;
+  }
+  .sy-root .sy-tools {
+    gap: 2px;
+  }
+  .sy-root .sy-stick {
+    --pad: 91px;
+    left: 10px;
+  }
+  .sy-root .sy-take {
+    right: 9px;
+  }
+  .sy-root .sy-talk,
+  .sy-root .sy-route {
+    max-width: calc(100% - 180px);
+  }
+  .sy-root .sy-sheet[open] > div {
+    padding-inline: 14px;
+  }
+  .sy-root .sy-map-go button svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .sy-root .sy-goal {
+    top: var(--top);
+    max-width: 42%;
+    padding: 6px 8px;
+    left: 53%;
+    font-size: 13px;
+  }
+  .sy-root .sy-goal span {
+    font-size: 12px;
+  }
+  .sy-root .sy-place h1 {
+    max-width: 25vw;
+  }
+  .sy-root .sy-stick {
+    --pad: 86px;
+  }
+  .sy-root .sy-leave {
+    bottom: calc(var(--bottom) + 108px);
+  }
+}
+.sy-root[data-still] * {
+  transition: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sy-root * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* A drawn overview links the individual, navigable district plans. */
+.sy-root .sy-panorama {
+  align-items: stretch;
+  grid-template-columns: 1.47fr 1fr;
+}
+.sy-root .sy-panorama .sy-chart {
+  aspect-ratio: 1.23;
+  width: 100%;
+  align-self: center;
+}
+.sy-root .sy-sheet .sy-islet {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  background: #fff8d9f5;
+  border: 1px solid #936731;
+  border-radius: 30px;
+  color: #254436;
+  min-height: 36px;
+  padding: 5px 12px;
+  font-weight: 750;
+  box-shadow:
+    0 3px 7px #27432f38,
+    inset 0 0 0 2px #fffdf0;
+}
+.sy-root .sy-sheet .sy-islet[aria-current] {
+  background: #ac341e;
+  color: #fff8dd;
+  border-color: #922714;
+  box-shadow:
+    0 3px 7px #71241048,
+    inset 0 0 0 2px #ffc47b;
+}
+.sy-root .sy-south-sea {
+  position: absolute;
+  color: #fff7cc;
+  bottom: 5%;
+  left: 8%;
+  font:
+    650 15px Georgia,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.25em;
+  text-shadow: 0 1px 6px #094862;
+}
+.sy-root .sy-itineraries {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  gap: 2px;
+}
+.sy-root .sy-itineraries button {
+  padding: 8px 5px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px dashed #ccb37d9c;
+  border-radius: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+.sy-root .sy-itineraries svg {
+  color: var(--red);
+}
+.sy-root .sy-itineraries small {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sy-root .sy-itineraries button[aria-pressed='true'] {
+  background: #ffe2a1;
+  color: #842519;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.sy-root .sy-next {
+  position: absolute;
+  top: calc(var(--top) + 65px);
+  left: max(24px, env(safe-area-inset-left));
+  border-radius: 23px;
+  font-size: 13px;
+}
+.sy-root .sy-tabs button {
+  padding-inline: 9px;
+}
+.sy-root .sy-homecoming {
+  color: var(--teal);
+  font-weight: 700;
+}
+@media (max-width: 740px) {
+  .sy-root .sy-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sy-root .sy-sheet .sy-tabs button:not(.sy-pin) {
+    padding: 5px 3px;
+    font-size: 13px;
+    gap: 4px;
+    min-height: 40px;
+  }
+  .sy-root .sy-sheet .sy-islet:not(.sy-pin) {
+    font-size: 12px;
+    padding: 4px 8px;
+    min-height: 35px;
+  }
+  .sy-root .sy-south-sea {
+    font-size: 12px;
+  }
+  .sy-root .sy-next {
+    left: max(14px, env(safe-area-inset-left));
+    top: calc(var(--top) + 58px);
+  }
+}
+@media (max-width: 610px) {
+  .sy-root .sy-panorama {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .sy-root .sy-panorama .sy-chart {
+    max-height: 33dvh;
+  }
+  .sy-root .sy-sheet .sy-itineraries button:not(.sy-pin) {
+    font-size: 13px;
+    padding: 4px 2px;
+    gap: 6px;
+    min-height: 40px;
+  }
+  .sy-root .sy-itineraries button > span {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    justify-content: space-between;
+  }
+  .sy-root .sy-itineraries small {
+    margin: 0;
+    text-align: right;
+    max-width: 60%;
+  }
+  .sy-root .sy-itineraries svg {
+    width: 16px;
+  }
+  .sy-root .sy-waypoints {
+    max-height: 194px;
+  }
+  .sy-root .sy-map-go {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: #fff6dff7;
+    border-top: 1px solid var(--line);
+    padding: 9px 0;
+  }
+  .sy-root .sy-map-go small {
+    font-size: 12px;
+  }
+  .sy-root[lang='en'] .sy-tabs button svg {
+    display: none;
+  }
+}
+@media (max-height: 499px) and (orientation: landscape) {
+  .sy-root .sy-sheet .sy-map-main {
+    grid-template-columns: 1.32fr 1fr;
+  }
+  .sy-root .sy-map-main .sy-chart {
+    max-height: 64dvh;
+  }
+  .sy-root .sy-sheet .sy-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .sy-root .sy-sheet .sy-tabs svg {
+    display: none;
+  }
+  .sy-root .sy-waypoints {
+    max-height: 60dvh;
+    grid-template-columns: 1fr;
+  }
+  .sy-root .sy-map-go {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    padding: 6px 0;
+    z-index: 6;
+  }
+}
+
+.sy-root .sy-print {
+  display: contents;
+}
+.sy-root .sy-print img {
+  vertical-align: middle;
+}
+.sy-root .sy-play:has(> button:nth-child(4)) {
+  gap: 7px;
+}
+@media (max-width: 610px) {
+  .sy-root .sy-play:has(> button:nth-child(4)) {
+    left: 12px;
+    right: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    bottom: var(--bottom);
+  }
+  .sy-root .sy-play:has(> button:nth-child(4)) button {
+    padding: 7px 9px;
+    max-width: none;
+    font-size: 14px;
+  }
+  .sy-root .sy-play:has(> button:nth-child(4)) .sy-primary {
+    grid-column: 1/-1;
+    justify-self: center;
+    padding: 9px 25px;
+    min-height: 47px;
+  }
+}
+@media (max-height: 499px) {
+  .sy-root .sy-play:has(> button:nth-child(4)) {
+    display: flex;
+    gap: 4px;
+    bottom: var(--bottom);
+    right: 15px;
+    left: auto;
+  }
+  .sy-root .sy-play:has(> button:nth-child(4)) button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+}
+
+.sy-root .sy-goal.sy-quiet {
+  top: var(--top);
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 18px;
+  max-width: 44%;
+  font-size: 13px;
+}
+.sy-root .sy-pair {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  left: max(5%, env(safe-area-inset-left));
+  right: max(5%, env(safe-area-inset-right));
+  bottom: calc(var(--bottom) + 22px);
+  pointer-events: none;
+}
+.sy-root .sy-pair button {
+  pointer-events: auto;
+  min-height: 72px;
+  min-width: min(35vw, 180px);
+  touch-action: none;
+  border-radius: 40px;
+  font-size: 19px;
+  background: #ab321c;
+  color: #fff5cd;
+  box-shadow:
+    0 4px 0 #772e19,
+    0 6px 20px #2a120e55;
+  border: 2px solid #ffdfa1;
+  -webkit-touch-callout: none;
+}
+.sy-root .sy-pair [data-side='right'] {
+  background: #166481;
+  box-shadow:
+    0 4px 0 #103d63,
+    0 6px 20px #0b394666;
+}
+.sy-root .sy-pair kbd {
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  padding: 4px 9px;
+}
+.sy-root .sy-pair button[data-lit='true'] {
+  background: #ffe773;
+  color: #602307;
+  box-shadow:
+    0 4px 0 #f0a134,
+    0 0 0 6px #fff4c366,
+    0 0 34px #ffcc12;
+}
+@media (max-width: 760px) {
+  .sy-root .sy-pair button {
+    padding: 10px 17px;
+    font-size: 16px;
+    min-height: 63px;
+  }
+  .sy-root .sy-goal.sy-quiet {
+    top: auto;
+    bottom: calc(var(--bottom) + 121px);
+    left: 60%;
+    max-width: 59%;
+  }
+  .sy-root .sy-goal.sy-quiet b {
+    display: none;
+  }
+}
+@media (max-height: 499px) {
+  .sy-root .sy-goal.sy-quiet {
+    top: var(--top);
+    bottom: auto;
+    left: 51%;
+    max-width: 40%;
+  }
+}
+
+.sy-root .sy-treat {
+  width: 214px;
+  height: 126px;
+  display: block;
+  flex-shrink: 0;
+  align-self: center;
+  margin: -5px auto;
+}
+.sy-root .sy-toppings button {
+  gap: 6px;
+  font-size: 14px;
+}
+.sy-root .sy-toppings svg {
+  width: 23px;
+  height: 23px;
+}
+.sy-root .sy-milk {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.sy-root .sy-helper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sy-root .sy-helper button {
+  flex-shrink: 0;
+  min-height: 39px;
+  font-size: 13px;
+}
+.sy-root .sy-guests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sy-root .sy-sheet .sy-guests button:not(.sy-pin) {
+  padding: 9px 2px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  font-size: 13px;
+  line-height: 1.36;
+  gap: 5px;
+  justify-content: flex-start;
+}
+.sy-root .sy-guests span {
+  font-size: 12px;
+  font-weight: 500;
+}
+.sy-root .sy-guests em {
+  border-radius: 13px;
+  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  color: var(--teal);
+  background: #ffecb5;
+  font-style: normal;
+}
+.sy-root .sy-guests .sy-treat {
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+.sy-root .sy-kept-bowl .sy-treat {
+  max-width: 100%;
+  margin: 5px auto;
+}
+@media (max-width: 460px) {
+  .sy-root .sy-sheet .sy-toppings button:not(.sy-pin) {
+    font-size: 13px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .sy-root .sy-treat {
+    width: 192px;
+    height: 110px;
+  }
+}

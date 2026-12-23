@@ -1,0 +1,1637 @@
+.hem-world {
+  --ink: #193444;
+  --text: #4a5b61;
+  --paper: #fff8e8;
+  --cream: #fff2ce;
+  --seal: #b83a26;
+  --glass: linear-gradient(110deg, rgba(12, 34, 49, 0.9), rgba(28, 53, 68, 0.81));
+  --goldline: 1px solid rgba(254, 228, 176, 0.63);
+  --depth: 0 5px 18px #11283829, 0 1px 4px #23344121;
+  --left: max(24px, env(safe-area-inset-left));
+  --right: max(24px, env(safe-area-inset-right));
+  --top: max(22px, env(safe-area-inset-top));
+  --bottom: max(26px, env(safe-area-inset-bottom));
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+  background: #173955;
+  font:
+    500 15px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  text-align: left;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hem-world * {
+  box-sizing: border-box;
+}
+.hem-world :is(h2, h3, p, small, strong) {
+  margin: 0;
+  line-height: 1.45;
+}
+.hem-world button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  line-height: 1.28;
+  touch-action: manipulation;
+  text-align: center;
+  letter-spacing: normal;
+  transition:
+    background-color 0.18s,
+    filter 0.18s,
+    box-shadow 0.18s;
+}
+.hem-world button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.hem-world :focus-visible {
+  outline: 3px solid #e8973a;
+  outline-offset: 3px;
+}
+.hem-world button:not(:disabled):active {
+  filter: brightness(0.87);
+}
+.hem-world svg {
+  display: block;
+  flex-shrink: 0;
+}
+.hem-world svg.lucide {
+  stroke-width: 1.9;
+}
+.hem-world svg.lucide[width="24"] {
+  width: 20px;
+  height: 20px;
+}
+.hem-view {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  touch-action: none;
+  outline: 0;
+  cursor: grab;
+}
+.hem-view:active {
+  cursor: grabbing;
+}
+.hem-world .hem-place,
+.hem-world .hem-tools,
+.hem-world .hem-way,
+.hem-world .hem-interact,
+.hem-world .hem-map-toggle,
+.hem-stick,
+.hem-help,
+.hem-toast {
+  position: absolute;
+}
+.hem-place,
+.hem-world .hem-tools button,
+.hem-world .hem-way button,
+.hem-world .hem-map-toggle span,
+.hem-toast {
+  background: var(--glass);
+  color: #fff8e5;
+  border: var(--goldline);
+  box-shadow: var(--depth);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+}
+.hem-place {
+  left: var(--left);
+  top: var(--top);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 20px;
+  padding: 9px 18px 9px 10px;
+  height: 68px;
+  max-width: calc(100vw - 206px);
+}
+.hem-mark {
+  width: 45px;
+  height: 45px;
+}
+.hem-place strong {
+  font: 800 21px/1.34 var(--serif);
+  letter-spacing: 0.07em;
+  display: block;
+  white-space: nowrap;
+}
+.hem-place strong span {
+  font-size: 0.88em;
+  letter-spacing: 0.03em;
+}
+.hem-place > div {
+  min-width: 0;
+}
+.hem-place .hem-exit {
+  width: 30px;
+  min-height: 44px;
+  margin-right: -7px;
+}
+.hem-world .hem-place div button {
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  color: #f7dfab;
+  min-height: 20px;
+  white-space: nowrap;
+}
+.hem-tools {
+  top: var(--top);
+  right: var(--right);
+  display: flex;
+  gap: 10px;
+}
+.hem-world .hem-tools button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  position: relative;
+}
+.hem-world .hem-tools button i {
+  position: absolute;
+  display: block;
+  right: 1px;
+  top: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #d64928;
+  border: 1px solid #ffe5a3;
+}
+.hem-world .hem-map-toggle {
+  right: var(--right);
+  top: calc(var(--top) + 62px);
+  display: block;
+  width: 132px;
+  border-radius: 50%;
+}
+.hem-map-toggle > div {
+  overflow: hidden;
+  border-radius: 50%;
+  border: 3px solid #fff3cf;
+  box-shadow:
+    0 0 0 2px #7753387a,
+    var(--depth);
+  width: 100%;
+  aspect-ratio: 1;
+}
+.hem-map-toggle .hem-atlas {
+  width: 100%;
+  height: 100%;
+}
+.hem-map-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 30px;
+  padding: 5px 15px;
+  position: relative;
+  top: -17px;
+}
+.hem-world .hem-way {
+  left: var(--left);
+  top: calc(var(--top) + 79px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hem-world .hem-way button {
+  min-height: 37px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 21px;
+  padding: 6px 13px;
+}
+.hem-world .hem-way svg.lucide {
+  color: #f5d493;
+  width: 17px;
+  height: 17px;
+}
+.hem-way small {
+  font-size: 12px;
+  color: #f4d69d;
+  font-variant-numeric: tabular-nums;
+}
+.hem-world .hem-stick {
+  width: 134px;
+  height: 134px;
+  left: calc(var(--left) + 12px);
+  bottom: calc(var(--bottom) + 6px);
+  background: radial-gradient(circle at center, #2f475c40 38%, #46667a51 40%, #29465b6b 78%);
+  border-radius: 50%;
+  border: 1.5px solid #fffbe6d6;
+  box-shadow: 0 0 0 5px #29465b27;
+  touch-action: none;
+  cursor: move;
+  color: white;
+}
+.hem-stick > * {
+  pointer-events: none;
+  position: absolute;
+}
+.hem-stick i {
+  width: 42%;
+  height: 42%;
+  left: 29%;
+  top: 29%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 44% 25%, #fffcf3e6, #f6efdb9c);
+  border: 2px solid #ffffffe0;
+  box-shadow: 0 3px 14px #2e465950;
+}
+.hem-stick svg {
+  filter: drop-shadow(0 1px 2px #2235447a);
+}
+.hem-stick svg:nth-child(1) {
+  left: calc(50% - 10px);
+  top: 6%;
+}
+.hem-stick svg:nth-child(2) {
+  top: calc(50% - 10px);
+  right: 6%;
+}
+.hem-stick svg:nth-child(3) {
+  left: calc(50% - 10px);
+  bottom: 6%;
+}
+.hem-stick svg:nth-child(4) {
+  top: calc(50% - 10px);
+  left: 6%;
+}
+.hem-interact {
+  right: var(--right);
+  bottom: calc(var(--bottom) + 20px);
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 7px;
+}
+.hem-interact > span {
+  color: #fffbd9;
+  font-size: 13px;
+  font-weight: 600;
+  background: #142a3ccb;
+  padding: 5px 12px;
+  margin-right: 9px;
+  border-radius: 18px;
+}
+.hem-world .hem-red,
+.hem-world .hem-plain {
+  padding: 12px 21px;
+  min-height: 46px;
+  border-radius: 28px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.hem-world .hem-red {
+  color: #fff7dc;
+  background: linear-gradient(#c84b30, #a83120);
+  border: 1px solid #f1ad77;
+  box-shadow:
+    inset 0 0 0 3px #ffffff0f,
+    0 3px 0 #842e1e,
+    0 6px 15px #6f2b1826;
+}
+.hem-world .hem-plain {
+  background: #fcf2dc;
+  border: 1px solid #d9c8a9;
+  color: #62452e;
+}
+.hem-world .hem-interact button {
+  padding: 12px 18px 12px 14px;
+  font-size: 17px;
+  min-height: 57px;
+  border: 2px solid #ffe3ae;
+}
+.hem-world kbd {
+  font: 600 14px/1.3 system-ui;
+  border: 1px solid #ffddb8ad;
+  padding: 2px 7px;
+  border-radius: 7px;
+}
+.hem-help,
+.hem-toast {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--bottom);
+  pointer-events: none;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 30px;
+  font-size: 13px;
+  padding: 7px 18px;
+}
+.hem-help {
+  background: #15334aaf;
+  color: #fff;
+}
+.hem-toast {
+  bottom: calc(var(--bottom) + 26px);
+  font-size: 15px;
+  z-index: 8;
+  max-width: 90%;
+  white-space: normal;
+  text-align: center;
+}
+.hem-toast svg {
+  color: #eec474;
+}
+.hem-en .hem-place strong {
+  font-family: Georgia, serif;
+  letter-spacing: 0;
+  font-size: 19px;
+}
+.hem-loading,
+.hem-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+}
+.hem-loading {
+  color: #f6e7c5;
+  gap: 18px;
+  background: linear-gradient(160deg, #132941, #2c5565);
+}
+.hem-loading h2 {
+  font: 700 29px var(--serif);
+  letter-spacing: 0.14em;
+}
+.hem-loading i {
+  width: 124px;
+  height: 3px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, transparent, #ffd385, transparent);
+  background-size: 200%;
+  animation: hem-drift 1.8s linear infinite;
+}
+@keyframes hem-drift {
+  to {
+    background-position: 200% 50%;
+  }
+}
+.hem-overlay {
+  background: #0a213450;
+  backdrop-filter: blur(3px);
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+}
+.hem-paper {
+  position: relative;
+  background: radial-gradient(ellipse at top left, #fffdf2, #fff8e9 65%, #f7ebd3);
+  border: 1px solid #fffbeb;
+  box-shadow:
+    inset 0 0 0 4px #fff7e8,
+    inset 0 0 0 5px #c7a46b70,
+    0 14px 55px #142b3b40;
+  border-radius: 24px;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: var(--ink);
+  scrollbar-width: thin;
+}
+.hem-card {
+  width: min(445px, 100%);
+  padding: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hem-page-top,
+.hem-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hem-world .hem-page-top h2,
+.hem-world h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.045em;
+  font: 750 24px/1.33 var(--serif);
+}
+.hem-world h3 {
+  font-size: 18px;
+  letter-spacing: 0.01em;
+}
+.hem-world .hem-x {
+  min-width: 37px;
+  min-height: 37px;
+  border-radius: 50%;
+  background: #ebdfc6a6;
+  color: #725339;
+}
+.hem-tag {
+  display: block;
+  font-size: 12px;
+  color: #a44a30;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  margin-bottom: 2px;
+}
+.hem-paper p {
+  font-size: 15px;
+  color: var(--text);
+  line-height: 1.66;
+}
+.hem-options,
+.hem-row,
+.hem-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.hem-world .hem-row > button {
+  flex: 1;
+  padding: 12px 10px;
+  min-width: max-content;
+}
+.hem-world .hem-options button,
+.hem-world .hem-settings button {
+  flex: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #f2e7d1;
+  border: 1px solid #ccb79373;
+  border-radius: 13px;
+  font-size: 14px;
+}
+.hem-world .hem-options button[aria-pressed="true"],
+.hem-world .hem-settings button[aria-pressed="true"] {
+  background: #1e4654;
+  color: var(--paper);
+  border-color: #255060;
+}
+.hem-options button i {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.hem-settings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+.hem-settings input {
+  width: 100%;
+  min-width: 80px;
+  accent-color: var(--seal);
+}
+.hem-paper .hem-swatches {
+  gap: 14px;
+  padding: 2px 3px;
+}
+.hem-world .hem-swatches button {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: white;
+}
+.hem-world .hem-swatches button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--swatch);
+}
+.hem-swatches span,
+.hem-line small {
+  color: var(--text);
+  font-size: 13px;
+}
+.hem-chart {
+  width: min(967px, 100%);
+  padding: 20px 25px 16px;
+}
+.hem-chart-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 25px;
+  align-items: center;
+}
+.hem-cartography {
+  position: relative;
+  border: 1px solid #bda475;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #e9e7d8;
+  display: flex;
+  justify-content: center;
+}
+.hem-cartography .hem-atlas {
+  width: 100%;
+  max-height: 65vh;
+  display: block;
+}
+.hem-map-ruler {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 18px;
+  background: #fffef2ed;
+  color: #364754;
+  font-size: 12px;
+  line-height: 24px;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.hem-map-ruler svg {
+  fill: #c83f26;
+  stroke: #c83f26;
+}
+.hem-map-ruler i {
+  width: 16px;
+  border-top: 2px dashed var(--seal);
+}
+.hem-map-pin {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hem-map-pin text {
+  pointer-events: none;
+}
+.hem-map-panel {
+  display: grid;
+  gap: 15px;
+}
+.hem-place-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.hem-world .hem-place-list button {
+  border-radius: 10px;
+  justify-content: flex-start;
+  padding: 7px 8px;
+  min-height: 40px;
+  font-size: 14px;
+  background: #eee6d4b0;
+}
+.hem-world .hem-place-list button[aria-pressed="true"] {
+  background: #1e4654;
+  color: var(--paper);
+}
+.hem-place-list span {
+  min-width: 23px;
+  width: 23px;
+  height: 23px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #955339;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hem-map-info {
+  border-top: 1px solid #d7c9b3;
+  padding-top: 13px;
+}
+.hem-map-info p {
+  min-height: 55px;
+  font-size: 14px;
+  margin: 6px 0 11px;
+}
+.hem-footnote {
+  display: block;
+  color: #7e7163;
+  margin: 12px 0 0;
+  font-size: 12px;
+  text-align: center;
+}
+@media (hover: hover) {
+  .hem-world button:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+  .hem-map-pin:hover circle + circle {
+    fill: var(--seal);
+  }
+}
+@media (max-width: 760px) {
+  .hem-world {
+    --left: max(13px, env(safe-area-inset-left));
+    --right: max(13px, env(safe-area-inset-right));
+    --top: max(14px, env(safe-area-inset-top));
+    --bottom: max(19px, env(safe-area-inset-bottom));
+  }
+  .hem-chart {
+    width: min(480px, 100%);
+    padding: 15px;
+  }
+  .hem-chart-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin-top: 8px;
+  }
+  .hem-cartography {
+    width: 100%;
+  }
+  .hem-cartography .hem-atlas {
+    height: min(34dvh, 315px);
+  }
+  .hem-map-panel {
+    gap: 8px;
+    width: 100%;
+  }
+  .hem-place-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .hem-world .hem-place-list button {
+    gap: 4px;
+    font-size: 12px;
+    min-height: 35px;
+    padding: 6px 2px;
+    border-radius: 7px;
+    justify-content: center;
+  }
+  .hem-place-list span {
+    min-width: 17px;
+    height: 17px;
+    width: 17px;
+    font-size: 10px;
+  }
+  .hem-map-info {
+    padding-top: 8px;
+  }
+  .hem-map-info p {
+    min-height: 0;
+    margin: 3px 0 8px;
+    font-size: 13px;
+  }
+  .hem-footnote {
+    font-size: 11px;
+    text-align: left;
+  }
+  .hem-card {
+    padding: 22px;
+    gap: 14px;
+  }
+  .hem-place {
+    height: 56px;
+    padding: 6px 10px 6px 7px;
+    gap: 7px;
+    max-width: calc(100% - 157px);
+    border-radius: 16px;
+  }
+  .hem-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .hem-world .hem-place strong {
+    font-size: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.01em;
+  }
+  .hem-world .hem-place div button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .hem-tools {
+    gap: 5px;
+  }
+  .hem-world .hem-tools button {
+    width: 38px;
+    height: 38px;
+  }
+  .hem-world .hem-map-toggle {
+    width: 97px;
+    top: calc(var(--top) + 52px);
+  }
+  .hem-map-toggle span {
+    font-size: 12px;
+    top: -13px;
+    padding: 4px 10px;
+  }
+  .hem-world .hem-way {
+    top: calc(var(--top) + 67px);
+    max-width: calc(100vw - 142px);
+  }
+  .hem-world .hem-way button {
+    font-size: 12px;
+    min-height: 34px;
+    padding: 5px 9px;
+  }
+  .hem-world .hem-stick {
+    width: 108px;
+    height: 108px;
+    left: calc(var(--left) + 6px);
+  }
+  .hem-help {
+    bottom: calc(var(--bottom) + 152px);
+    font-size: 12px;
+  }
+  .hem-world .hem-interact {
+    max-width: calc(100vw - 154px);
+  }
+  .hem-world .hem-interact button {
+    font-size: 15px;
+    padding: 11px 14px;
+    min-height: 49px;
+  }
+  .hem-world kbd,
+  .hem-world .hem-help {
+    display: none;
+  }
+  .hem-world .hem-toast {
+    bottom: calc(var(--bottom) + 132px);
+    width: max-content;
+    font-size: 13px;
+  }
+  .hem-place .hem-exit {
+    width: 22px;
+    margin-right: 0;
+  }
+  .hem-place:has(.hem-exit) .hem-mark,
+  .hem-en .hem-place .hem-mark {
+    display: none;
+  }
+  .hem-en .hem-place strong {
+    font-size: 14px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .hem-world .hem-stick {
+    width: 96px;
+    height: 96px;
+  }
+  .hem-world .hem-help,
+  .hem-world .hem-interact span {
+    display: none;
+  }
+  .hem-world .hem-map-toggle {
+    width: 92px;
+    top: calc(var(--top) + 54px);
+  }
+  .hem-world .hem-interact {
+    bottom: var(--bottom);
+  }
+  .hem-chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .hem-cartography .hem-atlas {
+    height: auto;
+    max-height: 88vh;
+  }
+}
+.hem-still *,
+.hem-still .hem-loading i {
+  animation: none !important;
+  transition: none !important;
+}
+
+.hem-world .hem-link {
+  font-size: 14px;
+  color: #8a422e;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 6px;
+}
+.hem-world .hem-course {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 15px 14px;
+  gap: 9px;
+  border-radius: 15px;
+  background: linear-gradient(125deg, #1a394a, #286674);
+  color: var(--paper);
+  font-size: 15px;
+}
+.hem-world .hem-course:nth-of-type(2) {
+  background: linear-gradient(125deg, #74312a, #b94d33);
+}
+.hem-course span {
+  margin-left: auto;
+  color: #ffedbd;
+  font-size: 13px;
+}
+.hem-figures {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: center;
+}
+.hem-figures div {
+  font-size: 13px;
+  color: var(--text);
+  flex: 1;
+}
+.hem-figures b {
+  display: block;
+  font:
+    700 26px/1.5 Georgia,
+    serif;
+  color: var(--ink);
+}
+.hem-history {
+  padding: 8px 10px;
+  background: #efe7d6;
+  border-radius: 15px;
+  text-align: center;
+}
+.hem-history svg {
+  width: 100%;
+}
+.hem-history small {
+  font-size: 12px;
+  color: #725339;
+}
+.hem-overlay:has(.hem-run),
+.hem-overlay:has(.hem-immersive) {
+  backdrop-filter: none;
+  background: none;
+}
+.hem-run,
+.hem-immersive {
+  position: absolute;
+  inset: 0;
+}
+.hem-race-status,
+.hem-next,
+.hem-ascend p,
+.hem-world .hem-race-tools button,
+.hem-world .hem-ski-pad button,
+.hem-world .hem-ascend button {
+  background: var(--glass);
+  color: var(--paper);
+  border: var(--goldline);
+  box-shadow: var(--depth);
+}
+.hem-race-status {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  display: grid;
+  padding: 12px 18px;
+  grid-template-columns: 1fr auto;
+  column-gap: 20px;
+  align-items: center;
+  min-width: 200px;
+  border-radius: 17px;
+  row-gap: 7px;
+}
+.hem-race-status span {
+  font-size: 13px;
+  color: #fde0a2;
+  white-space: nowrap;
+}
+.hem-race-status > div {
+  grid-column: 1/-1;
+  height: 5px;
+  background: #fcf5df52;
+  border-radius: 4px;
+}
+.hem-race-status i {
+  display: block;
+  border-radius: 4px;
+  height: 100%;
+  background: #f7c771;
+}
+.hem-race-tools {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  display: flex;
+  gap: 8px;
+}
+.hem-world .hem-race-tools button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.hem-world .hem-race-tools button[aria-pressed="true"] {
+  background: #1e655e;
+}
+.hem-next,
+.hem-tilt,
+.hem-start-run,
+.hem-ascend,
+.hem-ski-pad {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hem-next {
+  top: calc(var(--top) + 13px);
+  border-radius: 25px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 17px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.hem-next small {
+  font-size: 13px;
+  color: #ffda92;
+}
+.hem-start-run {
+  bottom: var(--bottom);
+  width: min(410px, calc(100% - 32px));
+  padding: 20px 22px;
+  text-align: center;
+}
+.hem-start-run h3 {
+  justify-content: center;
+}
+.hem-start-run p {
+  margin: 6px 0 14px;
+  font-size: 14px;
+}
+.hem-start-run small {
+  display: block;
+  margin-top: 12px;
+}
+.hem-ski-pad {
+  bottom: var(--bottom);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(650px, 92%);
+}
+.hem-world .hem-ski-pad button,
+.hem-world .hem-ascend button {
+  border-radius: 32px;
+  padding: 17px 28px;
+  touch-action: none;
+  min-height: 60px;
+}
+.hem-world .hem-ski-pad button:active,
+.hem-world .hem-ascend button:active {
+  background: var(--seal);
+}
+.hem-ascend {
+  bottom: var(--bottom);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  width: min(440px, 95%);
+}
+.hem-ascend p {
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  text-align: center;
+}
+.hem-tilt {
+  top: calc(var(--top) + 72px);
+  width: 100px;
+  height: 3px;
+  background: #fff;
+  border-radius: 5px;
+}
+.hem-tilt i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--seal);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+@media (max-width: 740px) {
+  .hem-race-status {
+    font-size: 13px;
+    min-width: 0;
+    max-width: 48vw;
+    padding: 10px 12px;
+    column-gap: 10px;
+  }
+  .hem-race-status span {
+    font-size: 11px;
+  }
+  .hem-race-tools {
+    gap: 4px;
+  }
+  .hem-world .hem-race-tools button {
+    min-width: 36px;
+    padding: 7px;
+    min-height: 39px;
+    font-size: 12px;
+  }
+  .hem-world .hem-race-tools button[aria-pressed="true"] svg {
+    display: none;
+  }
+  .hem-next {
+    top: calc(var(--top) + 71px);
+    font-size: 14px;
+  }
+  .hem-tilt {
+    top: calc(var(--top) + 128px);
+  }
+  .hem-world .hem-ski-pad button {
+    padding: 13px 19px;
+    min-width: 25%;
+    font-size: 14px;
+  }
+}
+@media (max-height: 500px) {
+  .hem-start-run {
+    padding: 13px 18px;
+  }
+  .hem-start-run p {
+    font-size: 12px;
+    margin: 3px 0 7px;
+  }
+  .hem-start-run .hem-row button {
+    min-height: 36px;
+    padding: 8px;
+  }
+}
+
+.hem-scene-top {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--paper);
+  background: var(--glass);
+  border: var(--goldline);
+  border-radius: 24px;
+  padding: 5px 19px 5px 6px;
+  box-shadow: var(--depth);
+}
+.hem-world .hem-scene-top button {
+  background: #ffffff1f;
+  padding: 8px 13px;
+  border-radius: 24px;
+}
+.hem-scene-top b {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 18px;
+}
+.hem-dock {
+  position: absolute;
+  right: var(--right);
+  bottom: var(--bottom);
+  width: min(366px, calc(100% - var(--left) - var(--right)));
+  padding: 23px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100% - var(--top) - var(--bottom) - 69px);
+}
+.hem-dock.hem-wide {
+  width: min(465px, calc(100% - var(--left) - var(--right)));
+}
+.hem-dock p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.hem-dock .hem-options button {
+  padding-inline: 9px;
+  gap: 4px;
+}
+.hem-ribbon {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hem-loom {
+  background: repeating-linear-gradient(to right, #e4cfad 0 3px, #f2e4cc 3px 6px);
+  position: relative;
+  padding: 4px 0;
+  border-block: 5px solid #92512b;
+  cursor: ew-resize;
+  touch-action: none;
+  flex: none;
+}
+.hem-loom i {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #f4dfbba8;
+  border-top: 2px dashed #8e4233;
+  pointer-events: none;
+}
+.hem-clothes,
+.hem-cups {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.hem-world .hem-clothes button {
+  border-radius: 14px;
+  border: 1px solid #d8c9ac;
+  display: grid;
+  justify-items: center;
+  width: 43%;
+  min-height: 108px;
+  position: relative;
+  gap: 1px;
+}
+.hem-world .hem-clothes button[aria-pressed="true"] {
+  background: #f9d1a0;
+  border-color: #b84a25;
+}
+.hem-clothes svg.lucide {
+  position: absolute;
+  right: 9px;
+  bottom: 7px;
+  color: var(--seal);
+}
+.hem-cups > div {
+  background: #e7eae6;
+  border: 4px solid #7f9da4;
+  color: #18374a;
+  position: relative;
+  width: 113px;
+  height: 79px;
+  border-radius: 5px 5px 43px 43px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.hem-cups > div.hem-pouring {
+  border-color: #285666;
+}
+.hem-cups > div > div {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: #c88956;
+  border-top: 4px solid #fad2a7;
+}
+.hem-cups > div i {
+  position: absolute;
+  bottom: 64%;
+  height: 26%;
+  border-block: 2px dashed #986309;
+  background: #ffc53c33;
+  width: 100%;
+  left: 0;
+}
+.hem-cups span {
+  font-weight: 700;
+  position: absolute;
+  text-align: center;
+  bottom: 15%;
+  width: 100%;
+  text-shadow: 0 0 6px white;
+}
+.hem-world .hem-hold {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hem-world .hem-hold:active {
+  background: #2e625a;
+}
+@media (max-width: 600px) {
+  .hem-world .hem-dock {
+    padding: 18px 19px;
+    gap: 11px;
+  }
+  .hem-dock .hem-options button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .hem-scene-top b {
+    font-size: 16px;
+  }
+  .hem-paper .hem-swatches {
+    gap: 11px;
+  }
+  .hem-world .hem-swatches button {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.hem-roll {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 53px;
+  touch-action: none;
+  cursor: ew-resize;
+  background: linear-gradient(#a8c3d5, #d9e8f0 71%, #acc8d7 73%, #fafcfd);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #3865812f;
+}
+.hem-roll i {
+  position: absolute;
+  top: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 65% 27%, #fff 24%, #d1e4f3 70%, #91b6d2);
+  box-shadow: 0 4px 6px #416e853b;
+}
+.hem-roll b {
+  position: absolute;
+  top: 14px;
+  left: 44%;
+  color: #204361;
+}
+.hem-aim {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+.hem-fight .hem-next {
+  top: calc(var(--top) + 73px);
+  pointer-events: none;
+  max-width: 95%;
+  width: max-content;
+  text-align: center;
+  white-space: normal;
+}
+.hem-fight .hem-danger {
+  background: var(--seal);
+}
+.hem-world .hem-fight .hem-ski-pad button + button {
+  background: var(--seal);
+}
+.hem-world .hem-indoors ~ .hem-toast,
+.hem-world:has(.hem-indoors) .hem-toast {
+  top: calc(var(--top) + 70px);
+  bottom: auto;
+}
+.hem-photo-controls {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(470px, calc(100% - 25px));
+  text-align: center;
+  box-shadow: var(--depth);
+  background: var(--glass);
+  color: var(--paper);
+  border-radius: 21px;
+  border: var(--goldline);
+  padding: 10px 13px;
+}
+.hem-framing,
+.hem-phases {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hem-world .hem-phases button {
+  padding: 9px;
+  border-radius: 16px;
+  font-size: 13px;
+}
+.hem-world .hem-phases button[aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+.hem-framing label {
+  min-width: 0;
+  font-size: 12px;
+}
+.hem-framing input {
+  display: block;
+  width: 100%;
+  max-width: 138px;
+  height: 25px;
+  accent-color: var(--cream);
+}
+.hem-world .hem-shutter {
+  margin: 8px 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  background: var(--seal);
+  border: 3px solid var(--cream);
+}
+.hem-world .hem-photo-controls > button {
+  font-size: 14px;
+  color: var(--cream);
+  padding: 7px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hem-world .hem-journal {
+  width: min(510px, 100%);
+}
+.hem-print {
+  display: block;
+  max-height: 36vh;
+  border: 5px solid #fffaf1;
+  box-shadow: 0 1px 7px #132b3d28;
+  object-fit: contain;
+  max-width: 100%;
+  width: auto;
+  margin-inline: auto;
+  align-self: center;
+}
+.hem-stamp-line {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.hem-stamp-line p {
+  font-size: 14px;
+}
+.hem-stamp {
+  width: 62px;
+  height: 62px;
+  flex: none;
+  transform: rotate(-9deg);
+  display: grid;
+  place-items: center;
+  color: #9b9180;
+  font: 800 21px var(--serif);
+  border: 4px double currentColor;
+  border-radius: 12px;
+}
+.hem-earned {
+  background: #ffedd8;
+  color: var(--seal);
+}
+.hem-collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.hem-collection span {
+  background: #f0e2c3;
+  color: #714d2d;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 16px;
+}
+.hem-collection:empty {
+  display: none;
+}
+.hem-world .hem-journal .hem-place-list {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 460px) {
+  .hem-phases {
+    gap: 0;
+  }
+  .hem-world .hem-phases button {
+    padding: 8px 7px;
+    font-size: 12px;
+  }
+  .hem-world .hem-stamp {
+    font-size: 17px;
+    width: 51px;
+    height: 51px;
+  }
+}
+.hem-lamps {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  position: relative;
+}
+.hem-world .hem-lamps button {
+  height: 48px;
+  width: 44px;
+  border-radius: 44% 44% 48% 48%;
+  color: #ffdaa1;
+  border: 2px solid #ffde94;
+  box-shadow: 0 0 0 1px #a2835a;
+}
+.hem-world .hem-lamps button[aria-pressed="true"] {
+  box-shadow: 0 0 0 4px #233d4e;
+}
+.hem-world .hem-lamps .hem-lit-0 {
+  background: #ac332a;
+}
+.hem-world .hem-lamps .hem-lit-1 {
+  background: #b35a1f;
+}
+.hem-world .hem-lamps .hem-lit-2 {
+  background: #2b6766;
+}
+.hem-world .hem-lamps .hem-lit-3 {
+  background: #7d4361;
+}
+.hem-bread {
+  width: 154px;
+  height: 108px;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  border: 6px double #a557276b;
+  background: radial-gradient(ellipse at 45% 35%, var(--bread), #9c431a);
+  box-shadow:
+    inset 0 0 0 9px #ffffff1c,
+    0 4px 0 #743d21,
+    0 7px 9px #4a281934;
+}
+.hem-world .hem-bread svg.lucide {
+  width: 68px;
+  height: 68px;
+  color: #6c300e9c;
+  stroke-width: 1.36;
+}
+.hem-gauge {
+  height: 20px;
+  position: relative;
+  flex: none;
+  border-radius: 12px;
+  background: linear-gradient(to right, #e6dfce 52%, #efac41 52%, #efac41 87%, #96372c 87%);
+}
+.hem-gauge i {
+  position: absolute;
+  top: -4px;
+  width: 5px;
+  height: 28px;
+  background: var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #fff9eb;
+}
+
+.hem-world .hem-post-start {
+  gap: 5px;
+  background: #244f52;
+  color: var(--paper);
+  border: 1px solid #d0a361;
+  display: grid;
+  grid-template-columns: 1fr max-content;
+  justify-items: start;
+  text-align: left;
+  padding: 13px 18px;
+  border-radius: 17px;
+}
+.hem-post-start span {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.hem-world .hem-post-start small {
+  color: #ffe5a4;
+}
+.hem-post-start svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.hem-post-directions {
+  position: absolute;
+  bottom: calc(var(--bottom) + 83px);
+  display: flex;
+  gap: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--glass);
+  color: white;
+  padding: 4px;
+  border: var(--goldline);
+  border-radius: 36px;
+}
+.hem-world .hem-post-directions button {
+  width: 69px;
+  height: 34px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+.hem-world .hem-post-directions button[aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+.hem-world .hem-post .hem-ski-pad button {
+  min-width: 0;
+  white-space: nowrap;
+  flex: 1;
+  max-width: 142px;
+  padding-inline: 5px;
+  font-size: 15px;
+}
+.hem-world .hem-post .hem-ski-pad {
+  width: min(440px, calc(100% - var(--left) - var(--right)));
+  gap: 9px;
+}
+.hem-world .hem-post .hem-ski-pad button:nth-child(2) {
+  background: var(--seal);
+}
+.hem-world .hem-post .hem-ski-pad button[aria-pressed="true"] {
+  background: #295c53;
+}
+@media (max-width: 870px) {
+  .hem-post .hem-next {
+    top: calc(var(--top) + 64px);
+  }
+}
+@media (max-height: 500px) {
+  .hem-world .hem-post .hem-ski-pad button {
+    height: 44px;
+    font-size: 14px;
+  }
+  .hem-post-directions {
+    bottom: calc(var(--bottom) + 55px);
+  }
+  .hem-post .hem-next {
+    top: var(--top);
+    left: auto;
+    right: var(--right);
+    transform: none;
+  }
+}
+
+.hem-route-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  margin: 10px 0;
+  border-radius: 14px;
+  background: #e7e0ce;
+}
+.hem-world .hem-route-switch button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 11px;
+}
+.hem-world .hem-route-switch button[aria-pressed="true"] {
+  background: #254b59;
+  color: #fff2d5;
+  box-shadow: 0 1px 4px #19334423;
+}
+.hem-world .hem-waypoints button {
+  background: #f3e3ca;
+}
+.hem-waypoints span {
+  background: #b73a20;
+  color: #fff4d4;
+}
+.hem-place-list span.hem-visited {
+  background: #357467;
+  color: white;
+}
+@media (max-width: 760px) {
+  .hem-route-switch {
+    margin: 7px 0 3px;
+    gap: 3px;
+  }
+  .hem-world .hem-route-switch button {
+    font-size: 13px;
+    min-height: 33px;
+  }
+}
+@media (max-width: 760px) and (max-height: 749px) {
+  .hem-cartography .hem-atlas {
+    height: min(29dvh, 195px);
+  }
+  .hem-world .hem-chart {
+    padding: 12px;
+  }
+  .hem-chart .hem-page-top h2 {
+    font-size: 19px;
+  }
+  .hem-map-info .hem-row button {
+    min-height: 41px;
+    padding-block: 9px;
+  }
+}

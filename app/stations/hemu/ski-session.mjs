@@ -6,7 +6,17 @@ export function loadSession({ scene, kit, low, cam, player, audio }, id, assist,
   const run = startRun(id, assist);
   const piste = makePiste(kit, run, low, previous);
   scene.add(piste.group);
-  const input = { left: false, right: false, brake: false, pole: false, tilt: 0, paused: false };
+  const input = {
+    left: false,
+    right: false,
+    brake: false,
+    pole: false,
+    steer: 0,
+    dragBrake: false,
+    dragPole: false,
+    tilt: 0,
+    paused: false,
+  };
   const shared = new Set();
   kit.scene.traverse((o) => {
     if (o.isMesh) {
@@ -20,14 +30,15 @@ export function loadSession({ scene, kit, low, cam, player, audio }, id, assist,
     const steer =
       Number(input.right || keys.has("ArrowRight") || keys.has("KeyD")) -
       Number(input.left || keys.has("ArrowLeft") || keys.has("KeyA"));
-    const brake = input.brake || keys.has("ArrowDown") || keys.has("KeyS") || keys.has("Space");
-    const pole = input.pole || keys.has("KeyW") || keys.has("ArrowUp");
+    const brake =
+      input.brake || input.dragBrake || keys.has("ArrowDown") || keys.has("KeyS") || keys.has("Space");
+    const pole = input.pole || input.dragPole || keys.has("KeyW") || keys.has("ArrowUp");
     const prev = run.next;
     const phase = run.phase;
-    if (!input.paused) advanceRun(run, dt, { steer: steer || input.tilt, brake, pole });
+    if (!input.paused) advanceRun(run, dt, { steer: steer || input.steer || input.tilt, brake, pole });
     if (run.next !== prev) audio.cue(run.feedback === "hit" ? "bell" : "snow");
     if (phase !== run.phase && run.phase === "finish") audio.cue("win");
-    piste.update(cam, player, dt, t, still);
+    piste.update(cam, player, input.paused ? 0 : dt, t, still);
     timer += dt;
     const key = [run.phase, run.next, input.paused, run.assist, run.notice > 0].join("/");
     if (last !== key || (timer > 0.082 && !input.paused && (run.phase === "ski" || run.phase === "climb"))) {
@@ -40,10 +51,19 @@ export function loadSession({ scene, kit, low, cam, player, audio }, id, assist,
         result: run.phase === "finish" ? runResult(run) : null,
       });
     }
-    return run.v;
+    return input.paused || run.phase !== "ski" ? 0 : run.v;
   }
   function clear() {
-    Object.assign(input, { left: false, right: false, brake: false, pole: false, tilt: 0 });
+    Object.assign(input, {
+      left: false,
+      right: false,
+      brake: false,
+      pole: false,
+      steer: 0,
+      dragBrake: false,
+      dragPole: false,
+      tilt: 0,
+    });
   }
   return {
     input,

@@ -1,17 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  ArrowRight,
-  Check,
-  Coffee,
-  DoorOpen,
-  Download,
-  Flame,
-  Gift,
-} from "lucide-react";
-import { Swatches } from "./Controls.jsx";
-import { paintRibbon, motifs } from "./ribbon.mjs";
+import { useEffect, useRef } from "react";
+import { Download } from "lucide-react";
+import { paintRibbon } from "./ribbon.mjs";
+import { teaTable } from "./table.mjs";
+import { warmRack, loom } from "./craft.mjs";
+import Hands from "./Hands.jsx";
 
 export function Ribbon({ gift, tr, download = false }) {
   const ref = useRef(null);
@@ -36,250 +28,113 @@ export function Ribbon({ gift, tr, download = false }) {
     </>
   );
 }
-function Loom({ tr, book, finish }) {
-  const [art, set] = useState(book.gift || { colour: 0, motif: 0 });
-  const [n, weave] = useState(0);
-  const drag = useRef(null);
-  const left = n % 2 === 0;
-  function pass() {
-    if (n === 3) finish({ gift: art });
-    else weave(n + 1);
+function playInn(context) {
+  const { hearth, audio, deck, book, save, say } = context;
+  const s = hearth.session;
+  s.gift = book.gift;
+  s.greet = 1.68;
+  let view = "entry",
+    reply = "",
+    duration = 0;
+  const won = { tea: book.tea, mittens: book.dry, loom: !!book.gift };
+  function speak(text) {
+    reply = text;
+    duration = 3.4;
   }
-  return (
-    <>
-      <h3>{tr("织一条羊纹缎带|Weave a ram ribbon")}</h3>
-      <div
-        className="hem-loom"
-        onPointerDown={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const start = (e.clientX - rect.left) / rect.width;
-          if (left ? start > 0.34 : start < 0.66) return;
-          drag.current = { start, id: e.pointerId };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerUp={(e) => {
-          if (drag.current?.id !== e.pointerId) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const end = (e.clientX - rect.left) / rect.width;
-          if (left ? end > 0.69 : end < 0.31) pass();
-          drag.current = null;
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
-      >
-        <Ribbon gift={art} tr={tr} />
-        <i style={{ height: (4 - n) * 21 + "%" }} />
-      </div>
-      <Swatches
-        tr={tr}
-        value={art.colour}
-        change={(colour) => {
-          set({ ...art, colour });
-          weave(0);
-        }}
-      />
-      <div className="hem-options">
-        {motifs.map((s, i) => (
-          <button
-            key={s}
-            aria-pressed={art.motif === i}
-            onClick={() => {
-              set({ ...art, motif: i });
-              weave(0);
-            }}
-          >
-            {tr(s)}
-          </button>
-        ))}
-      </div>
-      <p>{tr("沿箭头横滑缎面，或点下方的梭子。|Swipe the ribbon in the arrow direction, or tap the shuttle.")}</p>
-      <button className="hem-red" onClick={pass}>
-        {left ? <ArrowRight /> : <ArrowLeft />}
-        {tr(n === 3 ? "收边挂上|Hang it up" : left ? "向右穿梭|Weave right" : "向左穿梭|Weave left")} {n + 1}/4
-      </button>
-    </>
-  );
-}
-
-function Mittens({ tr, finish }) {
-  const [dry, set] = useState([0, 0]);
-  const [side, turn] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(
-      () =>
-        set((old) => {
-          if (old[side] === 100) return old;
-          return old.map((x, i) => (i === side ? Math.min(100, x + 5) : x));
-        }),
-      115,
+  function finish(patch) {
+    won[view] = true;
+    if (patch.gift) s.gift = patch.gift;
+    audio.cue(patch.gift ? "win" : "bell");
+    save("inn", patch);
+    speak(
+      patch.gift
+        ? "娜姐把缎带挂在窗前了|Your ribbon hangs in the window"
+        : patch.dry
+          ? "带上暖手套，雪再大也不怕|Your mittens are warm"
+          : "两位客人喝上了热奶茶|Two warm bowls served",
     );
-    return () => clearInterval(timer);
-  }, [side]);
-  const ready = dry.every((n) => n === 100);
-  return (
-    <>
-      <h3>{tr("换着烘一烘|Dry your mittens")}</h3>
-      <p>
-        {tr(
-          "炉火照到哪只手套，哪只就暖起来。烘好一只，换另一只。|Warm each mitten by the fire. Swap them once the first one is dry.",
-        )}
-      </p>
-      <div className="hem-clothes">
-        {dry.map((n, i) => (
-          <button key={i} onClick={() => turn(i)} aria-pressed={side === i}>
-            <svg viewBox="0 0 94 102" width="66" height="68" style={{ transform: i ? "scaleX(-1)" : "" }}>
-              <path
-                d="M21 16h44v24q10-14 18-4t-4 23l-14 12q-3 25-24 24T18 70Z"
-                fill={n === 100 ? "#b8382a" : "#41636f"}
-              />
-              <path d="M16 12h52v15H16Z" fill="#d39349" />
-              <path stroke="#ffedbc" strokeWidth="3" d="M42 38v40M25 58h34M30 45l25 26M54 45 30 71" />
-            </svg>
-            {side === i && n < 100 ? <Flame /> : n === 100 ? <Check /> : null}
-            {n}%
-          </button>
-        ))}
-      </div>
-      <button className="hem-red" onClick={() => (ready ? finish({ dry: true }) : turn(1 - side))}>
-        {ready ? <Check /> : <ArrowLeftRight />}
-        {tr(ready ? "收下暖手套|Take mittens" : "轮换烘架|Swap mittens")}
-      </button>
-    </>
-  );
-}
-
-function Tea({ tr, finish }) {
-  const [levels, set] = useState([0, 0]);
-  const [index, select] = useState(0);
-  const [held, hold] = useState(false);
-  const ready = levels[index] >= 64 && levels[index] <= 90;
-  const full = levels[index] > 90;
-  useEffect(() => {
-    if (!held) return;
-    const timer = setInterval(
-      () => set((old) => old.map((n, i) => (i !== index ? n : Math.min(100, n + 2)))),
-      42,
-    );
-    return () => clearInterval(timer);
-  }, [held, index]);
-  function end() {
-    hold(false);
+    s.greet = 1.17;
+    view = s.view = "entry";
   }
-  return (
-    <>
-      <h3>{tr("两碗热奶茶|Two bowls of milk tea")}</h3>
-      <p>
-        {tr(
-          "一碗给自己，一碗给掌柜。按住倒茶，茶面到金线间松手。|One for you, one for Na. Hold to pour and release in the gold band.",
-        )}
-      </p>
-      <div className="hem-cups">
-        {levels.map((n, i) => (
-          <div key={i} aria-label={n + "%"} className={index === i ? "hem-pouring" : ""}>
-            <div style={{ height: n + "%" }} />
-            <i />
-            <span>{n}%</span>
-          </div>
-        ))}
-      </div>
-      {held || (!ready && !full) ? (
-        <button
-          key="pour"
-          className="hem-red hem-hold"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            hold(true);
-          }}
-          onLostPointerCapture={end}
-          onPointerCancel={end}
-          onPointerUp={end}
-          onKeyDown={(e) => {
-            if (e.code === "Space" || e.key === "Enter") hold(true);
-          }}
-          onKeyUp={end}
-          onBlur={end}
-        >
-          <Coffee />
-          {tr("按住倒茶|Hold to pour")}
-        </button>
-      ) : full ? (
-        <button
-          key="retry"
-          className="hem-plain"
-          onClick={() => set(levels.map((n, i) => (i === index ? 0 : n)))}
-        >
-          {tr("满过金线啦，再倒一碗|Over the line. Try again")}
-        </button>
-      ) : (
-        <button
-          key="confirm"
-          className="hem-red"
-          onClick={() => (index === 0 ? select(1) : finish({ tea: true }))}
-        >
-          {tr(index ? "一起喝茶|Share tea" : "再倒一碗|Next bowl")}
-        </button>
-      )}
-    </>
-  );
-}
-export default function Inn({ tr, book, save, api, close, note }) {
-  const [view, go] = useState("entry");
-  useEffect(() => {
-    const game = api.current;
-    game.room({ view, gift: book.gift });
-    return () => game.room(null);
-  }, [api, view, book.gift]);
-  function finish(changes) {
-    save("inn", changes);
-    api.current.cue(changes.gift ? "win" : "bell");
-    note(
-      changes.gift
-        ? "羊纹缎带已挂在客栈，手账里可以重看|Ribbon hung. See it in your journal."
-        : changes.tea
-          ? "一人一碗，过年好！|Two warm bowls. Happy New Year!"
-          : "手套烘暖了|Warm mittens",
-    );
-    go("entry");
+  const games = {
+    tea: teaTable(context, finish),
+    mittens: warmRack(context, finish),
+    loom: loom(context, finish),
+  };
+  function visit(name) {
+    view = s.view = name;
+    s.drink = [0, 0];
+    s.greet = 0;
+    s.notice = 0;
+    games[name]?.reset();
+    audio.cue("weave");
   }
-  return (
-    <div className="hem-immersive hem-indoors">
-      <div className="hem-scene-top">
-        <button onClick={view === "entry" ? close : () => go("entry")}>
-          <DoorOpen />
-          {tr(view === "entry" ? "出门|Outside" : "回到炉边|Back")}
-        </button>
-        <b>{tr("暖炉客栈|Hearth inn")}</b>
-      </div>
-      <div className={"hem-paper hem-dock " + (view === "entry" ? "hem-wide" : "")}>
-        {view === "entry" && (
-          <>
-            <h3>{tr("掌柜 · 娜姐|Na · innkeeper")}</h3>
-            <p>
-              {tr(
-                book.gift
-                  ? "你织的缎带挂好了，等下一个进门的人瞧见。|Your ribbon hangs on the wall, waiting for the next visitor."
-                  : "进来坐。先暖暖手，或是挑几根彩线，织一件过年礼。|Come in. Warm your hands or choose some yarn for a New Year gift.",
-              )}
-            </p>
-            <div className="hem-options">
-              {[
-                [Flame, "mittens", "烘手套|Mittens", book.dry],
-                [Coffee, "tea", "倒奶茶|Milk tea", book.tea],
-                [Gift, "loom", "织缎带|Weave", book.gift],
-              ].map(([Icon, key, label, done]) => (
-                <button key={key} onClick={() => go(key)}>
-                  {done ? <Check /> : <Icon />}
-                  {tr(label)}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {view === "mittens" && <Mittens {...{ tr, finish }} />}
-        {view === "tea" && <Tea {...{ tr, finish }} />}
-        {view === "loom" && <Loom {...{ tr, book, finish }} />}
-      </div>
-    </div>
-  );
+  return {
+    indoors: true,
+    frame(dt, t) {
+      duration -= dt;
+      for (const [id, g] of Object.entries(games)) g.frame(dt, t, view === id);
+      if (view !== "entry") return;
+      const mobile = deck.width < deck.height;
+      const mark = (id, at, label, oy = 0, mesh) =>
+        deck.mark(id, at, label, {
+          oy,
+          mesh,
+          radius: mobile ? 42 : 65,
+          edge: true,
+          style: won[id] ? "done" : "tag",
+        });
+      mark("mittens", [-2.58, 1.11, -1.23], mobile ? "‹ 烘手套|‹ Mittens" : "烘手套|Mittens", mobile ? 67 : 0);
+      mark("tea", games.tea.pot, "倒奶茶|Milk tea", 31, games.tea.pot);
+      mark("loom", [2.68, 1.351, -1.943], mobile ? "织缎带 ›|Weave ›" : "织缎带|Weave", mobile ? 97 : 0);
+      for (let i = 0; i < 2; i++)
+        deck.mark("visitor" + i, [i ? 0.663 : -0.663, 1.417, -1.536], i ? "小禾|Xiaohe" : "林叔|Lin", {
+          style: "clear",
+          radius: 45,
+        });
+      deck.mark("owner", [1.62, 1.53, -1.3], "娜姐|Na", { style: "clear", radius: 39 });
+      say({
+        title: "暖炉客栈|Hearth inn",
+        back: "出门|Outside",
+        hint:
+          duration > 0
+            ? reply
+            : mobile
+              ? "左右滑看屋里，点茶壶或客人打招呼|Pan to explore. Tap the pot or a guest"
+              : "娜姐　快进来暖暖手，茶桌边给你留了位子。|Na   Come warm your hands. There's a seat for you.",
+      });
+    },
+    touch(e) {
+      if (view !== "entry") return games[view].touch(e);
+      if (e.type === "move" && deck.width < deck.height) {
+        s.pan = Math.max(-2.7, Math.min(2.7, (s.pan || 0) - (e.dx * 3.5) / e.width));
+        return;
+      }
+      if (e.type !== "end" || !e.tap) return;
+      if (games[e.name]) visit(e.name);
+      else if (e.name === "owner") {
+        s.greet = 1.7;
+        speak("娜姐　喜欢什么颜色？窗边的毛线随你挑。|Na   Pick any colour of yarn by the window.");
+      } else if (e.name?.startsWith("visitor")) {
+        s.friend = +e.name[7];
+        s.notice = 1.5;
+        speak(
+          s.friend
+            ? "小禾　刚滑完雪，想来一碗热奶茶！|Xiaohe   I'd love hot tea after skiing!"
+            : "林叔　天黑了，从哈登望下去能看到烟花呢。|Lin   Look out for fireworks at Haden tonight.",
+        );
+      }
+    },
+    command(id) {
+      if (id === "back" && view !== "entry") {
+        games[view].reset();
+        visit("entry");
+        return true;
+      }
+      return games[view]?.command?.(id);
+    },
+  };
+}
+export default function Inn(props) {
+  return <Hands {...props} game={playInn} />;
 }

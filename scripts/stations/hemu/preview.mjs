@@ -6,7 +6,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const dir = fileURLToPath(new URL("../../../", import.meta.url));
-const model = "places/hemu/valley.bin";
+const assets = new Map([
+  ["places/hemu/valley.bin", "application/octet-stream"],
+  ["places/hemu/welcome.webp", "image/webp"],
+]);
 const config = {
   configFile: false,
   root: resolve(dir, "app/stations/hemu"),
@@ -18,13 +21,15 @@ const config = {
       name: "hemu-assets",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url?.split("?")[0] !== "/" + model) return next();
-          res.setHeader("Content-Type", "application/octet-stream");
-          res.end(readFileSync(resolve(dir, "public", model)));
+          const file = req.url?.split("?")[0].slice(1);
+          if (!assets.has(file)) return next();
+          res.setHeader("Content-Type", assets.get(file));
+          res.end(readFileSync(resolve(dir, "public", file)));
         });
       },
       generateBundle() {
-        this.emitFile({ type: "asset", fileName: model, source: readFileSync(resolve(dir, "public", model)) });
+        for (const file of assets.keys())
+          this.emitFile({ type: "asset", fileName: file, source: readFileSync(resolve(dir, "public", file)) });
       },
     },
   ],
@@ -33,6 +38,8 @@ const config = {
     emptyOutDir: true,
     // Keep the engine cacheable when the village or the journal changes.
     rolldownOptions: {
+      // The plugin above publishes these at stable same-origin URLs.
+      external: Array.from(assets.keys(), (file) => "/" + file),
       output: {
         codeSplitting: {
           groups: [

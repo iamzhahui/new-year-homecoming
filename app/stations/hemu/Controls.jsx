@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X, Check } from "lucide-react";
-import { threads } from "./figures.mjs";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export function Panel({ title, close, tr, children, tag, kind = "" }) {
   return (
-    <section className={"hem-paper hem-card " + kind} aria-label={title} role="dialog" aria-modal="true">
+    <div className={"hem-paper hem-card " + kind} aria-label={title} role="dialog" aria-modal="true">
       <div className="hem-page-top">
         <div>
           {tag && <small className="hem-tag">{tag}</small>}
@@ -15,25 +14,6 @@ export function Panel({ title, close, tr, children, tag, kind = "" }) {
         </button>
       </div>
       {children}
-    </section>
-  );
-}
-
-export function Swatches({ tr, value, change }) {
-  return (
-    <div className="hem-swatches">
-      {threads.map(([name, color], i) => (
-        <button
-          key={i}
-          onClick={() => change(i)}
-          title={tr(name)}
-          aria-pressed={value === i}
-          style={{ "--swatch": "#" + color.toString(16).padStart(6, "0") }}
-        >
-          {value === i ? <Check /> : null}
-        </button>
-      ))}
-      <span>{tr(threads[value]?.[0] || "")}</span>
     </div>
   );
 }

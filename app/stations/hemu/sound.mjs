@@ -70,7 +70,36 @@ export function soundscape() {
     },
     cue(name) {
       if (!audio) return;
-      if (name === "throw" || name === "snow") rustle(0.3, 0.28, 1260);
+      if (name === "pour") {
+        rustle(0.35, 0.092, 1760);
+        tone(475, 0.138, 0.026, 0, 1.33);
+        tone(625, 0.161, 0.019, 0.108, 1.14);
+      } else if (name === "tea") {
+        tone(1282, 0.347, 0.056);
+        tone(1764, 0.47, 0.039, 0.07);
+      } else if (name === "weave") {
+        rustle(0.21, 0.086, 619);
+        tone(239, 0.127, 0.094, 0, 0.66);
+      } else if (name === "lamb") {
+        for (const [i, f] of [534, 561, 558, 521, 486].entries()) {
+          tone(f, 0.136, 0.032, i * 0.067, 0.96);
+          tone(f * 1.96, 0.101, 0.013, i * 0.067, 0.97);
+        }
+      } else if (name === "woof") {
+        tone(227, 0.18, 0.079, 0, 0.51);
+        tone(388, 0.22, 0.047, 0.014, 0.45);
+        rustle(0.16, 0.19, 606);
+        rustle(0.18, 0.12, 340, audio.currentTime + 0.098);
+      } else if (name === "bough") {
+        tone(146, 0.18, 0.042, 0, 0.54);
+        rustle(0.48, 0.22, 770);
+        for (let i = 1; i < 6; i++) rustle(0.47, 0.075, 1700 + i * 212, audio.currentTime + i * 0.113);
+      } else if (name === "bloom") {
+        rustle(0.98, 0.22, 93);
+        rustle(0.39, 0.115, 386);
+        tone(91, 0.67, 0.1, 0, 0.39);
+        for (let i = 0; i < 6; i++) rustle(0.12, 0.026, 1980 + i * 310, audio.currentTime + 0.21 + i * 0.058);
+      } else if (name === "throw" || name === "snow") rustle(0.3, 0.28, 1260);
       else
         (name === "win" ? [523, 659, 784, 1047] : name === "bell" ? [880, 1320] : [587, 784]).forEach((f, i) =>
           tone(f, 0.63, 0.048, i * 0.093),

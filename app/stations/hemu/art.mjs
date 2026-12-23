@@ -2,16 +2,67 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ground } from "./valley.mjs";
 
-export async function loadKit(signal) {
-  const response = await fetch("/places/hemu/valley.bin", { signal });
+// Grain is evaluated in the unscaled Blender mesh, so every log keeps its
+// pattern across instancing, camera changes, and the transition into the inn.
+function timber(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 plank;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nplank=position;");
+    shader.fragmentShader =
+      "varying vec3 plank;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+      #include <color_fragment>
+      vec3 p=plank;
+      float l=p.z*4.+p.y*7.;
+      float bend=sin(p.x*1.7+l)*.022+sin(p.x*4.3+l*3.)*.007;
+      float d=(p.z+p.y+bend)*86.;
+      float grain=sin(d+2.5*sin(d*.32+p.x*2.1))+sin(d*2.5+p.x*3.)*.43;
+      diffuseColor.rgb*=.92+.074*grain+.038*sin(d*.48+p.x);
+    `,
+      );
+  };
+}
+function finish(name) {
+  const gloss = { Brass: [0.42, 0.32], Metal: [0.48, 0.54], Porcelain: [0.29, 0.04], Ice: [0.24, 0.22] }[name];
+  const mat = gloss
+    ? new T.MeshStandardMaterial({ vertexColors: true, roughness: gloss[0], metalness: gloss[1] })
+    : new T.MeshLambertMaterial({ vertexColors: true });
+  if (name === "Wood" || name === "Timber") timber(mat);
+  if (name === "Fairy") mat.emissive.setHex(0xffbc53);
+  return mat;
+}
+
+export async function loadKit(signal, progress = () => {}) {
+  const response = await fetch("/places/hemu/valley.bin?v=hemu-a7142ed", { signal });
   if (!response.ok) throw new Error("Hemu kit " + response.status);
-  const bytes = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const size = Number(response.headers.get("content-length"));
+  let fetched = 0,
+    last = 0;
+  const stream = response.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, pipe) {
+        fetched += chunk.byteLength;
+        const n = size ? Math.min(65, Math.round((fetched / size) * 65)) : 9;
+        if (n > last && !signal.aborted) {
+          progress(n);
+          last = n;
+        }
+        pipe.enqueue(chunk);
+      },
+    }),
+  );
+  const bytes = await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   signal.throwIfAborted();
+  progress(69);
   const { scene } = await new GLTFLoader().parseAsync(bytes, "/places/hemu/");
   if (signal.aborted) {
     dispose(scene);
     signal.throwIfAborted();
   }
+  progress(79);
   const parts = {};
   const mats = {};
   for (const obj of scene.children) {
@@ -23,7 +74,7 @@ export async function loadKit(signal) {
       if (!mats[name]) {
         // Geometry has per-vertex pigment. Use the same lighting model on kit
         // parts and the snow so colours survive the long winter twilight.
-        const mat = new T.MeshLambertMaterial({ vertexColors: true });
+        const mat = finish(name);
         mat.name = name;
         mats[name] = mat;
       }
@@ -53,6 +104,8 @@ export function dispose(root, keep = new Set()) {
       if (keep.has(mat)) continue;
       release(mat.map);
       release(mat.alphaMap);
+      release(mat.emissiveMap);
+      release(mat.bumpMap);
       release(mat);
     }
   });

@@ -10,7 +10,8 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
-import { Panel } from "./Controls.jsx";
+import Hands from "./Hands.jsx";
+import { skiRack } from "./skis.mjs";
 import { courses, isBetter } from "./course.mjs";
 import { clamp } from "./valley.mjs";
 
@@ -93,8 +94,11 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
   const device = useRef(null);
   const [paused, pause] = useState(false);
   const saved = useRef(false);
+  const [trace, toggleTrace] = useState(false);
+  const pointer = useRef(null);
   useEffect(() => {
     const game = api.current;
+    if (!game) return;
     let active = true;
     game
       .startSki(id, assist, previous?.trace, (data) => {
@@ -179,86 +183,71 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
       changeMotion("unavailable");
     }
   }
-  if (error)
-    return (
-      <Panel title={tr("雪道暂未载入|Course unavailable")} tr={tr} close={back}>
-        <button className="hem-red" onClick={again}>
-          {tr("再试一次|Retry")}
-        </button>
-      </Panel>
-    );
-  if (!run) return <div className="hem-toast">{tr("上山中…|Heading up…")}</div>;
   function setPause(on) {
-    session.current.clear();
-    session.current.input.paused = on;
+    const game = session.current;
+    if (!game) return;
+    pointer.current = null;
+    game.clear();
+    game.input.paused = on;
     pause(on);
   }
-  if (run.phase === "finish")
+  if (error || run?.phase === "finish" || paused || run?.phase === "rest") {
+    const end = run?.phase === "finish";
+    const choice = error
+      ? "雪道暂未载入|Course unavailable"
+      : end
+        ? "冲过终点|Finished!"
+        : paused
+          ? "停一停|Paused"
+          : "滑进松雪了|Deep powder";
     return (
-      <Panel title={tr("滑回来了！|You made it!")} tag={tr(c.name)} tr={tr} close={exit}>
-        <div className="hem-figures">
-          <div>
-            <b>
-              {run.points}/{run.gates.length}
-            </b>
-            {tr("穿门|Gates")}
-          </div>
-          <div>
-            <b>{run.bestCombo}</b>
-            {tr("最长连过|Streak")}
-          </div>
-          <div>
-            <b>{run.result.time}s</b>
-            {tr("用时|Time")}
-          </div>
-        </div>
-        <History {...{ run, id, tr, previous }} />
-        <p>{tr("团圆章已收好。可以回客栈织羊纹缎带了。|Seal saved. Head to the inn to weave a ram ribbon.")}</p>
-        <div className="hem-row">
-          <button className="hem-plain" onClick={again}>
-            <RotateCcw />
-            {tr("再滑一趟|Again")}
-          </button>
-          <button className="hem-red" onClick={exit}>
+      <div className="hem-immersive hem-ski-rest">
+        <div className="hem-scene-top">
+          <button onClick={exit}>
+            <ArrowLeft />
             {tr("回雪村|Village")}
           </button>
+          <b>{tr(c.name)}</b>
         </div>
-        {id !== "fur" && (
-          <button className="hem-link" onClick={back}>
-            {tr("换条雪道|Change course")}
-          </button>
-        )}
-      </Panel>
-    );
-  if (paused || run.phase === "rest")
-    return (
-      <Panel title={tr(paused ? "停一停|Taking a break" : "滑进松雪了|Deep powder")} tr={tr} close={exit}>
-        <p>
-          {tr(
-            paused
-              ? "雪板已经停稳。|Your skis are still."
-              : "回到边旗内，接着滑就好。|Get back inside the flags to resume.",
-          )}
-        </p>
-        <button
-          className="hem-red"
-          onClick={() => {
-            session.current.recover();
-            setPause(false);
-          }}
-        >
-          {tr("继续滑|Resume")}
-        </button>
-        <div className="hem-row">
-          <button className="hem-plain" onClick={again}>
-            {tr("回起点|Restart")}
-          </button>
-          <button className="hem-plain" onClick={exit}>
-            {tr("回雪村|Village")}
-          </button>
+        <div className="hem-cue">
+          {end && trace && <History {...{ run, id, tr, previous }} />}
+          <div className="hem-line">
+            {tr(choice)}
+            {end && (
+              <>
+                　{run.points}/{run.gates.length} {tr("门|gates")}　{tr("最长连过|Streak")} {run.bestCombo}　
+                {run.result.time}s
+              </>
+            )}
+          </div>
+          <div className="hem-action-row">
+            {end && (
+              <button onClick={() => toggleTrace(!trace)} aria-pressed={trace}>
+                {tr(trace ? "收起雪印|Hide tracks" : "看雪印|Tracks")}
+              </button>
+            )}
+            {id !== "fur" && <button onClick={back}>{tr("换雪道|Change course")}</button>}
+            <button aria-pressed={end || error} onClick={again}>
+              <RotateCcw />
+              {tr(error ? "重试|Retry" : end ? "再滑一趟|Again" : "回起点|Restart")}
+            </button>
+            {!end && !error && (
+              <button
+                aria-pressed="true"
+                onClick={() => {
+                  session.current?.recover();
+                  setPause(false);
+                }}
+              >
+                {tr("继续滑|Resume")}
+              </button>
+            )}
+          </div>
         </div>
-      </Panel>
+      </div>
     );
+  }
+  if (!run) return <div className="hem-toast">{tr("上山中…|Heading up…")}</div>;
   const climb = run.phase === "climb",
     ready = run.phase === "ready";
   const next = run.gate?.x - run.x;
@@ -272,9 +261,46 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
       : !run.gate
         ? tr("滑向终点|Finish")
         : tr(left ? "向左|Left" : right ? "向右|Right" : "保持方向|Straight");
-  const toggle = () => session.current.assist(!run.assist);
+  const toggle = () => session.current?.assist(!run.assist);
+  function steer(e) {
+    const p = pointer.current,
+      game = session.current;
+    if (!game || !p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    if (p.phase === "ready") {
+      if (dy < -28) game.launch();
+    } else if (p.phase === "climb") {
+      if (p.y - e.clientY > 19) {
+        game.push();
+        game.input.dragPole = true;
+      }
+    } else {
+      const width = clamp(e.currentTarget.clientWidth * 0.178, 48, 115);
+      game.input.steer = clamp(dx / width, -1, 1);
+      game.input.dragBrake = dy > 38;
+      p.x = clamp(p.x, e.clientX - width, e.clientX + width);
+    }
+  }
+  function release(e) {
+    if (pointer.current?.id !== e.pointerId) return;
+    pointer.current = null;
+    if (session.current) Object.assign(session.current.input, { steer: 0, dragBrake: false, dragPole: false });
+  }
   return (
     <div className="hem-run">
+      <div
+        className="hem-surface"
+        onPointerDown={(e) => {
+          if (e.button !== 0 || pointer.current) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY, phase: run.phase };
+        }}
+        onPointerMove={steer}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
+      />
       <div className="hem-race-status">
         <strong>{tr(c.name)}</strong>
         <span>
@@ -299,36 +325,29 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
         </button>
       </div>
       {ready ? (
-        <div className="hem-start-run hem-paper">
-          <h3>
+        <div className="hem-cue">
+          <div className="hem-line">
             {tr(
-              id === "fur" ? "翻过坡顶，顺毛滑下|Glide with the grain" : "从两旗之间滑过|Ski between the flags",
+              motion === "waiting"
+                ? "自然握好手机，稍等一下|Hold your phone naturally"
+                : motion === "unavailable"
+                  ? "未获取到体感数据，可用拖动或方向键|Tilt unavailable. Drag or use arrow keys."
+                  : motion === "on"
+                    ? "上滑出发，左右倾斜穿旗|Swipe up to start. Tilt to steer."
+                    : "上滑出发，左右拖动穿旗，下拉刹车|Swipe up to launch. Drag to steer, pull down to brake.",
             )}
-          </h3>
-          <p>
-            {tr(
-              "左右转向，按住中间刹车。也可以开辅助，轻松看山。|Steer left and right. Hold the centre brake, or use assist to enjoy the view.",
-            )}
-          </p>
-          <div className="hem-row">
-            <button className="hem-plain" onClick={calibrate}>
+          </div>
+          <div className="hem-action-row">
+            <button onClick={calibrate}>
               <Smartphone />
               {tr(motion === "on" ? "重新校准|Recalibrate" : "体感校准|Calibrate")}
             </button>
-            <button className="hem-red" onClick={() => session.current.launch()}>
+            {motion === "on" && <button onClick={touchOnly}>{tr("改用触控|Use touch")}</button>}
+            <button aria-pressed="true" onClick={() => session.current?.launch()}>
               <Flag />
               {tr("出发|Start")}
             </button>
           </div>
-          {motion === "waiting" && <small>{tr("请按自然姿势握好手机|Hold your phone naturally")}</small>}
-          {motion === "on" && (
-            <button className="hem-link" onClick={touchOnly}>
-              {tr("体感已开启 · 切回触控|Tilt on · Use touch")}
-            </button>
-          )}
-          {motion === "unavailable" && (
-            <small>{tr("没有获得姿态数据，继续用触控或方向键。|No tilt data. Use touch or arrow keys.")}</small>
-          )}
         </div>
       ) : (
         <>
@@ -341,9 +360,7 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
           {climb ? (
             <div className="hem-ascend">
               <p>
-                {tr(
-                  "按住撑杖向上走，松手就能稳稳停在雪坡上。|Hold to climb. The grain keeps you from sliding back.",
-                )}
+                {tr("上推撑杖，松手后毛皮就会抓住雪面|Push up and hold to climb. The grain grips when you stop.")}
               </p>
               <TouchKey {...{ session }} action="pole" label={tr("撑杖|Push")}>
                 <MountainSnow />
@@ -376,8 +393,7 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
 
 export default function SkiGame({ tr, api, fur, save, book, close }) {
   const [mode, set] = useState(null);
-  const [assist, toggle] = useState(false);
-  function begin(id) {
+  function begin(id, assist) {
     set({ id, assist, previous: book.best[id], key: 0 });
   }
   function again() {
@@ -398,39 +414,5 @@ export default function SkiGame({ tr, api, fur, save, book, close }) {
         back={() => set(null)}
       />
     );
-  return (
-    <Panel
-      title={tr(fur ? "山腰毛皮雪板|Fur skis" : "吉克普林雪场|Jikepulin")}
-      tag={tr(fur ? "雪板师傅 · 巴图|Batu · ski maker" : "老村站 · 乘接驳车出村|Shuttle from the village")}
-      {...{ tr, close }}
-    >
-      <p>
-        {tr(
-          fur
-            ? "在阿勒泰，毛皮雪板顺毛滑得快，逆毛能抓雪。来走上这段缓坡，再穿旗滑回来。|Fur skis glide one way and grip the other. Climb the slope and ski back through the flags."
-            : "沿松林慢慢滑，或试试更紧的连续弯。雪场在村外，两条都是游戏雪道。|Take it slowly through the trees or try tighter turns. These fictional runs are outside the village.",
-        )}
-      </p>
-      {(fur ? ["fur"] : ["pine", "ribbon"]).map((id) => (
-        <button key={id} className="hem-course" onClick={() => begin(id)}>
-          <MountainSnow />
-          <strong>{tr(courses[id].name)}</strong>
-          <span>
-            {courses[id].length} m · {courses[id].targets.length}
-            {tr(" 门| gates")}
-          </span>
-          <ArrowRight />
-        </button>
-      ))}
-      <button className="hem-plain" aria-pressed={assist} onClick={() => toggle(!assist)}>
-        {assist && <Check />}
-        {tr(assist ? "辅助已开 · 自动寻门|Assist on · Auto steering" : "开启辅助慢滑|Enable gentle assist")}
-      </button>
-      <small>
-        {tr(
-          "触控、键盘或体感均可，不限时，随时能回村。|Touch, keys or tilt. No time limit. Return at any point.",
-        )}
-      </small>
-    </Panel>
-  );
+  return <Hands game={skiRack} action={begin} mode={fur} {...{ api, tr, close, book }} />;
 }

@@ -75,8 +75,8 @@ export const places = [
     river(-28),
     90,
     "禾木桥|Hemu Bridge",
-    "看木叶穿桥|Watch a leaf drift",
-    "看水面上那一抹红，猜猜它会从哪一孔穿过去？|Follow the red leaf. Which opening will it drift through?",
+    "竹网捞红叶|Catch a leaf",
+    "顺着红叶漂来的水路，移动竹网接住它，再放它穿桥去。|Slide the net into the current to catch a leaf and let it go.",
     "护桥人 · 林叔|Lin · bridge keeper",
     4.3,
   ),
@@ -326,7 +326,7 @@ boxes.push(
   ]),
 );
 // Parked bus, lamps, hitching post and the snowman's spot.
-boxes.push([4.8, 42.5, 7.5, 49.8], [14.9, 24.2, 16.8, 26]);
+boxes.push([-23.17, 40.12, -18.83, 40.28], [4.8, 42.5, 7.5, 49.8], [14.9, 24.2, 16.8, 26]);
 for (const x of bridges) {
   for (const s of [-1, 1]) {
     boxes.push([x + s * 2.48 - 0.1, river(x) - 7.8, x + s * 2.48 + 0.1, river(x) + 7.8]);
@@ -525,7 +525,7 @@ export const lampPosts = [
   [39, 8],
   [35, 21],
   [25, 21],
-  [19, 29],
+  [18, 24],
   [10, 36],
   [3, 31],
   [-2, 19],

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { grove } from "./forest.mjs";
 import { meshIn, sign, staticArt, surface, texture } from "./art.mjs";
 import { glows, chimneySmoke, glowTexture } from "./weather.mjs";
 import {
@@ -116,6 +117,57 @@ function snowMap(low) {
   });
 }
 
+// Bake overlapping pools of lamplight in ground space, so the light follows
+// slopes, remains stable in photographs and costs the same with 200 lamps.
+function snowLight(low) {
+  const size = low ? 768 : 1536;
+  return texture(size, size, (g, w, h) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, w, h);
+    g.scale(w / 192, h / 192);
+    g.translate(96, 96);
+    g.globalCompositeOperation = "lighter";
+    function pool(x, z, r, level) {
+      const grad = g.createRadialGradient(x, z, 0.01, x, z, r);
+      for (const [a, b] of [
+        [0, 1],
+        [0.23, 0.81],
+        [0.56, 0.195],
+        [1, 0],
+      ])
+        grad.addColorStop(a, "rgba(244,138,54," + level * b + ")");
+      g.fillStyle = grad;
+      g.fillRect(x - r, z - r, r * 2, r * 2);
+    }
+    for (const [x, z] of lampPosts) pool(x + (x < 0 ? 0.81 : -0.81), z, 4.7, 0.77);
+    for (const [x, z, r, s, id] of buildings) {
+      const a = (r * Math.PI) / 2;
+      for (const d of [-2.2, 2.2]) {
+        pool(
+          x + (d * Math.cos(a) + 4.37 * Math.sin(a)) * s,
+          z + (4.37 * Math.cos(a) - d * Math.sin(a)) * s,
+          3.78 * s,
+          id ? 0.78 : 0.62,
+        );
+        pool(
+          x + (-4.29 * Math.cos(a) + d * Math.sin(a)) * s,
+          z + (d * Math.cos(a) + 4.29 * Math.sin(a)) * s,
+          3 * s,
+          0.55,
+        );
+      }
+      if (id) pool(x + 4.6 * Math.sin(a) * s, z + 4.6 * Math.cos(a) * s, 5 * s, 0.72);
+    }
+    for (const [x, z] of [
+      [-1, 39],
+      [3.7, 39],
+      [-11, 22],
+      [-6, 20],
+    ])
+      pool(x, z, 6.2, 0.63);
+  });
+}
+
 function snowField(root, low) {
   // More samples across the banks and the switchbacks than the distant apron.
   const mesh = surface(low ? 142 : 206, low ? 256 : 380, (a, b) => {
@@ -123,7 +175,15 @@ function snowField(root, low) {
       z = b * 192 - 96;
     return [x, terrain(x, z) - 0.022, z];
   });
-  const groundMesh = meshIn(root, mesh, new T.MeshLambertMaterial({ map: snowMap(low) }), 0, 0, 0, false);
+  const groundMesh = meshIn(
+    root,
+    mesh,
+    new T.MeshLambertMaterial({ map: snowMap(low), emissiveMap: snowLight(low), emissive: 0xffe2ac }),
+    0,
+    0,
+    0,
+    false,
+  );
   groundMesh.receiveShadow = true;
   return groundMesh;
 }
@@ -206,6 +266,7 @@ function villageDetails(root, kit, low) {
       }
   }
   for (const [x, z, u, v] of fences) {
+    if ((z === -54 || z === -48) && x >= -8) continue;
     const n = Math.ceil(Math.hypot(x - u, z - v) / 2.41);
     for (let i = 0; i <= n; i++) {
       const a = mix(x, u, i / n),
@@ -221,8 +282,10 @@ function villageDetails(root, kit, low) {
         rail(y > 1 ? frost : timber, [a, h + y, b], [c, p + y, d], y > 1 ? 0.053 : 0.068);
     }
   }
-  for (let i = 0; i < 35; i++) {
-    shape("box", i % 2 ? 0xb58057 : 0xb98962, -8.8 + i * 0.4, 18.072, -51, 0.39, 0.2, 7);
+  place("Lookout", -2, -51, 0, 1, 18.18);
+  for (const sign of [-1, 1]) {
+    glints.push([-2 + sign * 2.691, 19.933, -48.07]);
+    porches.push([-2 + sign * 2.691, 18.24, -48.25]);
   }
   for (const [x, z] of lampPosts) {
     const angle = x < 0 ? 0 : Math.PI;
@@ -232,8 +295,8 @@ function villageDetails(root, kit, low) {
     porches.push([x + Math.cos(angle) * 0.81, h + 0.036, z]);
   }
   for (const [x, z, u, v, h] of [
-    [-3, 39, 6, 39, 4.16],
-    [-15, 23, -2, 19, 4.1],
+    [-3, 39, 6, 39, 5.75],
+    [-15, 23, -2, 19, 5.63],
   ]) {
     for (const [a, b] of [
       [x, z],
@@ -259,7 +322,7 @@ function villageDetails(root, kit, low) {
     const x = rnd() * 181 - 90;
     const s = rnd() > 0.5 ? -1 : 1,
       z = river(x) + s * (4.7 + rnd() * 1.21);
-    if (onBridge(x, z)) continue;
+    if (onBridge(x, z) || (x > -38 && x < -25 && Math.abs(z - river(-28)) < 5.48)) continue;
     const r = 0.36 + rnd() * 0.91;
     shape("stone", 0x768e9c, x, -0.881, z, r, 0.33 + r * 0.387, r * 0.8, rnd(), false, false);
     shape("sphere", 0xe7f3f7, x, -0.48 + r * 0.16, z, r * 0.969, 0.41 + r * 0.19, r * 0.813, rnd(), false, false);
@@ -269,9 +332,8 @@ function villageDetails(root, kit, low) {
       z = river(x) + (rnd() - 0.5) * 8;
     shape("stone", 0xc3e0e8, x, -1.061, z, 0.23 + rnd(), 0.064, 0.15 + rnd() * 0.39, rnd(), false, false);
   }
-  for (const [x, z, name, s, r] of trunks) {
+  for (const [x, z, , s] of trunks) {
     const rich = Math.abs(x) < 49 && Math.abs(z) < 54;
-    place(name === "birch" ? "Birch" : rich && !low ? "Spruce" : "Fir", x, z, r, s, terrain(x, z) - 0.17, rich);
     if (rich) shape("sphere", frost, x, terrain(x, z) - 0.093, z, 0.91 * s, 0.35 * s, 0.7 * s, 0, false, false);
   }
   // Timber forest and scattered roofs beyond the walkable village edge.
@@ -293,8 +355,8 @@ function villageDetails(root, kit, low) {
   const flares = glows(root, porches, 3.5, 0xffab63);
   const smokePlumes = chimneySmoke(root, smoke, low);
   return (t, l) => {
-    halos.opacity = 0.12 + 0.61 * l;
-    flares.opacity = l * 0.25;
+    halos.opacity = 0.08 + 0.37 * l;
+    flares.opacity = l * 0.085;
     smokePlumes(t, l);
   };
 }
@@ -303,9 +365,13 @@ export function village(root, kit, low) {
   const floor = snowField(root, low);
   const stream = water(root);
   const update = villageDetails(root, kit, low);
+  const trees = grove(root, kit);
   return {
     floor,
-    update(t, l) {
+    treeHit: trees.hit,
+    update(t, l, cam, reduced) {
+      trees.update(cam, reduced);
+      floor.material.emissiveIntensity = 0.036 + l * 0.79;
       stream(t, l);
       update(t, l);
     },

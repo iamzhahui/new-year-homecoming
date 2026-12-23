@@ -1,0 +1,87 @@
+.roam {
+  position: fixed;
+  inset: 0;
+  background: #2a1919;
+  color: #ffedce;
+  touch-action: none;
+  user-select: none;
+}
+.roam canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.roam header,
+.roam footer,
+.roam section,
+.roam article,
+.roam aside {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.roam header {
+  top: 14px;
+  left: 12px;
+  right: 12px;
+}
+.roam header button:first-child {
+  margin-right: auto;
+}
+.roam button {
+  color: #fff1d1;
+  background: #512720ed;
+  box-shadow: none;
+  padding: 0 13px;
+  touch-action: none;
+}
+.roam footer {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 100%;
+}
+.roam footer button {
+  padding: 0;
+  width: 46px;
+  font-size: 21px;
+}
+.roam section,
+.roam article {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 85px;
+  background: #28150ed9;
+  border-radius: 18px;
+  padding: 10px;
+  width: max-content;
+  max-width: 95%;
+  text-align: center;
+  font-size: 14px;
+}
+.roam aside {
+  z-index: 3;
+  top: 82px;
+  right: 12px;
+  max-height: 65%;
+  overflow: auto;
+  display: grid;
+  touch-action: pan-y;
+}
+.roam article {
+  width: min(420px, 94%);
+  bottom: 23%;
+  padding: 24px;
+}
+.roam article strong,
+.roam article p {
+  width: 100%;
+}
+.roam article strong {
+  font: 24px serif;
+}
+.roam button:active {
+  background: #bc4322;
+}

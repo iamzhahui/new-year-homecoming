@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import World from "./World";
 import Hangzhou from "./Hangzhou";
+import Roam from "./Roam";
 import "./hangzhou.css";
 import { newYearStops } from "./new-year-stops.mjs";
 import { WEST_STEPS, WEST_MASK, westSegment, westWarmth } from "./west-lake.mjs";
@@ -172,6 +173,7 @@ function Flight({ from, to, done, still }) {
   );
 }
 export default function Page() {
+  const [walking,walkTo]=useState(null)
   const [en, E] = useState(false),
     [panel, P] = useState(""),
     [city, C] = useState(-1),
@@ -315,7 +317,8 @@ export default function Page() {
     Y(false);
     P("link");
   }
-  function launchStation(index){ if(index===0){setHangzhouTour(true);}else{go(index);} }
+  function launchStation(index){ if(index===0){setHangzhouTour(true);}else{walkTo(newYearStops[index]);} }
+  if(walking)return <Roam station={walking} tr={tr} close={()=>walkTo(null)} mute={mute}/>
   const button = (label, icon, action) => (
     <button title={tr(label)} aria-label={tr(label)} onClick={action}>
       {icon}

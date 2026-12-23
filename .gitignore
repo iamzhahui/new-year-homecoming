@@ -47,4 +47,5 @@ yarn-error.log*
 # Local dependency symlink and duplicate Blender output.
 /node_modules
 *.blend1
+__pycache__/
 /art/hangzhou/three-pools/xiaoyingzhou.glb

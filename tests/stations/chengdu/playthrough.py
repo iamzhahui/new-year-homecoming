@@ -52,10 +52,15 @@ def street(page):
     visit(page, "5")
     assert "同台合影" not in page.locator("body").inner_text()
     button(page, "打板开场")
-    for _ in range(4):
-        page.locator(".cd-clap[data-ready=true]").wait_for()
+    # A late input repeats the same beat. Count confirmed cues, not keypresses.
+    ready = page.locator(".cd-clap[data-ready=true]")
+    finished = page.locator(".cd-award")
+    for _ in range(8):
+        ready.or_(finished).first.wait_for()
+        if finished.is_visible():
+            break
         press("f")
-        page.locator(".cd-clap[data-ready=true]").wait_for(state="hidden")
+        ready.wait_for(state="hidden")
     reward(page, "跟师傅接招")
     button(page, "请师傅出招")
     keys = {"展扇": "1", "拂袖": "2", "亮相": "3"}
@@ -158,6 +163,16 @@ def west(page):
 
 def garden(page):
     visit(page, "0", "望江楼")
+    # Include the shared page's strong{} stamp rule in the preview, too.
+    size = page.viewport_size
+    for width, height in [(390, 844), (568, 320), (size["width"], size["height"])]:
+        page.set_viewport_size({"width": width, "height": height})
+        title = page.locator(".cd-line strong")
+        box = title.bounding_box()
+        text = page.locator(".cd-line p").bounding_box()
+        assert title.evaluate("el=>getComputedStyle(el).transform") == "none"
+        assert box["y"] + box["height"] < text["y"]
+        assert text["x"] + text["width"] <= width
     button(page, "坐左边")
     for i, level in enumerate([53, 73, 62]):
         page.keyboard.down("f")

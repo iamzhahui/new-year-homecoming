@@ -11,7 +11,7 @@ import {clamp,smooth} from "./daylight.mjs";
 import {blank} from "./art.mjs";
 import {routePoints} from "./experience.mjs";
 import {degree,bearing,distance,toward,guidedWalk,visible,floorGoal,slide,nearSpot,lookouts,
-  bankHeight,standingHeight,touchGround,
+  bankHeight,standingHeight,touchGround,onStairs,
   canSnap,towerView,liftDuration,along,lengthOf,followView} from "./navigation.mjs";
 
 const height=1.62;
@@ -244,7 +244,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
     pos=spawn.slice(0,2);yaw=spawn[2];pitch=id==="grove"?3:6;fov=61;
     action={};custom=null;transition=null;showUntil=0;
     resetKeys();stopTrack();route.ring.count=0;
-    Object.assign(avatar,{pos,heading:yaw,stride:0,phase:0});
+    Object.assign(avatar,{pos,heading:yaw,stride:0,phase:0,stairs:false});
     boom=Infinity;
     pose=currentView(0,0);setView(camera,pose);
     points=routePoints(area,book);
@@ -275,7 +275,8 @@ export async function walk(canvas,callbacks,signal,options,assets){
       env.dress(model);
       next.cast=scenery(scene,zone,model,library,env,low,still);
       ensureLive(signal);
-      world=next;area=zone;
+      next.architecture=zone;
+      world=next;area={...zone,blocks:[...zone.blocks,...next.cast.people]};
       world.scene.add(route.ring);
       enter(id,prev?.id);
       destroyWorld(old);
@@ -337,10 +338,11 @@ export async function walk(canvas,callbacks,signal,options,assets){
     const lookV=Number(keys.has("ArrowUp"))-Number(keys.has("ArrowDown"));
     if(lookH||lookV)turn(lookH*dt*(custom?54:99),lookV*dt*66);
     if(!roaming())return 0;
+    const stairs=area.id==="garden"&&onStairs(...pos);
     if(mag>.05){
       stopTrack();
       if(racing())action.parade.following=false;
-      const v=clamp(mag,0,1)*(keys.has("ShiftLeft")||keys.has("ShiftRight")?5.43:3.424);
+      const v=clamp(mag,0,1)*(stairs?2.23:keys.has("ShiftLeft")||keys.has("ShiftRight")?5.43:3.424);
       dx/=mag;dy/=mag;
       const a=yaw*degree;
       const before=pos;
@@ -353,7 +355,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
       yaw=toward(yaw,heading,1-Math.exp(-dt*7.08));
       const slope=area.id==="garden"?bankHeight(...look)-bankHeight(...pos):0;
       pitch=lerp(pitch,Math.atan2(slope,1.742)/degree*(book.follow?.292:.713),1-Math.exp(-dt*3.8));
-      const budget=dt*4.66;
+      const budget=dt*(stairs?2.23:4.66);
       let left=budget;
       while(left>0&&auto.length){
         const end=auto[0],range=distance(pos,end);
@@ -437,7 +439,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
     let best=0;
     for(const a of [17,-17,0,37,-37,58,-58,78,-78,102,-102,140,-140,180]){
       const eye=frameOf(...pos,front+a,height,1,58);
-      const {range}=followView(area,eye);
+      const {range}=followView(world.architecture,eye);
       if(range>best){best=range;custom=eye;}
       if(best>2.74)break;
     }
@@ -469,12 +471,12 @@ export async function walk(canvas,callbacks,signal,options,assets){
   }
   function currentView(moved,dt){
     const following=action.fitted||book.follow&&(!action.id||action.id==="photo");
-    const sway=still||following||moved<=0?0:.023*sin(step*4.31);
+    const sway=still||following||avatar.stairs||moved<=0?0:.023*sin(step*4.31);
     let wanted=custom?[...custom]:focusPose(action,camera.aspect,canvas.clientHeight)||frameOf(...pos,yaw,height+sway,pitch,fov);
     avatar.visible=false;
     if(action.lift!=null)return towerView(elapsed-action.lift);
     if(following){
-      const chase=followView(area,wanted,boom,dt);
+      const chase=followView(world.architecture,wanted,boom,dt);
       wanted=chase.view;
       boom=chase.range;
       avatar.visible=chase.visible;
@@ -528,7 +530,8 @@ export async function walk(canvas,callbacks,signal,options,assets){
     avatar.pos=pos;
     if(moved>.001)avatar.heading=toward(avatar.heading,bearing(was,pos),1-Math.exp(-dt*16));
     else if(arrival)avatar.heading=toward(avatar.heading,arrival.yaw,1-Math.exp(-dt*9));
-    avatar.phase+=moved*4.943;
+    avatar.stairs=area.id==="garden"&&onStairs(...pos);
+    avatar.phase+=moved*(avatar.stairs?Math.PI/.3125:4.943);
     avatar.stride=lerp(avatar.stride,clamp(moved/Math.max(.001,dt*2.4)),1-Math.exp(-dt*18));
     if(!paused){
       if(action.parade){

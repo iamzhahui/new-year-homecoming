@@ -14,7 +14,7 @@ import { places,byId,prints,portals,fieldEntries,emptyBook,readProgress,readBook
 import { blooms,nearbyBloom,findBloom,bloomEye,centredBloom } from "../../../app/stations/chengdu/blooms.mjs";
 import { castDart,targets,pots,charge,matchResult,roundScore,flyingTip,dartPose } from "../../../app/stations/chengdu/pitch.mjs";
 import { clear,visible,bearing,guidedWalk,planWalk,nearSpot,distance,along,lengthOf,floorGoal,slide,lookouts,
-  bankHeight,standingHeight,touchGround,
+  bankHeight,standingHeight,touchGround,actorYaw,onStairs,strideHeight,bootSupport,
   delta,toward,followView,cameraError,towerView,liftDuration,canSnap } from "../../../app/stations/chengdu/navigation.mjs";
 import {lessonStart,lessonTick,lessonPose,lessonPoints,answer,passLesson,repeatLesson} from "../../../app/stations/chengdu/opera.mjs";
 import { sunlight } from "../../../app/stations/chengdu/daylight.mjs";
@@ -886,6 +886,8 @@ test("both banks connect across separate spans, with stair heights, continuous t
   assert.equal(touchGround(garden,new T.Vector3(6,2,0),new T.Vector3(0,-1,0)),null);
   for(const [from,to,s] of [[garden.spawn.slice(0,2),east,-1],[east.pos,plum,1]]){
     assert.ok(!visible(garden,from,to.pos));
+    const landing=guidedWalk(garden,from,to).find(p=>p[0]===(s===1?2.015:26.22)&&Math.abs(p[1])<10);
+    assert.ok(landing&&10.32-Math.abs(landing[1])>=3.56);
     const walk=[from,...guidedWalk(garden,from,to)];
     assert.deepEqual(walk.at(-1),to.pos);
     assert.ok(lengthOf(walk)>48&&lengthOf(walk)<69);
@@ -986,4 +988,45 @@ test("a low or high approach keeps the next gold ring and the silk bird in frame
       }
     }
   }
+});
+
+test("the +Z face of a passer points along the street, bridge and return legs",()=>{
+  for(const [dx,dn] of [[.61,18.35],[.577,-17.59],[20.575,0],[0,-1]]){
+    for(const sign of [-1,1]){
+      const angle=actorYaw(dx,dn)+(sign<0?Math.PI:0);
+      const face=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),angle);
+      const step=new T.Vector3(sign*dx,0,-sign*dn).normalize();
+      assert.ok(face.dot(step)>.99999);
+    }
+  }
+});
+
+test("hips descend smoothly across all 96 risers, including both landings",()=>{
+  for(const x of [2.015,26.22])for(const sign of [-1,1]){
+    let last=strideHeight(garden,x,18*sign),boot=last;
+    for(let i=1;i<=810;i++){
+      const n=(18-i/100)*sign;
+      const height=strideHeight(garden,x,n);
+      assert.ok(last>=height&&last-height<.00556);
+      assert.ok(Math.abs(height-standingHeight(garden,x,n))<.087);
+      const sole=bootSupport(garden,x,n);
+      assert.ok(sole>=standingHeight(garden,x,n)&&Math.abs(sole-boot)<.025);
+      boot=sole;
+      last=height;
+    }
+    assert.ok(onStairs(x,14*sign));
+    assert.equal(last,x>20?.72:0);
+  }
+});
+
+test("walking and route planning keep shoulders inside railings and off the tea table",()=>{
+  for(const sign of [-1,1]){
+    const from=[2.015,14*sign];
+    const rail=slide(garden,from,2.8,0);
+    assert.ok(rail[0]<=3.265-.38&&rail[0]>2.7);
+    assert.ok(!visible(garden,from,[3,14*sign]));
+  }
+  const chair=slide(garden,[-3.85,0],-3,0);
+  assert.ok(chair[0]>=-4.86+.38);
+  assert.ok(!planWalk(garden,[-3.85,0],[-4.62,0]).length);
 });

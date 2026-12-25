@@ -10,7 +10,7 @@ import { rainScene } from "./rain.mjs";
 import { lessonPose } from "./opera.mjs";
 import { foods } from "./activities.mjs";
 import { clamp,smooth } from "./daylight.mjs";
-import { degree,distance,toward,delta,standingHeight } from "./navigation.mjs";
+import { degree,distance,delta,standingHeight,strideHeight,bootSupport,actorYaw,slide } from "./navigation.mjs";
 
 const {PI,cos,sin}=Math;
 // Palm normal faces the other hand, fingers extend upwards or forwards.
@@ -496,6 +496,24 @@ function rehearsal(rig,sign,original){
   };
 }
 
+// Measure the boot in world space after the gait has bent both joints.
+// Raise the leg independently of the body when its toe meets a higher tread.
+const sole=new T.Vector3();
+function plantBoots(hero,zone){
+  hero.root.updateMatrixWorld(true);
+  for(const side of ["L","R"]){
+    const leg=hero.j["leg"+side],shin=hero.j["shin"+side];
+    let raise=-Infinity;
+    for(const z of [-.106,.041,.189]){
+      sole.set(0,-.39,z).applyMatrix4(shin.matrixWorld);
+      raise=Math.max(raise,bootSupport(zone,sole.x,-sole.z)-sole.y);
+    }
+    // Keep the swinging foot free. The heel can lower onto the next step
+    // without dragging the entire coat or the camera down with it.
+    leg.position.y+=clamp(raise/hero.scale,-.054,.25);
+  }
+}
+
 export function scenery(scene,zone,model,library,env,low,still){
   const cast=marionettes(library,env,zone.id,low),inhabitants=[],walkers=[];
   const signs=signage(scene,zone.id,still);
@@ -575,6 +593,7 @@ export function scenery(scene,zone,model,library,env,low,still){
   }
   const cull=cullArchitecture(zone.id,model,env,low);
   const hero=cast.cast("Lan",0,0,0,.887);
+  const hips=[hero.j.legL,hero.j.legR].map(leg=>({leg,rest:leg.position.y}));
   const lead=dan&&rehearsal(dan,1,dan.j.fan);
   const pupil=dan&&rehearsal(hero,-1,dan.j.fan);
   for(const r of cast.rigs)scene.add(r.root);
@@ -594,6 +613,7 @@ export function scenery(scene,zone,model,library,env,low,still){
     const lesson=action.id==="school";
     const duet=action.id==="duet"||lesson;
     const stance=action.stance||0;
+    for(const {leg,rest} of hips)leg.position.y=rest;
     hero.root.visible=duet||!!avatar?.visible;
     hero.nod(base,still||duet?0:avatar?.stride||0);
     const [hx,hn]=duet?[lesson?-.682:-.577,8.251]:hero.root.visible?avatar.pos:[x,n];
@@ -616,11 +636,12 @@ export function scenery(scene,zone,model,library,env,low,still){
       head.rotation.z=stance===0?-.089:stance===2?.13:0;
     }else if(hero.root.visible){
       hero.j.head.rotation.z=0;
-      hero.z=standingHeight(zone,hx,hn);
+      hero.z=strideHeight(zone,hx,hn);
       hero.root.position.set(hx,hero.z,-hn);
       const waving=action.fitted||action.id==="photo"&&action.portrait;
       hero.root.rotation.y=waving?Math.atan2(x-hx,hn-n):PI-avatar.heading*degree;
-      resident(hero,base,{walking:avatar.stride,phase:avatar.phase,wave:waving?1:0});
+      resident(hero,base,{walking:avatar.stride,phase:avatar.phase,stairs:avatar.stairs,wave:waving?1:0});
+      if(avatar.stairs)plantBoots(hero,zone);
     }
     const visible=hero.root.visible&&!duet&&!(action.fitted||action.id==="photo"&&action.portrait);
     const outside=underSky(hx,hn,visible);
@@ -656,19 +677,23 @@ export function scenery(scene,zone,model,library,env,low,still){
       const leg=returning?cycle-trip-3:cycle;
       const u=returning?1-clamp(leg/trip):clamp(leg/trip);
       const px=x0+(endX-x0)*u,py=n0+(endN-n0)*u;
-      const dir=Math.atan2(x0-endX,endN-n0)+(returning?PI:0);
-      const side=Math.sign((px-hx)*cos(dir)+(py-hn)*sin(dir))||1;
+      const forward=actorYaw(endX-x0,endN-n0);
+      // Use a fixed lateral axis on both legs, including during the turn.
+      const dir=forward+(returning?PI:0);
+      const side=Math.sign((px-hx)*cos(forward)+(py-hn)*sin(forward))||1;
       const clearance=1-smooth(rainy?.726:.33,rainy?2.116:1.683,Math.hypot(px-hx,py-hn));
       if(!rig.avoid||clearance<.034)rig.side=side;
       rig.avoid=(rig.avoid||0)+(clearance*(rainy?1.074:.638)-(rig.avoid||0))*(1-Math.exp(-dt*9));
-      const wx=px+rig.avoid*rig.side*cos(dir),wn=py+rig.avoid*rig.side*sin(dir);
+      const shift=rig.avoid*rig.side;
+      const [wx,wn]=slide(zone,[px,py],shift*cos(forward),shift*sin(forward));
       const s=clamp((trip-leg)*4)*clamp(leg*4);
       const d=Math.hypot(x-wx,n-wn);
       rig.root.visible=d>(rainy?1.29:.61)&&!inTheWay(wx,wn,rainy?1.092:.44)&&(!action.id||action.id==="photo"||!!action.parade);
       rig.root.position.x=wx;
       rig.root.position.z=-wn;
       if(zone.id==="garden")rig.root.position.y=rig.z=standingHeight(zone,wx,wn);
-      rig.root.rotation.y=toward(rig.root.rotation.y/degree,dir/degree,still?1:clamp(dt*7))*degree;
+      // Turn while paused, so the very first moving frame faces the destination.
+      rig.root.rotation.y=dir+PI*smooth(trip+2.23,trip+2.98,leg);
       resident(rig,base+offset,{walking:still?0:s,look:clamp(2.51-d)*.62,wave:!still&&leg>trip+.58&&leg<trip+2.39?.816:0});
       shelter(rig,number+1,base+offset,rainy&&rig.root.visible);
     }
@@ -677,7 +702,10 @@ export function scenery(scene,zone,model,library,env,low,still){
     props?.(base,dt,action,book);
     air.frame(camera,base,cast.rigs.filter(r=>r.root.visible),celebrate);
   }
-  return {frame,update,dispose(){cast.dispose();air.dispose();}};
+  // Reserve the space occupied by stationary residents in both keyboard
+  // and guided routes. The camera can still see over them.
+  const people=inhabitants.map(({rig:{x,y}})=>[x-.18,y-.18,x+.18,y+.18]);
+  return {frame,update,people,dispose(){cast.dispose();air.dispose();}};
 }
 
 

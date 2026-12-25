@@ -34,7 +34,7 @@ export const prints=[
     clue:"南门边，找蒸笼旁的小灯。|By the southern gate, near the steamers.",lamp:[-2.47,-17.79]},
   {id:"ink1",mark:"春",name:"梅花印|Plum print",pos:[4.017,4.52],yaw:90,r:1.38,
     clue:"戏台东，白梅下有一盏灯。|Look under the white plum east of the stage.",lamp:[5.586,4.52]},
-  {id:"ink2",mark:"乐",name:"好戏印|Opera print",pos:[-6.45,10.072],yaw:-14,r:1.47,
+  {id:"ink2",mark:"乐",name:"好戏印|Opera print",pos:[-6.58,10.17],yaw:-14,r:1.47,
     clue:"绕到戏台西边，看看茶桌后面。|Go around the west side of the stage. Look behind the tea table.",lamp:[-6.78,11.595]},
 ];
 export const storageKey="chengdu-festival-experience-v1";

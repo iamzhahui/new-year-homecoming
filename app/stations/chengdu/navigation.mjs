@@ -4,7 +4,32 @@ export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const bearing=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1])/degree;
 export const delta=(a,b)=>((b-a)%360+540)%360-180;
 export const toward=(a,b,amount)=>a+delta(a,b)*amount;
-const radius=.19;
+// Include shoulders and the space swept by a walking arm.
+const radius=.38;
+export const actorYaw=(dx,dn)=>Math.atan2(dx,-dn); // model faces +Z, north is −Z
+
+// Step centres describe the line of travel of the hips. Keep the exact
+// discontinuous surface for markers and the feet, never for the torso.
+export function strideHeight(zone,x,n){
+  if(zone.id!=="garden")return standingHeight(zone,x,n);
+  if(!onStairs(x,n))return standingHeight(zone,x,n);
+  const halfStep=7.5/48;
+  return bankHeight(x,Math.sign(n)*(Math.abs(n)+halfStep));
+}
+export function onStairs(x,n){
+  return ((x>=.677&&x<=3.336)||(x>=24.9&&x<=27.609))&&Math.abs(n)>10.32-7.5/48&&Math.abs(n)<17.82;
+}
+
+// Pre-lift a shoe near a vertical edge instead of snapping the joint by
+// a whole riser. On descent this lowers the heel after it clears the edge.
+export function bootSupport(zone,x,n){
+  const tread=standingHeight(zone,x,n);
+  if(zone.id!=="garden"||!onStairs(x,n))return tread;
+  const ahead=standingHeight(zone,x,n+Math.sign(n)*.128);
+  const progress=(Math.abs(n)-10.32)/.3125;
+  const remaining=(Math.ceil(progress)-progress)*.3125;
+  return tread+(ahead-tread)*(1-smooth(.018,.128,remaining));
+}
 
 // Metres in the garden mesh. A true step tread is used for footprints
 // and ground markers. The lens travels on the continuous pitch line.
@@ -135,6 +160,10 @@ function crossGarden(zone,from,dest){
       [26.22,17.962],[26.22,10.01]].map(([x,y])=>[x,y*s]);
     if(!eastward)arc.reverse();
     if(s*from[1]>10.01)arc.shift();
+    // Guide the entire 3.56 m camera boom off the stairs before aiming
+    // toward the teahouse. Turning at the last riser hits the parapet.
+    const landing=arc.at(-1);
+    landing[1]=s*clamp(s*dest[1],6.47,10.01);
     const start=planWalk(zone,from,arc[0]);
     const end=planWalk(zone,arc.at(-1),dest);
     const path=[...start,...arc.slice(1),...end];

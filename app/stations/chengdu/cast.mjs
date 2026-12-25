@@ -412,10 +412,10 @@ export function perform(rig,t,{count=0,turn=-1,active=false,bow=0,still=false,du
   }else j.head.rotation.z=0;
 }
 
-export function resident(rig,t,{walking=0,wave=0,seated=false,look=0,work=0,phase=t*5.68}={}){
+export function resident(rig,t,{walking=0,stairs=false,wave=0,seated=false,look=0,work=0,phase=t*5.68}={}){
   const {j,root,scale,z}=rig;
   const beat=sin(phase), lift=1-Math.abs(beat);
-  root.position.y=z+scale*((.037*lift-.03)*walking-(seated?.399:0));
+  root.position.y=z+scale*((stairs?0:.037*lift-.03)*walking-(seated?.399:0));
   j.body.position.y=0;
   j.body.rotation.z=0;
   j.head.rotation.z=0;
@@ -427,7 +427,7 @@ export function resident(rig,t,{walking=0,wave=0,seated=false,look=0,work=0,phas
   j.smile.scale.y=1+.49*wave+.26*work*(1+sin(t*9));
   if(j.purse)j.purse.rotation.set(.039+.17*walking*lift,0,.151*walking*beat+.019*sin(2*t));
   for(const [i,s] of [[-1,"L"],[1,"R"]]){
-    const pace=beat*i*walking;
+    const pace=beat*i*walking*(stairs?.51:1);
     j["leg"+s].rotation.z=0;
     j["leg"+s].rotation.x=seated?-1.50:-.407*pace-.089*Math.max(0,cos(phase)*i)*walking;
     j["shin"+s].rotation.x=seated?1.501:.581*Math.max(0,cos(phase)*i)*walking;

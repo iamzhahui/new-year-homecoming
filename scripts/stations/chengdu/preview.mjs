@@ -21,7 +21,7 @@ const server = await createServer({
       vite.middlewares.use((req, res, next) => {
         if (req.url?.split("?")[0] !== "/") return next();
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>年到万家 · 成都</title><body style="margin:0"><div id="root"></div><script type="module" src="/app/stations/chengdu/preview.jsx"></script></body></html>');
+        res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>年到万家 · 成都</title><body style="margin:0;background:#0c1b2b"><div id="root"><div style="height:100dvh;background:url(/places/chengdu/arrival.svg) center bottom/cover no-repeat"></div></div><script type="module" src="/app/stations/chengdu/preview.jsx"></script></body></html>');
       });
     }
   }]

@@ -32,7 +32,7 @@
 .cd-world *, .cd-world *::before, .cd-world *::after { box-sizing: border-box; }
 .cd-world :is(h2,p,b,strong,i,kbd,small) { margin: 0; padding: 0; line-height: 1.48; color: inherit; }
 .cd-world p { overflow-wrap: break-word; }
-.cd-world strong { font-size: 19px; }
+.cd-world strong { display:block; border:0; border-radius:0; transform:none; font:inherit; font-size:19px; }
 .cd-world b, .cd-world strong { font-weight: 650; }
 .cd-world i { font-style: normal; }
 .cd-world button {
@@ -338,7 +338,7 @@
 }
 .cd-dock p { font-size:15px; }
 .cd-line { gap:15px; text-align:left; }
-.cd-line > div:not(.cd-mark) { display: flex; flex-direction:column; flex:1; gap: 3px; }
+.cd-line > div:not(.cd-mark) { display: flex; flex-direction:column; flex:1; min-width:0; gap: 6px; overflow-wrap:anywhere; }
 .cd-mark { width:51px; height:54px; font-size:31px; transform:rotate(-3deg); flex: none; }
 .cd-line strong { color:var(--gold); font: 710 20px var(--serif); letter-spacing:.05em; }
 .cd-dock > small, .cd-line small,.cd-dock .cd-order { color:#ead4b7; font-size: 14px; }
@@ -422,14 +422,23 @@
 .cd-world button.cd-autofocus { padding:0 14px; width:auto; border-radius:27px; }
 .cd-autofocus[data-hint="true"] { color: var(--gold); }
 .cd-photo-control p { color:#ffe9ae; font-weight:600; }
-.cd-loading {
-  background: radial-gradient(ellipse at 57% 56%,#5b2820,#220f11 90%)!important;
-  color:var(--ivory); text-align:center;
+.cd-world .cd-loading {
+  background: #0c1b2b url("/places/chengdu/arrival.svg") center bottom / cover no-repeat;
+  color:var(--ivory); text-align:center; align-items:start;
+  padding-top:max(var(--top),7vh);
 }
-.cd-loading > div { display:grid; place-items:center; gap:18px; }
-.cd-loading h2 { font: 660 32px var(--serif); color:var(--gold); letter-spacing:.12em; }
-.cd-loading p { font-size:15px; }
-.cd-load-seal { width:67px; height:51px; font-size:24px; transform: rotate(-5deg); }
+.cd-loading > div { display:grid; justify-items:center; gap:clamp(5px,1.6vh,17px); text-shadow:0 2px 7px #130e15; }
+.cd-world .cd-loading h2 { font: 700 clamp(25px,6.6vh,66px)/1.21 var(--serif); color:#ffe3a3; letter-spacing:.13em; text-indent:.13em; }
+.cd-loading p { font-size:clamp(13px,2vh,18px); }
+.cd-load-seal { width:62px; height:38px; font-size:21px; transform:rotate(-4deg); }
+.cd-world .cd-loading:has([role="alert"]) { align-items:center; background-blend-mode:multiply; background-color:#644749; }
+@media (min-aspect-ratio: 9/5) {
+  .cd-world .cd-loading { background-size:100% 100%; }
+}
+@media (max-height:520px) {
+  .cd-world .cd-loading { padding-top:var(--top); }
+  .cd-load-seal { width:48px; height:28px; font-size:16px; }
+}
 .cd-world .cd-load-exit { position:absolute; right:var(--right); top:var(--top); }
 .cd-loader { background: #b2835466; width:210px; overflow:hidden; height:2px; border-radius:2px; }
 .cd-loader::before { content:""; display:block; background:#ffdc95; width:46%; height:100%; animation:cd-load 1.4s ease-in-out infinite alternate; }

@@ -53,7 +53,7 @@ export function lightWalk(west=false){
   const gates=[
     [8.076*s,15.878,west?"西廊|West walk":"东廊|East walk"],
     [9.079*s,7.106,west?"西茶座|West tables":"东茶座|East tables"],
-    [4.381*s,3.034,west?"红梅|Red plum":"白梅|White plum"],
+    [4.381*s,3.18,west?"红梅|Red plum":"白梅|White plum"],
     [2.61*s,-5.821,west?"糖画铺|Sugar stall":"写笺斋|Print shop"],
     [.067,-15.86,"迎春门|South gate"],
     [-2.564*s,-8.721,west?"写笺斋|Print shop":"糖画铺|Sugar stall"],

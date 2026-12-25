@@ -28,3 +28,13 @@ test("Harbin lazy entry uses its park art and still offers return to the map",as
   const image=await readFile(new URL("../public/places/harbin/arrival.jpg",import.meta.url));
   assert.equal(image.readUInt16BE(0),0xffd8);
 });
+
+test("Chengdu lazy entry displays its own arrival art and offers return",async()=>{
+  assert.match(home,/walking\.id==="chengdu"\?<div className="chengdu-arrival-loading"/);
+  assert.match(home,/chengdu-arrival-loading[^\n]*<button onClick=\{close\}>\{tr\("返回地图\|Back to map"\)\}/);
+  const css=await readFile(new URL("../app/festival.css",import.meta.url),"utf8");
+  assert.match(css,/\.chengdu-arrival-loading\s*\{[^}]*url\("\/places\/chengdu\/arrival\.svg"\)/);
+  const art=await readFile(new URL("../public/places/chengdu/arrival.svg",import.meta.url),"utf8");
+  assert.match(art,/^<svg /);
+  assert.doesNotMatch(art,/<script|<foreignObject/);
+});

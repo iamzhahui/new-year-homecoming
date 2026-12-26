@@ -1,6 +1,19 @@
+import { grove } from "./lake-grove";
 import * as T from "three";
-import { spans, atRoute, lap, bridges, dist, ports } from "./lake-route.mjs";
-export function shores(scene, rand) {
+import {
+  spans,
+  atRoute,
+  lap,
+  bridges,
+  dist,
+  ports,
+  project,
+  lotusBank,
+  gardens,
+  shoals,
+} from "./lake-route.mjs";
+export function shores(scene, rand, surf) {
+  const trees = grove(scene, surf, true);
   const rock = new T.DodecahedronGeometry(1, 0);
   const vertices = rock.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
@@ -82,16 +95,11 @@ export function shores(scene, rand) {
         Math.hypot(x + 148, z - 94) < 16
       )
         continue;
-      shrub(x, z, 0.45, h, 2);
+      const tone = [0x456847, 0x526d49, 0x6e824a, 0x617848, 0x45705c][Math.floor(rand() * 5)];
+      trees.plant(x, 0.57, z, h, tone, rand() * 6.28);
     }
   }
-  for (let i = 0; i < 320; i++) {
-    const t = i * 2.4,
-      d = 196 + 42 * Math.max(0, -Math.cos(t)) ** 6 + rand() * 41;
-    const x = Math.cos(t) * d,
-      z = Math.sin(t) * d;
-    shrub(x, z, -0.76, 5 + rand() * 15);
-  }
+  trees.finish();
   for (let i = 0; i < 110; i++) {
     const a = i * 2.4,
       r = i % 2 ? 13.09 : 16.65;
@@ -126,6 +134,48 @@ export function shores(scene, rand) {
       0x837c6a,
     );
   }
+  // Break the round retaining edges into small, irregular escarpments.
+  // Pond targets, roads, moorings and the near end of the fish deck stay open.
+  const boulder = (x, z, a, h, k) => {
+    if (
+      project([x, z]).d < 5.7 ||
+      dist([x, z], lotusBank) < 4.46 ||
+      dist([x, z], shoals[1]) < 6.03 ||
+      ports.some((p) => dist(p, [x, z]) < 6.25)
+    )
+      return;
+    dummy.position.set(x, 0.11, z);
+    dummy.rotation.set(0.23 * Math.sin(k), a, 0.19 * Math.cos(k * 4));
+    dummy.scale.set(0.63 + 0.17 * Math.sin(k * 7), h, 0.62 + 0.31 * Math.sin(k * 1.85));
+    dummy.updateMatrix();
+    stones.push([dummy.matrix.clone(), new T.Color(k % 3 ? 0x7d7565 : 0x606354)]);
+    if (k % 3 === 0) {
+      const size = 0.69 + 0.31 * Math.cos(k * 3.7);
+      for (let s = 0; s < 2; s++) {
+        dummy.position.set(x + 0.51 * Math.sin(a), 0.68, z + 0.51 * Math.cos(a));
+        dummy.rotation.set(0, a + s * 1.57, 0);
+        dummy.scale.setScalar(size);
+        dummy.updateMatrix();
+        plants[k % 2].push([dummy.matrix.clone(), new T.Color(0xa8b286)]);
+      }
+    }
+  };
+  for (const [cx, cz, radius] of gardens) {
+    if (cx === 37 || cx === 137) continue;
+    const count = Math.ceil(7.6 * radius);
+    for (let k = 0; k < count; k++) {
+      const a = (k * 2 * Math.PI) / count,
+        r = radius + 1.008 + 0.135 * Math.sin(k * 3);
+      const x = cx + Math.sin(a) * r,
+        z = cz + Math.cos(a) * r;
+      if (cx === -148 && z < 81) continue;
+      boulder(x, z, a + Math.PI, 0.68 + 0.46 * Math.cos(k * 8.1) ** 2, k);
+    }
+  }
+  for (let k = 0; k < 22; k++) {
+    boulder(-148.08, -39.28 + k * 0.81, -Math.PI / 2, 0.95 + 0.17 * Math.sin(k * 2), k);
+    boulder(-148.5 - k * 0.84, -21.2, Math.PI, 0.89 + 0.22 * Math.cos(k * 1.9), k);
+  }
   const blade = new T.BufferGeometry();
   blade.setAttribute("position", new T.Float32BufferAttribute(grass, 3));
   blade.computeVertexNormals();
@@ -144,7 +194,7 @@ export function shores(scene, rand) {
   atlas.anisotropy = 4;
   const foliage = new T.MeshLambertMaterial({
     map: atlas,
-    alphaTest: 0.55,
+    alphaTest: 0.73,
     side: T.DoubleSide,
   });
   foliage.onBeforeCompile = (s) => {
@@ -152,7 +202,7 @@ export function shores(scene, rand) {
       "#include <map_fragment>",
       `
       #include <map_fragment>
-      if(min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))>.31)discard;
+      if(min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))>.18)discard;
       diffuseColor.rgb*=vec3(.81,.93,.73);
     `,
     );
@@ -189,5 +239,10 @@ export function shores(scene, rand) {
       scene.add(m);
     }
   }
-  return atlas;
+  return {
+    update: trees.update,
+    dispose() {
+      atlas.dispose();
+    },
+  };
 }

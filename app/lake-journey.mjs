@@ -19,6 +19,7 @@ import {
   walkable,
 } from "./lake-route.mjs";
 
+import { waysAround, lawnWays } from "./lake-layout.mjs";
 import { westStops, westWalk, westNodes } from "./lake-west.mjs";
 
 // Continuous offset lanes, including at the mitres of the causeway.
@@ -43,7 +44,7 @@ export function move(p, dx, dz, boat) {
   return p;
 }
 
-const pondWaypoints = [...rim, ...gardenPaths.flat()];
+const pondWaypoints = [...rim, ...gardenPaths.flat(), [-27.5, 60.5], [-27.5, 62]];
 const marketWaypoints = shops.flatMap(([x, z]) => [
   [x, z + 4.6],
   [x, z + 2.43],
@@ -61,12 +62,22 @@ const marketWaypoints = shops.flatMap(([x, z]) => [
 ]);
 const waterWaypoints = [island, ...stupas].flatMap(([x, z], i) => {
   const count = i ? 10 : 18,
-    r = i ? 3.42 : 20.4;
+    r = i ? 4.04 : 21.1;
   return Array.from({ length: count }, (_, k) => {
     const t = (k * Math.PI * 2) / count;
     return [x + Math.sin(t) * r, z + Math.cos(t) * r];
   }).filter(navigable);
 });
+
+waterWaypoints.push(
+  ...ports.flatMap((_, i) => {
+    const [x, z] = landing(i);
+    return Array.from({ length: 12 }, (_, j) => [
+      x + 7 * Math.cos((j * Math.PI) / 6),
+      z + 7 * Math.sin((j * Math.PI) / 6),
+    ]).filter(navigable);
+  }),
+);
 
 // A local visibility graph only where there are obstacles. The long sections on
 // the ring use arc length, so auto-walk never takes a shortcut across the lake.
@@ -125,6 +136,13 @@ function byMain(p, stop) {
   const gate = idx >= 0 ? [shops[idx][0], -95] : stops[stop];
   const from = project(p),
     to = project(gate);
+  // Use the mouth of each garden. Projecting a lawn or pond orthogonally
+  // onto the nearest path can put the visitor halfway up a bridge railing.
+  if (from.d > 3.34) {
+    const exit = [3, 5, 9].find((i) => dist(p, stops[i]) < 21);
+    if (exit !== undefined) from.pt = stops[exit];
+    if (dist(p, [-52, -109]) < 22) from.pt = [-42, -95];
+  }
   if (p[1] < -98 && p[0] > -14.4 && p[0] < 10.4) {
     const exit = shops.find(([x]) => Math.abs(p[0] - x) <= 4.54);
     const point = [exit?.[0] ?? p[0], -95];
@@ -135,17 +153,18 @@ function byMain(p, stop) {
         p,
         from.pt,
         [
-          [-106.5, -86.16],
-          [-103.5, -86.16],
-          [-106.5, -87.85],
-          [-103.5, -87.85],
+          [-102.52, -80.35],
+          [126, 81.6],
+          [127, 86.3],
+          ...waysAround.slice(0, 4).flat(),
+          ...lawnWays.flat(),
           [27, 135],
           [37, 136],
           ...towerNodes,
           [-146, 84],
           [-141, 87],
           [-138, 98],
-        ],
+        ].filter((q) => dist(q, p) < 37 && walkable(q)),
         walkable,
       ),
     );
@@ -213,7 +232,7 @@ export const watch = [
   [55, -95],
   [4, -104],
   [-119, 12],
-  [-105, -87],
+  [-111.25, -71.55],
   [-256, 5],
   [-149, 88],
   island,

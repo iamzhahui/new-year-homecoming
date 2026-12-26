@@ -1,3 +1,4 @@
+import { rig, courtesy, groundFeet } from "./lake-pose.mjs";
 import {
   visitorType,
   travelHeading,
@@ -12,7 +13,7 @@ import { promenade } from "./lake-journey.mjs";
 
 // Forward in this Blender library is +Z in glTF. Position and heading use the
 // same path sample, including the return leg and the curves at the junctions.
-export function walkers(add, rand, api) {
+export function walkers(add, rand, api, contact) {
   const people = [];
   const islandWay = gardenPaths[0];
   function alongBridge(v) {
@@ -36,9 +37,7 @@ export function walkers(add, rand, api) {
             ? ["Child", "Lantern", "Grandma", "Dancer"]
             : ["Grandma", "Grandpa", "Tea", "Lantern", "Dancer"])[pair % (i % 2 ? 4 : 5)];
     const body = add(name, [0, 0], 0.78, 0, 0.95 + rand() * 0.113);
-    const joints = ["LegL", "LegR", "ArmR", "ArmL", "KneeL", "KneeR"].map((s) =>
-      body.getObjectByName(name + s),
-    );
+    const joints = ["LegL", "LegR", "KneeL", "KneeR"].map((s) => body.getObjectByName(name + s));
     let speed = (i % 2 ? 1 : -1) * (0.83 + rand() * 0.42);
     let v = (i * lap) / 25 + 13;
     let side = Math.sign(speed) * (1.07 + rand() * 1.37);
@@ -70,19 +69,33 @@ export function walkers(add, rand, api) {
       point = () => [-202.43, 0.89];
       speed = 0;
     } else if (i === 33) {
-      point = () => [-152, -27.46];
+      point = () => [-152.5, -26.8];
       speed = 0;
     }
-    people.push({ name, body, joints, point, speed, v, step: i, greet: 0 });
+    people.push({
+      name,
+      body,
+      pose: rig(body, name),
+      legs: joints.slice(0, 2),
+      knees: joints.slice(2),
+      point,
+      speed,
+      v,
+      step: i,
+      greet: 0,
+    });
   }
   api.greet = (i) => {
-    if (people[i]) people[i].greet = 3.9;
+    if (!people[i]) return;
+    const actor = people[i];
+    actor.greet = 3.9;
+    api.turnTo?.(actor.point(actor.v), actor.name === "Child" ? 1 : 1.36);
   };
   return function walk(cam, p, dt, t, still, canTalk) {
     let local = -1,
       near = 4.45;
     for (const [i, person] of people.entries()) {
-      const { body, joints, point, speed } = person;
+      const { body, legs, knees, point, speed } = person;
       const greet = Math.max(0, person.greet - dt);
       person.greet = greet;
       const move = still || greet > 0 ? 0 : speed * dt;
@@ -98,26 +111,35 @@ export function walkers(add, rand, api) {
       const to = greet ? p : speed ? point(person.v + speed * 0.055) : [q[0] - 1.23, q[1] + 3.7];
       const facing = travelHeading(q, to);
       body.rotation.y = facing;
-      const bend = still ? 0 : Math.sin(Math.PI * Math.min(1, (3.9 - greet) / 1.16)) * 0.15;
-      // Pitch about the ankles for the little bow, never steer by the bow.
-      body.rotation.x = bend;
-      body.rotation.order = "YXZ";
       person.step += Math.abs(move) * (i === 25 || i === 26 ? 17.75 : 5.76);
       const stride = move ? Math.sin(person.step) : 0;
       const lift = move ? Math.cos(person.step) : 0;
-      body.position.set(
-        q[0],
-        (i >= 25 && i < 34 && i !== 28 ? 0.79 + westRise(q) : height(q)) + 0.022 * Math.abs(stride),
-        q[1],
-      );
+      // The wood shop floor and the stone pavilion sit a little above the path.
+      const floor =
+        i === 27 || i === 29
+          ? 0.843
+          : i === 33
+            ? 0.814
+            : i >= 25 && i < 34 && i !== 28
+              ? 0.786 + westRise(q)
+              : height(q);
+      body.position.set(q[0], floor, q[1]);
+      if (contact && cameraDistance < 23) {
+        const steep = floor > 0.848;
+        const dx = steep ? height([q[0] + 0.5, q[1]]) - height([q[0] - 0.5, q[1]]) : 0;
+        const dz = steep ? height([q[0], q[1] + 0.5]) - height([q[0], q[1] - 0.5]) : 0;
+        const k = person.name === "Child" ? 0.77 : 1;
+        contact(body, floor, k, 0.74 * k, -Math.atan(dz), Math.atan(dx));
+      }
       for (let j = 0; j < 2; j++) {
         const s = j === 0 ? 1 : -1;
         const knee = Math.max(0, s * lift) * 0.39;
-        joints[j].rotation.x = s * stride * 0.39 - knee * 0.48;
-        joints[4 + j].rotation.x = knee;
-        joints[2 + j].rotation.x = s * stride * 0.29 - (greet ? 0.76 : speed ? 0 : 0.32);
-        joints[2 + j].rotation.z = s * (greet ? -0.24 : 0.065);
+        legs[j].rotation.x = s * stride * 0.39 - knee * 0.48;
+        knees[j].rotation.x = knee;
       }
+      person.pose.hem(legs, knees);
+      body.position.y += groundFeet(legs, knees, body.scale.y, person.name === "Child");
+      courtesy(person.pose, greet, stride, still);
     }
     return local;
   };

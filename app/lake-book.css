@@ -1,0 +1,786 @@
+.lakeview .hzTrack,
+.lakeview .hzPuzzle,
+.lakeview .hzReward {
+  position: absolute;
+  background: linear-gradient(125deg, #173a35ee, #112e30e8);
+  border: 1px solid #edcb8780;
+  box-shadow: 0 5px 22px #10272438;
+  backdrop-filter: blur(12px);
+  border-radius: 13px;
+  font:
+    14px/1.5 system-ui,
+    "PingFang SC",
+    sans-serif;
+  text-align: left;
+}
+.lakeview .hzTrack {
+  display: grid;
+  grid-template-columns: 1fr 40px;
+  top: calc(73px + env(safe-area-inset-top));
+  left: 2%;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.lakeview .hzTrack button,
+.lakeview .hzPuzzle button,
+.lakeview .hzBook button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transform: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  padding: 5px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  min-height: 44px;
+}
+.lakeview .hzTrack .hzPocket {
+  color: #ffd790;
+  justify-content: flex-start;
+}
+.lakeview .hzTrack .hzPocket b {
+  letter-spacing: 0.05em;
+  color: #fff6db;
+}
+.lakeview .hzTrack .hzPocket span {
+  font: italic 14px Georgia;
+  padding-left: 7px;
+  border-left: 1px solid #ffe9ba57;
+}
+.lakeview .hzTrack .hzTrail {
+  grid-column: 1/-1;
+  justify-content: space-between;
+  border-top: 1px solid #f8c87645;
+  border-radius: 0;
+  font-size: 13px;
+}
+.lakeview .hzTrack .hzTrail small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffdb95;
+  font-size: 12px;
+}
+.lakeview .hzSmall .hzFold svg {
+  transform: rotate(180deg);
+}
+.lakeview .hzTrack button:hover,
+.lakeview .hzCue button:hover {
+  background: #f1c38020;
+}
+.lakeview .hzTrack ~ .lakeInscription {
+  top: calc(174px + env(safe-area-inset-top));
+}
+.lakeview .hzSmall ~ .lakeInscription {
+  top: calc(127px + env(safe-area-inset-top));
+}
+.lakeview .hzReward {
+  pointer-events: none;
+  top: calc(74px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90%, 420px);
+  width: max-content;
+  background: #632b1ef0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  flex-wrap: wrap;
+  text-align: center;
+}
+.lakeview .hzReward strong {
+  font: 600 14px/1.45 system-ui;
+  color: #fff1d1;
+  transform: none;
+  border: none;
+  padding: 0;
+}
+.lakeview .hzReward span,
+.lakeview .hzGift,
+.lakeview .hzStats,
+.lakeview .hzPages,
+.lakeview .hzItem,
+.lakeview .hzDaily,
+.lakeview .hzBook h4 span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lakeview .hzReward span {
+  color: #ffdb85;
+  white-space: nowrap;
+}
+.lakeview .hzBook {
+  --paper: #fff6df;
+  --teal: #153e38;
+  --red: #a13620;
+  color: var(--teal);
+  position: fixed;
+  margin: auto;
+  inset: 0;
+  background: linear-gradient(112deg, #faf0d5, var(--paper) 61%, #f5e7c5);
+  border: 1px solid #e4b877;
+  width: min(480px, 94vw);
+  max-width: 96vw;
+  max-height: min(760px, 94dvh);
+  padding: 0;
+  text-align: left;
+  font:
+    15px/1.65 system-ui,
+    "PingFang SC",
+    sans-serif;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 4px #fff4d6,
+    inset 0 0 0 5px #9970463b,
+    0 16px 80px #051e1d61;
+}
+.lakeview .hzBook[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lakeview .hzBook::backdrop {
+  background: #041f208c;
+  backdrop-filter: blur(4px);
+}
+.lakeview .hzBook button {
+  color: var(--teal);
+  border: 1px solid #21534847;
+  background: #fff9e49c;
+  font-size: 14px;
+}
+.lakeview .hzBook button:hover:not(:disabled) {
+  background: #f3daaa;
+}
+.lakeview .hzBook button:focus-visible {
+  outline: 2px solid var(--red);
+}
+.lakeview .hzBook header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 18px 13px 26px;
+}
+.lakeview .hzBook header div {
+  position: relative;
+}
+.lakeview .hzBook .hzHills {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  width: 51%;
+  height: 92%;
+  opacity: 0.86;
+}
+.lakeview .hzBook h2,
+.lakeview .hzBook h3,
+.lakeview .hzBook h4 {
+  margin: 0;
+  color: inherit;
+  font:
+    700 26px/1.35 "Songti SC",
+    "Noto Serif CJK SC",
+    serif;
+  letter-spacing: 0.06em;
+}
+.lakeview .hzBook h2 {
+  font-size: clamp(22px, 5.5vw, 30px);
+}
+.lakeview .hzBook h4 {
+  font: 650 16px/1.5 system-ui;
+  letter-spacing: 0.025em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lakeview .hzBook small,
+.lakeview .hzBook h4 span {
+  color: #87603a;
+  font: 600 12px/1.5 system-ui;
+  letter-spacing: 0.03em;
+}
+.lakeview .hzBook header small {
+  color: var(--red);
+  letter-spacing: 0.14em;
+}
+.lakeview .hzBook .hzCross {
+  position: relative;
+  padding: 6px;
+  min-width: 42px;
+  border: none;
+  background: #fff4d6bf;
+  border-radius: 50%;
+}
+.lakeview .hzStats {
+  padding: 9px 26px;
+  font-size: 13px;
+  background: var(--teal);
+  color: var(--paper);
+  gap: 9px;
+  white-space: nowrap;
+}
+.lakeview .hzStats b,
+.lakeview .hzStats svg {
+  color: #fed989;
+}
+.lakeview .hzStats progress {
+  accent-color: #f3af50;
+  min-width: 20px;
+  flex: 1;
+  height: 6px;
+  background: #577169;
+  border-radius: 4px;
+  overflow: hidden;
+  border: none;
+}
+.lakeview .hzStats progress::-webkit-progress-bar {
+  background: #577169;
+}
+.lakeview .hzStats progress::-webkit-progress-value {
+  background: #ffcf75;
+}
+.lakeview .hzBook nav {
+  display: grid;
+  position: static;
+  flex-shrink: 0;
+  gap: 0;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #caab72a1;
+  margin: 0 20px;
+}
+.lakeview .hzBook nav button {
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.lakeview .hzBook nav button[aria-pressed="true"] {
+  color: var(--red);
+  box-shadow: inset 0 -3px var(--red);
+}
+.lakeview .hzContent {
+  overflow-y: auto;
+  min-height: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: 18px 26px 24px;
+}
+.lakeview .hzBook p {
+  margin: 6px 0 12px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.lakeview .hzBook article {
+  margin: 17px 0 19px;
+}
+.lakeview .hzStamps {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  list-style: none;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+.lakeview .hzStamps li {
+  border: 1px solid #99704650;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font:
+    700 clamp(15px, 4vw, 21px) "Kaiti SC",
+    KaiTi,
+    serif;
+  color: #b09877;
+}
+.lakeview .hzStamps [data-stage="now"] {
+  color: var(--red);
+  border: 1px solid var(--red);
+  outline: 1px solid #ae462857;
+  outline-offset: -4px;
+}
+.lakeview .hzStamps [data-stage="past"] {
+  background: #a93626;
+  color: #ffebbd;
+  outline: 1px solid #ffdc997d;
+  outline-offset: -4px;
+  transform: rotate(-3deg);
+}
+.lakeview .hzGift {
+  color: #8a4925;
+  font-size: 13px;
+  font-weight: 550;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.lakeview .hzPages {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  margin-top: 15px;
+}
+.lakeview .hzBook .hzGo {
+  width: 100%;
+  background: var(--red);
+  color: #fff3d8;
+  border: none;
+  font-weight: 600;
+}
+.lakeview .hzBook .hzGo:hover:not(:disabled) {
+  background: #842314;
+}
+.lakeview .hzBook p.hzHint {
+  background: #ead7ad85;
+  padding: 9px 12px;
+  font-size: 14px;
+  border-left: 2px solid #c78947;
+}
+.lakeview .hzDaily {
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px dashed #ad8755;
+  padding-top: 13px;
+}
+.lakeview .hzDaily > div {
+  flex: 1;
+}
+.lakeview .hzDaily p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.lakeview .hzBook details {
+  font-size: 14px;
+  margin-top: 10px;
+}
+.lakeview .hzBook summary {
+  cursor: pointer;
+}
+.lakeview .hzBook details p {
+  font-size: 13px;
+  margin: 4px 0;
+}
+.lakeview .hzCatalogue {
+  margin: 14px 0;
+}
+.lakeview .hzCatalogue > div {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.lakeview .hzCatalogue button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 6px;
+}
+.lakeview .hzCatalogue button[data-done="true"] {
+  background: #dce4cb;
+}
+.lakeview .hzItem {
+  gap: 13px;
+  padding: 10px 0;
+  border-top: 1px dashed #ad875595;
+}
+.lakeview .hzItem i {
+  display: grid;
+  background: #123938;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.lakeview .hzItem button {
+  margin-left: auto;
+}
+.lakeview .hzPuzzle {
+  bottom: calc(77px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 360px);
+  padding: 6px 13px 12px;
+}
+.lakeview .hzCue,
+.lakeview .hzAnswer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lakeview .hzCue b {
+  font:
+    650 18px "Songti SC",
+    serif;
+  color: #ffde9a;
+  letter-spacing: 0.055em;
+}
+.lakeview .hzCue span {
+  color: #efe5c8;
+  font-size: 13px;
+}
+.lakeview .hzCue button {
+  color: #ffda97;
+  margin-left: auto;
+  min-height: 33px;
+  font-size: 13px;
+  padding: 3px 6px;
+}
+.lakeview .hzRiddle {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0 0 7px;
+}
+.lakeview .hzRiddle b {
+  color: #ffd28e;
+}
+.lakeview .hzAnswer button {
+  background: #fbf1db14;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ffe7ad80;
+  padding: 4px;
+  gap: 4px;
+}
+.lakeview .hzAnswer button:enabled:hover {
+  background: #9a442e;
+}
+.lakeview .hzAnswer i {
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+}
+.lakeview .hzAnswer button[data-lit="true"] {
+  background: #ffd47b;
+  color: #662710;
+  opacity: 1;
+}
+.lakeview .hzAnswer button[data-done="true"] {
+  color: #abf8d9;
+  border-color: #abf8d9;
+}
+.lakeview .hzAnswer .hzStrike {
+  background: #a13e21;
+}
+.lakeview .hzBeat {
+  height: 10px;
+  background: linear-gradient(90deg, #88aa94 40%, #ffcc55 40% 90%, #88aa94 90%);
+  position: relative;
+  flex: 1;
+  border-radius: 6px;
+  margin: 0 6px;
+}
+.lakeview .hzBeat i {
+  position: absolute;
+  top: -6px;
+  width: 4px;
+  height: 22px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 1px 5px #333;
+  border-radius: 4px;
+}
+.lakeview .hzBeat[data-ready="true"] + button {
+  box-shadow: 0 0 11px #ffc657af;
+  border-color: #ffce62;
+}
+.lakeview .lakeWorkshop p.hzRecipe {
+  font-size: 13px;
+  color: #ffdc96;
+  line-height: 1.55;
+}
+@media (max-width: 800px) {
+  .lakeview .hzReward {
+    top: calc(174px + env(safe-area-inset-top));
+    font-size: 12px;
+    padding: 6px 12px;
+    gap: 3px;
+  }
+  .lakeview .greeting {
+    top: calc(238px + env(safe-area-inset-top));
+    font-size: 13px;
+  }
+  .lakeview .hzTrack ~ .lakeInscription {
+    top: calc(180px + env(safe-area-inset-top));
+  }
+  .lakeview .hzReward ~ .lakeInscription {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .lakeview .hzTrack {
+    max-width: calc(96vw - 103px);
+    top: calc(68px + env(safe-area-inset-top));
+    grid-template-columns: 1fr 36px;
+  }
+  .lakeview .hzTrack button {
+    padding: 4px 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .lakeview .hzTrack .hzPocket span {
+    font-size: 13px;
+    padding-left: 4px;
+  }
+  .lakeview .hzTrack .hzTrail {
+    font-size: 12px;
+    white-space: normal;
+    text-align: left;
+  }
+  .lakeview .hzBook header {
+    padding: 13px 12px 10px 17px;
+  }
+  .lakeview .hzBook header small {
+    font-size: 10px;
+  }
+  .lakeview .hzStats {
+    padding: 8px 14px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .lakeview .hzContent {
+    padding: 13px 16px 19px;
+  }
+  .lakeview .hzBook nav {
+    margin: 0 10px;
+  }
+  .lakeview .hzBook nav button,
+  .lakeview .hzAnswer button {
+    font-size: 13px;
+  }
+  .lakeview .hzStamps {
+    gap: 3px;
+  }
+  .lakeview .hzBook p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 530px) {
+  .lakeview .hzBook header {
+    padding: 6px 20px;
+    align-items: center;
+  }
+  .lakeview .hzBook header small,
+  .lakeview .hzHills,
+  .lakeview .hzReward ~ .greeting {
+    display: none;
+  }
+  .lakeview .hzBook h2 {
+    font-size: 21px;
+  }
+  .lakeview .hzPuzzle {
+    bottom: 68px;
+    padding: 5px 10px;
+    max-width: 47vw;
+  }
+  .lakeview .hzReward {
+    top: 8px;
+    max-width: 41vw;
+  }
+  .lakeview .hzRiddle {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .lakeview .hzStats {
+    padding-block: 5px;
+  }
+  .lakeview .hzTrack ~ .lakeInscription {
+    display: none;
+  }
+}
+
+.lakeview .hzCatalogue .hzHours {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lakeview .hzHours button {
+  flex: 1;
+  justify-content: center;
+  padding: 5px 3px;
+  white-space: nowrap;
+}
+.lakeview .hzHours button[aria-pressed="true"] {
+  color: #fff7da;
+  background: var(--teal);
+}
+.lakeview .hzSweep {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hzSweep polyline {
+  opacity: 0.96;
+  filter: drop-shadow(0 0 6px #ff8057);
+}
+.hzSweep .hzFade {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.lakeview .hzPuzzle.hzSilk {
+  bottom: max(18px, env(safe-area-inset-bottom));
+}
+.lakeview .hzSteps {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-size: 22px;
+  line-height: 32px;
+  margin: 0 0 6px;
+  color: #e2dfc59c;
+}
+.hzSteps span[data-step="done"] {
+  color: #a3edd0;
+}
+.hzSteps span[data-step="active"] {
+  color: #ffcc68;
+  transform: scale(1.3);
+  font-weight: bold;
+}
+.lakeview .hzSail {
+  margin: 12px 0;
+}
+.lakeview .hzSail svg {
+  vertical-align: middle;
+}
+.lakeview .hzMedals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.lakeview .hzMedals span {
+  padding: 6px 1px;
+  border-radius: 8px;
+  background: #a3611915;
+  text-align: center;
+  color: #76522b;
+}
+.lakeview .hzMedals span[data-earned="true"] {
+  background: #1c69541d;
+  color: #155243;
+}
+.lakeview .hzMedals span[data-earned="true"] b:before {
+  content: "✓ ";
+}
+.lakeview .hzMedals span b {
+  display: block;
+  font-size: 12px;
+}
+.lakeview .hzCourse {
+  font-variant-numeric: tabular-nums;
+}
+.lakeview .hzCourse .hzCue {
+  gap: 12px;
+  min-height: 39px;
+}
+.lakeview .hzLights,
+.lakeview .hzCompass {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lakeview .hzLights i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  border-radius: 40%;
+  background: #eef4db17;
+  font:
+    600 15px "Songti SC",
+    serif;
+  color: #bdd0be;
+}
+.lakeview .hzLights i[data-done="true"] {
+  color: #ffe298;
+  background: #a63723;
+  box-shadow: inset 0 0 0 1px #f99854;
+}
+.lakeview .hzLights i[data-next="true"] {
+  background: #ffe09c;
+  color: #912d12;
+}
+.lakeview .hzCourse p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lakeview .hzCompass {
+  padding: 5px 9px;
+  background: #ffffff10;
+  border-radius: 7px;
+  color: #ffd086;
+}
+.lakeview .hzCompass b {
+  font-size: 16px;
+}
+.lakeview .hzCompass span {
+  margin-left: auto;
+}
+.lakeview .hzCompass[data-ready="true"] {
+  color: #adf6cd;
+  background: #408e672d;
+}
+@media (max-height: 530px) {
+  .lakeview .hzCourse p {
+    display: none;
+  }
+  .lakeview .hzCourse .hzCue {
+    gap: 5px;
+  }
+}
+
+/* The atlas places the station name, time and optional seal tracker above
+   the journal. Keep its own settings and map controls fully clickable. */
+.lakeview [data-station-hud] .nyh-hud-left {
+  anchor-name: --hz-location;
+}
+.lakeview [data-station-hud] ~ .hzTrack {
+  left: max(12px, env(safe-area-inset-left));
+  top: calc(149px + env(safe-area-inset-top));
+  top: calc(anchor(--hz-location bottom, 144px) + 7px);
+}
+.lakeview .lakeUnifiedSettings ~ :is(.hzTrack, .hzReward, .hzPuzzle) {
+  display: none;
+}
+.lakeview .lakeMsg:empty {
+  display: none;
+}
+@media (max-width: 800px) {
+  .lakeview [data-station-hud] ~ .hzReward {
+    top: calc(244px + env(safe-area-inset-top));
+  }
+  .lakeview [data-station-hud] ~ .greeting {
+    top: calc(250px + env(safe-area-inset-top));
+  }
+}
+@media (max-height: 530px) {
+  .lakeview [data-station-hud] ~ .hzTrack {
+    max-width: 28vw;
+    grid-template-columns: 1fr 34px;
+  }
+  .lakeview [data-station-hud] ~ .hzTrack .hzPocket span,
+  .lakeview [data-station-hud] ~ .hzTrack .hzTrail small {
+    display: none;
+  }
+  .lakeview [data-station-hud] ~ .hzReward {
+    top: 72px;
+    max-width: 42%;
+  }
+}
+
+.lakeview [data-station-hud] ~ .hzUnifiedPocket{grid-template-columns:1fr;max-width:calc(100% - 24px)}
+.lakeview [data-station-hud] ~ .hzUnifiedPocket .hzPocket{min-height:34px;padding:4px 8px;font-size:12px}

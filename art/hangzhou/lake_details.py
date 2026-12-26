@@ -2,7 +2,7 @@
 All meshes are authored here in metres in Blender Z-up, facing south (-Y).
 """
 from studio import *
-from math import exp, hypot
+from math import exp, hypot, sqrt
 
 stone = 'Stone/ada891'
 tile = 'Tile/384442'
@@ -159,6 +159,33 @@ def studio_house():
                 for k in range(4):
                     box(teal if k % 2 else mahogany, x, y, 3.21+k*.126, .42+k*.172, .4+k*.132, .122)
             box('Paper/eddfc3', 4.7*s, 0, 1.74, .16, 6.4, 3.4)
+            # Exterior seen all the way down the causeway. A pair of inset
+            # moon windows with lattice screens and a continuous stone plinth.
+            box(stone, 4.782*s, 0, .235, .194, 6.44, .421)
+            box(tile, 4.805*s, 0, .467, .203, 6.54, .065)
+            for y in (-3.145, 0, 3.145):
+                box(mahogany, 4.789*s, y, 1.96, .144, .126, 3.02)
+                box(teal, 4.792*s, y, 3.11, .182, .488, .098)
+                box(gold, 4.792*s, y, 3.196, .18, .374, .022)
+            for y in (-1.53, 1.53):
+                # Lathed circles here lie vertically in the Y-Z plane.
+                cx, cz, radius = 4.795*s, 1.818, .933
+                def edge(a, r=radius, offset=0):
+                    return (cx+offset*s, y+r*cos(a), cz+r*sin(a))
+                ring = [edge(i*tau/48) for i in range(48)]
+                mesh('GlowSilk/bd905b', ring, [tuple(range(48)) if s>0 else tuple(reversed(range(48)))])
+                for i in range(48):
+                    a,b = i*tau/48, (i+1)*tau/48
+                    beam(mahogany, edge(a), edge(b), .071, n=6)
+                    beam(gold, edge(a, .858, .032), edge(b, .858, .032), .012, n=5)
+                for j in range(-4,5):
+                    h = 2*sqrt(radius**2-(j*.209)**2)
+                    box(dark, 4.817*s, y+j*.209, cz, .034, .035, h)
+                    if j in [-4,-3,0,3,4]:
+                        box(dark, 4.821*s, y, cz+j*.209, .034, h, .036)
+                for q in (-1,1):
+                    box(teal, 4.81*s, y+q*1.23, 3.055, .091, .086, .51)
+            box(mahogany, 4.793*s, 0, 3.356, .188, 6.48, .166)
             box('Wood/604632', 4.59*s, 0, .49, .14, 6.42, .92)
             for k in [-2.7, 0, 2.7]:
                 box(dark, 4.57*s, k, 1.88, .16, .17, 3.61)
@@ -1018,22 +1045,39 @@ def fair():
             ivory='fff1df'
             orb(c,0,.03,.229,.126,.24,.125,18,12)
             orb(ivory,0,-.119,.207,.102,.099,.117)
-            orb(c,0,-.175,.356,.152,.125,.135,20,14)
+            orb(ivory,0,.015,.143,.098,.178,.062,18,12)
+            for s in (-1,1):
+                orb('ecae9f',s*.043,.067,.091,.009,.014,.009)
             for s in (-1,1):
                 for j in (-1,1):
                     y=.15*j+.033
-                    profile(c,s*.074,y,0,[(.03,.036),(.16,.044),(.245,.061)],10)
-                    orb(ivory,s*.074,y-.025,.037,.044,.062,.036)
-                profile(c,s*.094,-.16,.417,[(0,.061,.048),(.075,.046,.031),(.139,.004)],12)
-                mesh('Paper/e9978c',[(s*.056,-.206,.46),(s*.129,-.206,.46),(s*.099,-.187,.542)],[(0,1,2)])
-                orb('a8be75',s*.059,-.29,.366,.027,.012,.029)
-                orb(ink,s*.059,-.3,.366,.009,.007,.025)
-                orb(ivory,s*.055,-.305,.376,.005)
-                orb(ivory,s*.028,-.291,.326,.044,.026,.033)
-                for j in range(3):
-                    beam(ivory,(s*.038,-.312,.322),(s*.192,-.316,.306+j*.021),.0016,n=4)
-            orb('bf7669',0,-.318,.337,.016,.009,.011)
+                    side=('L' if s<0 else 'R')+('F' if j<0 else 'B')
+                    with group(n+'Paw'+side,(s*.074,y,.219),n):
+                        profile(c,s*.074,y,0,[(.03,.036),(.16,.044),(.245,.061)],10)
+                        orb(ivory,s*.074,y-.025,.037,.044,.062,.036)
+                        orb('df9187',s*.074,y-.021,.004,.024,.022,.006)
+                        for k in (-1,0,1): orb('edaaa3',s*.074+k*.02,y-.057,.012,.008,.01,.006,n=7,bands=4)
+            with group(n+'Head',(0,-.175,.356),n):
+                orb(c,0,-.175,.356,.152,.125,.135,20,14)
+                for s in (-1,1):
+                    profile(c,s*.094,-.16,.417,[(0,.061,.048),(.075,.046,.031),(.139,.004)],12)
+                    mesh('Paper/e9978c',[(s*.056,-.206,.46),(s*.129,-.206,.46),(s*.099,-.187,.542)],[(0,1,2)])
+                    with group(n+('EyeL' if s<0 else 'EyeR'),(s*.059,-.29,.366),n+'Head'):
+                        orb('a8be75',s*.059,-.29,.366,.027,.012,.029)
+                        orb(ink,s*.059,-.3,.366,.009,.007,.025)
+                        orb(ivory,s*.055,-.305,.376,.005)
+                    orb(ivory,s*.028,-.291,.326,.044,.026,.033)
+                    for j in range(3):
+                        beam(ivory,(s*.038,-.312,.322),(s*.192,-.316,.306+j*.021),.0016,n=4)
+                orb('bf7669',0,-.318,.337,.016,.009,.011)
             torus(red,0,-.134,.274,.107,.012)
+            if n=='Ginger':
+                # The folded red invitation from the first New Year clue.
+                with group('GingerNote',(0,-.251,.201),n):
+                    box(gold,0,-.251,.199,.117,.014,.085)
+                    box(red,0,-.259,.199,.108,.007,.078)
+                    mesh('Paper/d74132',[(-.054,-.264,.238),(.054,-.264,.238),(0,-.265,.19)],[(0,1,2)])
+                    orb(gold,0,-.267,.197,.011,.006,.011)
             orb(gold,0,-.24,.252,.024)
             for j in range(4):
                 orb('98502d' if n!='InkCat' else '777174',.069,.05*j,.315,.062,.021,.039)

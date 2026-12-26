@@ -96,6 +96,92 @@ export function groundSounds(api, signal) {
     tone(now + 0.153, 0.174, 2140, 1780, 0.017);
     tone(now + 0.385, 0.232, 1490, 2025, 0.013);
   }
+  // Only load the compressed clips on first use. A single gain node
+  // follows the nearer stage. The two lawns never double the same solo.
+  const samples = new Map();
+  let solo,
+    purr,
+    warming = false,
+    target = -1,
+    live = false;
+  function sample(name) {
+    if (!samples.has(name)) {
+      samples.set(
+        name,
+        fetch("/hangzhou/hz-" + name + ".mp3", { signal })
+          .then((r) => {
+            if (!r.ok) throw new Error("Missing festival sound");
+            return r.arrayBuffer();
+          })
+          .then((bytes) => ctx.decodeAudioData(bytes))
+          .catch(() => {
+            samples.delete(name);
+            return null;
+          }),
+      );
+    }
+    return samples.get(name);
+  }
+  function source(buffer, loop) {
+    const src = ctx.createBufferSource(),
+      volume = ctx.createGain();
+    src.loop = loop;
+    src.buffer = buffer;
+    src.connect(volume);
+    volume.connect(master);
+    volume.gain.value = loop ? 0 : 0.77;
+    src.start();
+    return { src, volume };
+  }
+  let duckUntil = 0;
+  async function note(index) {
+    open();
+    if (!master || api.mute) return;
+    const clip = await sample("zheng");
+    if (!clip || !ready() || signal.aborted) return;
+    const src = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      t = ctx.currentTime;
+    src.buffer = clip;
+    src.playbackRate.value = [1, 1.25, 1.5][index];
+    src.connect(gain);
+    gain.connect(master);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
+    src.start(t, 0);
+    src.stop(t + 0.79);
+    duckUntil = t + 1.45;
+  }
+  let meow = 0;
+  async function pet() {
+    const n = ++meow;
+    const clip = await sample("purr");
+    if (!clip || n !== meow || signal.aborted || !ready()) return;
+    purr?.src.stop();
+    purr = source(clip, false);
+  }
+  async function concert(level) {
+    if (!ready()) level = 0;
+    if (!solo && !warming && level > 0.015) {
+      warming = true;
+      const clip = await sample("zheng");
+      warming = false;
+      if (!clip || signal.aborted || !ready()) return;
+      solo = source(clip, true);
+    }
+    if (!solo) return;
+    const audible = level > 0.035;
+    if (ctx.currentTime < duckUntil) level *= 0.085;
+    if (level !== target) {
+      target = level;
+      solo.volume.gain.setTargetAtTime(0.87 * level, ctx.currentTime, 0.16);
+    }
+    if (live !== audible) {
+      live = audible;
+      api.stageMusic?.(live);
+    }
+  }
   const played = new Map();
   function cue(kind) {
     open();
@@ -117,25 +203,25 @@ export function groundSounds(api, signal) {
     } else if (kind === "ink") {
       for (let j = 0; j < 10; j++) brush(t + j * 0.24, 800 + (j % 3) * 315, 0.19);
     } else if (kind === "cat") {
-      tone(t, 0.16, 580, 876, 0.071);
-      tone(t + 0.116, 0.47, 878, 409, 0.08);
+      pet();
     } else if (kind === "boom") {
       tone(t, 0.96, 133, 36, 0.085);
       for (let j = 0; j < 6; j++) brush(t + 0.062 * j, 420 + j * 316, 0.15 / (1 + j));
-    } else if (kind === "dance") {
-      drums();
-      for (let j = 0; j < 6; j++) {
-        tone(t + 0.49 * j, 0.36, 232, 81, 0.094);
-        brush(t + 0.49 * j + 0.27, 3910, 0.12);
+    } else if (kind === "silk") {
+      brush(t, 1180, 0.048);
+    } else if (kind === "dance" || kind === "zither") {
+      concert(1);
+      if (kind === "dance") for (let j = 0; j < 4; j++) brush(t + 0.61 * j, 1450, 0.031);
+    } else if (kind === "feed") {
+      for (let j = 0; j < 7; j++) {
+        brush(t + 0.38 + j * 0.046, 1910, 0.045);
+        tone(t + 0.38 + j * 0.046, 0.072, 360 + 47 * j, 795 + 94 * j, 0.028);
       }
     } else if (kind === "warble") {
       nextBird = 0;
       bird(performance.now() / 1000);
     } else {
-      const notes =
-        kind === "zither"
-          ? [294, 440, 494, 587, 659, 587, 494, 440, 392, 294, 392, 494, 587, 880, 988, 1175]
-          : [523, 659, 784];
+      const notes = [523, 659, 784];
       notes.forEach((f, j) => {
         const at = t + j * 0.184 + 0.23 * Math.floor(j / 5);
         brush(at, 3400, 0.042);
@@ -143,5 +229,5 @@ export function groundSounds(api, signal) {
       });
     }
   }
-  return { step, drums, bird, hush, cue };
+  return { step, drums, bird, hush, cue, concert, note };
 }

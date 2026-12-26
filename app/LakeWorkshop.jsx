@@ -38,7 +38,7 @@ function choiceSound(ctx, tea) {
     }
   } catch {}
 }
-export default function LakeWorkshop({ order, setOrder, finish, close, en, silent, still }) {
+export default function LakeWorkshop({ order, clue, setOrder, finish, close, en, silent, still }) {
   const tea = order.id === 0;
   const tr = (zh, english) => (en ? english : zh);
   const [step, setStep] = useState("choose");
@@ -74,6 +74,7 @@ export default function LakeWorkshop({ order, setOrder, finish, close, en, silen
         <strong>{tea ? tr("湖畔茶寮", "Lakeside Tea") : tr("西湖绢灯", "Silk Lanterns")}</strong>
         <button onClick={close}>{tr("起身", "Back")}</button>
       </header>
+      {clue && <p className="hzRecipe">{clue}</p>}
       {step === "choose" ? (
         fields.map(([field, title, list]) => (
           <div key={field} className="lakeChoice">
@@ -108,7 +109,10 @@ export default function LakeWorkshop({ order, setOrder, finish, close, en, silen
           if (tea && step === "choose") {
             setOrder({ ...order, poured: performance.now() });
             setStep("pour");
-          } else finish();
+          } else if (finish() === false) {
+            setOrder({ ...order, poured: undefined });
+            setStep("choose");
+          }
         }}
       >
         {tea

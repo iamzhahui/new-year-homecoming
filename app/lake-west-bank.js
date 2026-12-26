@@ -1,9 +1,9 @@
-import { westLines, guoWall, onDeck } from "./lake-west.mjs";
+import { pavilions, guoPlums, guoRocks, teaPlums, westLamps, teaBaskets } from "./lake-layout.mjs";
+import { westLines, westBridges, guoWall, onDeck, reedClear } from "./lake-west.mjs";
 
 export function westShore({ add, solid, round, rand }) {
   const grass = 0x8b925b,
     stone = 0x867f6d;
-  const bridgeCenters = [-44.5, 2, 28];
   for (const [j, path] of westLines.entries()) {
     for (let i = 1; i < path.length; i++) {
       const [x, z] = path[i - 1],
@@ -13,7 +13,7 @@ export function westShore({ add, solid, round, rand }) {
         length = Math.hypot(dx, dz);
       const at = (t, l = 0) => [x + (dx * t + dz * l) / length, z + (dz * t - dx * l) / length];
       const ford =
-        j === 0 && x === -171 && bridgeCenters.some((h) => Math.abs(h - z - dz * 0.5) < 0.1);
+        j === 0 && x === -171 && westBridges.some((h) => Math.abs(h - z - dz * 0.5) < 0.1);
       const width = j === 0 ? 6.92 : 3.22;
       if (ford) add("StoneBridge", at(length * 0.5), 0.78);
       // The boardwalk starts at the waterline. Its first and last landings
@@ -104,6 +104,9 @@ export function westShore({ add, solid, round, rand }) {
           }
         }
       }
+      if (j === 1 && i < path.length - 1) {
+        solid(path[i][0], 0.713, path[i][1], 1.607, 0.12, 1.607, 0xbcb29f, 0, round);
+      }
       if (deck && i < path.length - 1 && wet(path[i])) {
         // Round off the outside of each bend instead of leaving a wedge of water.
         solid(path[i][0], 0.612, path[i][1], 1.612, 0.287, 1.612, 0x785339, 0, round);
@@ -113,6 +116,13 @@ export function westShore({ add, solid, round, rand }) {
         solid(m, -0.16, n, 3.39, 1.83, 3.39, 0x978e75, 0, round);
       }
     }
+  }
+  // Several guide lights sit beyond the deck rail or the end of a bank.
+  // Use a stone pile rooted below the waterline at every shore-side light.
+  function light(x, z, k, angle = 0) {
+    solid(x, -0.081, z, 0.29 * k, 1.58, 0.29 * k, stone, 0, round);
+    solid(x, 0.727, z, 0.313 * k, 0.084, 0.313 * k, 0xae9d82, 0, round);
+    add("Beacon", [x, z], 0.768, angle, k);
   }
   for (const [x, z] of [
     [-137, -86],
@@ -124,27 +134,16 @@ export function westShore({ add, solid, round, rand }) {
     [-165.8, 61.2],
     [-158.92, 80],
   ])
-    add("Beacon", [x, z], 0.76, 0, 0.9);
+    light(x, z, 0.9);
   // Guo Garden. The gate faces west. Its open circle frames garden, plum and lake.
-  solid(-159.55, -0.35, -30.5, 22.9, 2.14, 18.72, grass);
+  // Keep the abutment and end of the white wall behind the parapet.
+  solid(-157.46, -0.35, -30.5, 18.72, 2.14, 18.72, grass);
+  solid(-167.2, -0.35, -26.71, 0.8, 2.14, 11.14, grass);
   add("MoonGate", [guoWall, -32], 0.78, -Math.PI / 2);
-  add("Pavilion", [-152.6, -26.14], 0.77, Math.PI / 3, 0.83);
-  for (const [x, z, a, k] of [
-    [-155, -34.9, 0.75, 1.03],
-    [-151, -37.6, 0.2, 0.84],
-    [-166, -37.31, 2, 0.71],
-    [-166.7, -23.69, 2.2, 0.91],
-    [-158, -22.44, 2.9, 0.72],
-  ])
-    add("Plum", [x, z], 0.746, a, k);
-  for (const [x, z, a, k] of [
-    [-161, -34.7, 0.4, 0.5],
-    [-157, -29.62, 0.7, 0.72],
-    [-156.35, -35.17, 1, 0.32],
-    [-149.56, -31.57, 1.3, 0.64],
-  ])
-    add(k > 0.5 ? "LakeRock0" : "LakeRock1", [x, z], 0.72, a, k);
-  for (let i = 0; i < 16; i++) {
+  add("Pavilion", pavilions[4], 0.77, ...pavilions[4].slice(2));
+  for (const [x, z, a, k] of guoPlums) add("Plum", [x, z], 0.746, a, k);
+  for (const [x, z, a, k] of guoRocks) add(k > 0.5 ? "LakeRock0" : "LakeRock1", [x, z], 0.72, a, k);
+  for (let i = 0; i < 13; i++) {
     const x = -150 - i * 1.31;
     solid(x, 1.94, -39.57, 1.32, 2.44, 0.32, 0xe3dcc7);
     solid(x, 3.21, -39.57, 1.32, 0.162, 0.52, 0x394347);
@@ -152,9 +151,8 @@ export function westShore({ add, solid, round, rand }) {
   // The winter tea garden, with a clear stone lane and woven baskets.
   solid(-206, -0.36, 7, 25, 2.14, 31, grass);
   for (let i = 0; i < 19; i++) solid(-195.02 - i * 1.2, 0.738, 2, 1.193, 0.081, 3.05, 0xada393);
-  add("TeaBasket", [-204.2, 0.06], 0.75, 0.14);
-  add("TeaBasket", [-202.11, -0.32], 0.74, -0.71);
-  add("Pavilion", [-200, 16], 0.74, 0.05, 0.92);
+  for (const [x, z, yaw] of teaBaskets) add("TeaBasket", [x, z], 0.709, yaw);
+  add("Pavilion", pavilions[5], 0.74, ...pavilions[5].slice(2));
   for (const side of [-1, 1]) {
     for (let j = 0; j < 5; j++) {
       for (let i = 0; i < 6; i++) {
@@ -166,22 +164,11 @@ export function westShore({ add, solid, round, rand }) {
       }
     }
   }
-  for (const [x, z] of [
-    [-216, 2],
-    [-213, 7],
-    [-206, 10.96],
-    [-195, 16],
-    [-199, -6],
-    [-211, -5],
-  ])
-    add("Plum", [x, z], 0.762, rand() * 6, 0.93);
-  for (const [x, z] of [
-    [-196, 6.46],
-    [-196, 11.52],
-    [-178, 17.43],
-    [-157, 56.66],
-  ])
-    add("Beacon", [x, z], 0.72, -0.17, 0.74);
+  for (const [x, z] of teaPlums) add("Plum", [x, z], 0.762, rand() * 6, 0.93);
+  for (const [x, z] of westLamps) light(x, z, 0.74, -0.17);
+  function reed(q, angle, scale) {
+    if (reedClear(q, scale)) add("Reeds", q, -0.076, angle, scale);
+  }
   for (let i = 0; i < 58; i++) {
     const a = i * 2.4;
     let x = -156 + Math.sin(a) * (3 + rand() * 6),
@@ -190,16 +177,10 @@ export function westShore({ add, solid, round, rand }) {
       x = -184 + Math.sin(a) * 6;
       z = 18 + rand() * 5;
     }
-    add("Reeds", [x, z], -0.076, rand() * 6, (z > 48 && x < -149 ? 0.51 : 0.72) + rand() * 0.29);
+    reed([x, z], rand() * 6, (z > 48 && x < -149 ? 0.51 : 0.72) + rand() * 0.29);
   }
   for (let i = 0; i < 14; i++)
-    add(
-      "Reeds",
-      [-150 + Math.sin(i * 0.42) * 5.5, 54.2 + Math.cos(i * 0.42) * 3.53],
-      -0.066,
-      rand() * 6,
-      0.64,
-    );
+    reed([-150 + Math.sin(i * 0.42) * 5.5, 54.2 + Math.cos(i * 0.42) * 3.53], rand() * 6, 0.64);
   for (let i = 0; i < 18; i++) {
     const z = -74 + i * 8.2;
     if (Math.abs(z - 11) < 25) continue;

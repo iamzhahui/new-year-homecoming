@@ -450,6 +450,41 @@
     0 0 0 3px #184a445a,
     0 0 0 7px #ffbd5255;
 }
+.sy-root .sy-reticle[data-shape='brackets'] {
+  --line: linear-gradient(currentColor, currentColor);
+  width: min(78vw, 59vh);
+  height: min(68vw, 54vh);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #fff;
+  background:
+    var(--line) left top,
+    var(--line) left bottom,
+    var(--line) right top,
+    var(--line) right bottom,
+    var(--line) left top,
+    var(--line) left bottom,
+    var(--line) right top,
+    var(--line) right bottom;
+  background-size:
+    23px 2px,
+    23px 2px,
+    23px 2px,
+    23px 2px,
+    2px 23px,
+    2px 23px,
+    2px 23px,
+    2px 23px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #183c40aa);
+}
+.sy-root .sy-reticle[data-shape='brackets'].is-locked {
+  color: #ffea87;
+}
+.sy-root .sy-reticle[data-shape='brackets']:after {
+  content: none;
+}
 .sy-root .sy-sheet {
   position: fixed;
   inset: 0;
@@ -796,77 +831,6 @@
   color: #13554d;
   padding: 0;
 }
-.sy-root .sy-chimes {
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-start;
-  height: 146px;
-  border-top: 5px solid #7e3f28;
-  background: #ffedbe;
-}
-.sy-root .sy-chimes button {
-  margin-top: calc(21px + var(--i) * 8px);
-  height: 60px;
-  position: relative;
-  background: linear-gradient(to right, #bb6b2d, #ffe793, #b86c25);
-  color: #562700;
-  border-radius: 18px 18px 4px 4px;
-}
-.sy-root .sy-chimes button:before {
-  position: absolute;
-  content: '';
-  width: 2px;
-  background: #743c26;
-  bottom: 100%;
-  height: calc(21px + var(--i) * 8px);
-}
-.sy-root .sy-chimes button:after {
-  position: absolute;
-  content: '';
-  width: 8px;
-  background: #c32f23;
-  top: 100%;
-  height: 19px;
-}
-.sy-root .sy-melody {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  height: 42px;
-}
-.sy-root .sy-melody span {
-  background: #247574;
-  color: white;
-  position: relative;
-  padding: 0 8px;
-  border-radius: 7px;
-}
-.sy-root .sy-cut {
-  display: flex;
-  gap: 11px;
-  justify-content: space-around;
-  align-items: center;
-}
-.sy-root .sy-cut > div,
-.sy-root .sy-toppings {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.sy-root .sy-cut button,
-.sy-root .sy-toppings button {
-  padding: 6px;
-  min-width: 44px;
-}
-.sy-root .sy-cut button i {
-  height: 14px;
-  width: 14px;
-  rotate: 45deg;
-  background: var(--red);
-}
-.sy-root .sy-cut button[aria-pressed='true'] i {
-  background: var(--paper);
-}
 .sy-root .sy-flower {
   max-width: 50%;
   width: 186px;
@@ -1010,9 +974,6 @@
   }
   .sy-root .sy-album {
     gap: 22px;
-  }
-  .sy-root .sy-chimes button {
-    min-width: 39px;
   }
 }
 @media (max-width: 379px) {
@@ -1390,75 +1351,180 @@
   align-self: center;
   margin: -5px auto;
 }
-.sy-root .sy-toppings button {
-  gap: 6px;
-  font-size: 14px;
-}
-.sy-root .sy-toppings svg {
-  width: 23px;
-  height: 23px;
-}
-.sy-root .sy-milk {
-  touch-action: none;
-  -webkit-touch-callout: none;
-}
-.sy-root .sy-helper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.sy-root .sy-helper button {
-  flex-shrink: 0;
-  min-height: 39px;
-  font-size: 13px;
-}
-.sy-root .sy-guests {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.sy-root .sy-sheet .sy-guests button:not(.sy-pin) {
-  padding: 9px 2px;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  font-size: 13px;
-  line-height: 1.36;
-  gap: 5px;
-  justify-content: flex-start;
-}
-.sy-root .sy-guests span {
-  font-size: 12px;
-  font-weight: 500;
-}
-.sy-root .sy-guests em {
-  border-radius: 13px;
-  padding: 3px 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  font-size: 12px;
-  color: var(--teal);
-  background: #ffecb5;
-  font-style: normal;
-}
-.sy-root .sy-guests .sy-treat {
-  width: 100%;
-  height: auto;
-  margin: 0;
-}
 .sy-root .sy-kept-bowl .sy-treat {
   max-width: 100%;
   margin: 5px auto;
 }
 @media (max-width: 460px) {
-  .sy-root .sy-sheet .sy-toppings button:not(.sy-pin) {
-    font-size: 13px;
-    padding: 4px;
-    gap: 4px;
-  }
   .sy-root .sy-treat {
     width: 192px;
     height: 110px;
   }
+}
+
+.sy-root .sy-play kbd {
+  font: 600 12px/1.2 system-ui;
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  box-shadow: 0 1px currentColor;
+  border-radius: 5px;
+  margin-inline-start: 7px;
+}
+.sy-root .sy-play button.sy-primary[data-lit] {
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.sy-root .sy-play button.sy-primary[data-lit='true'] {
+  color: #492214;
+  background: #ffe58a;
+  box-shadow: 0 0 18px #ffe9a9;
+}
+.sy-root .sy-preview {
+  position: absolute;
+  bottom: calc(var(--bottom) + 82px);
+  right: 4%;
+  width: clamp(100px, 19vw, 246px);
+  max-height: 32%;
+  object-fit: contain;
+  border-radius: 5px;
+  border: 4px solid #fff4d9;
+  transform: rotate(3deg);
+  pointer-events: none;
+  box-shadow: 0 6px 20px #08394473;
+}
+@media (pointer: coarse) {
+  .sy-root .sy-play kbd {
+    display: none;
+  }
+}
+
+.sy-root .sy-variants,
+.sy-root .sy-gear,
+.sy-root .sy-finish {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 94%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 7px;
+}
+.sy-root .sy-variants {
+  bottom: calc(var(--bottom) + 111px);
+}
+.sy-root .sy-gear {
+  bottom: calc(var(--bottom) + 9px);
+  border-radius: 27px;
+  background: #073942b8;
+  padding: 4px;
+  gap: 2px;
+}
+.sy-root :is(.sy-variants, .sy-gear) button {
+  min-height: 39px;
+  padding: 6px 14px;
+  font-size: 14px;
+  border-radius: 24px;
+  line-height: 1.3;
+}
+.sy-root .sy-gear button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.sy-root .sy-gear button[aria-pressed='true'] {
+  background: #ffe2a2;
+  color: #113641;
+}
+.sy-root .sy-finish {
+  top: calc(var(--top) + 64px);
+  background: #092d37e0;
+  color: #fff9e9;
+  border-radius: 16px;
+  padding: 9px 12px;
+  box-shadow: 0 4px 18px #05253642;
+  text-align: left;
+  border: 1px solid #ffe2a35c;
+}
+.sy-root .sy-finish img {
+  width: 88px;
+  height: 60px;
+  object-fit: contain;
+}
+.sy-root .sy-finish div {
+  max-width: 340px;
+}
+.sy-root .sy-finish small {
+  display: block;
+  color: #fce3a9;
+  font-size: 13px;
+}
+.sy-root .sy-finish button {
+  background: transparent;
+  color: #ffedc1;
+  border: 0;
+  padding: 6px;
+  min-width: 32px;
+}
+@media (max-width: 740px) {
+  .sy-root .sy-variants {
+    bottom: calc(var(--bottom) + 94px);
+  }
+  .sy-root :is(.sy-variants, .sy-gear) button {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .sy-root .sy-finish img {
+    width: 60px;
+  }
+  .sy-root .sy-finish {
+    font-size: 14px;
+    padding: 7px;
+    gap: 3px;
+  }
+  .sy-root .sy-finish small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 560px) and (min-height: 500px) {
+  .sy-root .sy-variants {
+    bottom: calc(var(--bottom) + 136px);
+  }
+  .sy-root .sy-gear {
+    bottom: calc(var(--bottom) + 171px);
+  }
+}
+@media (max-height: 499px) {
+  .sy-root .sy-variants {
+    bottom: calc(var(--bottom) + 88px);
+  }
+  .sy-root .sy-gear {
+    bottom: var(--bottom);
+  }
+  .sy-root .sy-finish {
+    top: var(--top);
+    max-width: 52%;
+  }
+}
+
+.sy-root .sy-gauge {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 155px;
+}
+.sy-root .sy-gauge i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 16%;
+  background: #58ff9988;
+  border: 1px solid #c9ffe5;
+  border-radius: 4px;
+}
+.sy-root .sy-play button {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }

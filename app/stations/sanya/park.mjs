@@ -114,8 +114,9 @@ function slide(art, path, color, r, braces = true) {
 }
 // The runout is a shallow tiled catch pool. All lanes finish in water,
 // with small wavelets travelling into the spillway below the last bend.
-function runout(art, x, width, length) {
-  const center = length / 2 - 0.16;
+function runout(art, x, width, length, extra = 0) {
+  const center = (length - extra) / 2 - 0.16;
+  length += extra;
   art.block(x, center, width + 0.3, length + 0.25);
   art.box(0x147986, x, 0.387, center, width + 0.23, 0.138, length + 0.21);
   const count = Math.ceil(width / 0.48);
@@ -137,7 +138,7 @@ function runout(art, x, width, length) {
         i % 2 ? 0xeff4e1 : 0x3786a9,
         x + (side * width) / 2,
         0.52,
-        ((i + 0.5) * length) / 11 - 0.16,
+        ((i + 0.5) * length) / 11 - 0.16 - extra,
         0.22,
         0.34,
         length / 11 - 0.006
@@ -316,14 +317,17 @@ function tunnel(art) {
       }`,
     fragmentShader: `varying vec3 pos;uniform float uTime;
       void main(){
-        vec2 q=pos.xz*1.41;
+        vec2 q=pos.xz*.71+pos.y*.044;
         float t=uTime*.53;
         float band=sin(q.x*.43+sin(q.y*.44+t))*cos(q.x*.79+q.y*.13+t);
         float shaft=smoothstep(-.7,.95,band)*.29;
         float edge=smoothstep(-3.,4.8,pos.y);
         for(int i=0;i<4;i++)q+=vec2(cos(q.y+t),sin(q.x+t))*.81;
-        vec3 col=mix(vec3(.004,.066,.123),vec3(.016,.54,.59),edge*.83+shaft);
-        col+=vec3(.15,.48,.45)*smoothstep(.76,.98,abs(sin(q.x)*cos(q.y)))*edge;
+        vec3 col=mix(vec3(.004,.066,.143),vec3(.016,.43,.51),edge*.77+shaft);
+        float glow=exp(-dot(pos.xz*vec2(.28,.1),pos.xz*vec2(.28,.1)));
+        col+=mix(vec3(.014,.05,.12),vec3(.39,.61,.49),glow)*edge;
+        col+=.061*pow(.5+.5*sin(7.*pos.x+.8*sin(t*1.5+pos.z)),8.);
+        col+=vec3(.105,.21,.22)*smoothstep(.76,.98,abs(sin(q.x)*cos(q.y)))*edge;
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -341,8 +345,13 @@ function tunnel(art) {
   art.box(0x277276, -8, 8.29, -15, 8.53, 4.42, 0.61);
   art.sign('鲨鱼穿越', -8, 7.82, -14.65, 4.32, 1.2);
   art.box(0x29bed7, -8, 1.15, -24, 3.07, 0.37, 17.73);
+  // Carry the glass on two side arches. The middle of the skylight
+  // remains clear along the full length of the photo corridor.
+  const rib = new T.TorusGeometry(2.27, 0.074, 10, 40, Math.PI * 1.26).rotateZ(0.87 * Math.PI);
+  const frame = new T.MeshPhongMaterial({ color: 0x206b79, shininess: 86 });
   for (let j = 0; j < 9; j++) {
-    art.instance('ring', 0x3b989b, -8, 3.08, -32.52 + j * 2.1, 2.26, 2.26, 0.46);
+    const arc = mesh(art.root, rib, frame, -8, 3.08, -32.52 + j * 2.1);
+    arc.name = 'tunnel-rib';
   }
   art.block(-8, -24.61, 4.51, 17.17, 5.4);
   return (t) => {
@@ -371,7 +380,7 @@ export function buildPark(art) {
   tower(art, -23, -19, 23.69, 6.4, '公主塔');
   tower(art, 20, -22, 13.1, 10.3, '海神塔');
   const capsule = buildCapsule(art);
-  const splashdown = runout(art, -23, 3.35, 5.64);
+  const splashdown = runout(art, -23, 3.35, 5.64, 3.42);
   const finishLine = runout(art, 20, 11.94, 4.71);
   art.block(-23, -5.4, 2.43, 19.57);
   const roofs = [];

@@ -14,7 +14,7 @@ import {
   smooth,
 } from './atlas.mjs';
 import { group, workshop, loadKit, release } from './props.mjs';
-import { traveler, hosts } from './people.mjs';
+import { traveler, hosts, reclinedLegs } from './people.mjs';
 import { weather, ground } from './weather.mjs';
 import { buildBay, sailing } from './bay.mjs';
 import { soundscape } from './sound.mjs';
@@ -68,6 +68,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   let pathMemo, reportedWhere;
   let game,
     trip,
+    seat,
+    nearbySeat,
     route,
     drag,
     paused = false,
@@ -78,13 +80,15 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   let last = performance.now(),
     lastReport = 0,
     previousSize = '',
-    parked = false;
+    parked = false,
+    lastChair = false;
   const frameInterval = prefs.low ? 1000 / 30 : 1000 / 60;
   const focus = new T.Vector3(),
     eye = new T.Vector3();
   const down = (k) => Number(keys.has(k));
   const on = (target, type, fn, options) => target.addEventListener(type, fn, { ...options, signal });
   function resetInput() {
+    if (drag?.captured) game?.point?.('cancel');
     keys.clear();
     hold.x = hold.y = 0;
     actionDown = false;
@@ -92,12 +96,18 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   }
   function updatePlace(force = false) {
     const pos = actor.body.position;
-    const closest = STOPS.filter((p) => p.region === region && distance(pos, p) < 2.9).sort(
-      (a, b) => distance(pos, a) - distance(pos, b)
-    )[0];
-    if (force || near !== closest) {
+    const closest = world.set.yard?.near(pos.x, pos.z)
+      ? BY_ID.supper
+      : STOPS.filter((p) => p.region === region && distance(pos, p) < 2.9).sort(
+          (a, b) => distance(pos, a) - distance(pos, b)
+        )[0];
+    nearbySeat = world.art.seats
+      .filter((s) => distance(pos, s) < 1.65)
+      .sort((a, b) => distance(pos, a) - distance(pos, b))[0];
+    if (force || near !== closest || !!nearbySeat !== lastChair) {
+      lastChair = !!nearbySeat;
       near = closest;
-      report({ near: near?.id || '', region });
+      report({ near: near?.id || '', region, chair: lastChair });
     }
   }
   function centerAt(p, spawn = false) {
@@ -112,6 +122,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     actor.body.visible = actor.shade.visible = true;
     actor.pose(time);
     if (p.id === 'rock') pitch = 0.34;
+    if (p.id === 'supper' && prefs.first) pitch = x < 6.43 ? -0.104 : 0.067;
+    if (p.id === 'horizon' && prefs.first) pitch = -0.065;
     route = null;
     pathMemo = reportedWhere = null;
     resetInput();
@@ -120,7 +132,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   }
   async function travel(id, spawn = false) {
     const p = BY_ID[id];
-    if (!p || loading || game || trip) return;
+    if (!p || loading || game || trip || seat) return;
     const name = REGIONS[p.region].scene;
     if (name !== world?.name) {
       loading = true;
@@ -242,12 +254,41 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     }
     actor.pose(time, clamp(speed / 3.2));
   }
+  function rest() {
+    if (game || trip || paused || loading) return;
+    if (seat) {
+      ({ yaw, pitch } = seat);
+      seat = null;
+      world.legs.place(null);
+      actor.shade.visible = true;
+      report({ seated: false });
+      updatePlace(true);
+    } else if (nearbySeat) {
+      stopRoute();
+      seat = { ...nearbySeat, yaw, pitch, since: time };
+      world.legs ??= reclinedLegs(world.root);
+      world.legs.place(seat);
+      yaw = heading(seat.dx, seat.dz);
+      pitch = 0.058;
+      actor.body.visible = actor.shade.visible = false;
+      report({ seated: true });
+    }
+    resetInput();
+  }
   function follow() {
     const pos = actor.body.position;
     focus.copy(pos).y += 1.13;
-    if (prefs.first) {
+    if (prefs.first || seat) {
       actor.body.visible = false;
-      cam.position.copy(pos).y += 1.46;
+      if (seat) {
+        const settle = prefs.still ? 0 : 1 - smooth(0, 0.58, time - seat.since);
+        world.legs.relax(prefs.still ? 0 : time);
+        cam.position.set(
+          seat.x - (0.531 - 0.174 * settle) * seat.dx * seat.size,
+          seat.y + (1.086 + 0.29 * settle) * seat.size,
+          seat.z - (0.531 - 0.174 * settle) * seat.dz * seat.size
+        );
+      } else cam.position.copy(pos).y += 1.46;
       const dir = axes(yaw, Math.cos(pitch), 0);
       focus.set(cam.position.x + dir.x, cam.position.y - Math.sin(pitch), cam.position.z + dir.z);
       cam.lookAt(focus);
@@ -334,7 +375,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   }
   function exitGame() {
     if (!game) return;
-    const p = game.start;
+    const p = game.landing?.() ?? game.start;
+    const saved = game.result ? null : game.saved?.();
     game.dispose?.();
     release(game.root, new Set([...keep, world.art.shadow, world.art.shadow.map]));
     game = null;
@@ -344,6 +386,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     cam.updateProjectionMatrix();
     centerAt(p);
     report({ game: null });
+    if (saved) report({ result: { ...saved, id: p.id } });
   }
   async function play(id, options = {}) {
     if (game || trip || loading || !near || near.id !== id) return;
@@ -373,6 +416,23 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
           }
         }
       }
+      if (id === 'post') {
+        // Decode only local journal entries. A broken photo still leaves
+        // the hand-painted bay available at the press.
+        const pictures = await Promise.all(
+          (options.photos ?? []).map(async (entry) => {
+            try {
+              const img = new Image();
+              img.src = entry.src;
+              await img.decode();
+              return img;
+            } catch {
+              return null;
+            }
+          })
+        );
+        options.pictures = pictures.filter(Boolean);
+      }
       if (signal.aborted) return;
       layer = group(scene);
       actor.body.visible = true;
@@ -400,7 +460,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
       game = Object.assign(inner, { start, root: layer });
       report({ near: '' });
     } catch (e) {
-      if (layer) release(layer, keep);
+      if (layer) release(layer, new Set([...keep, world.art.shadow, world.art.shadow.map]));
       world.root.visible = true;
       scene.background = null;
       scene.fog = world.sky.fog;
@@ -417,6 +477,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     if (paused || loading) return;
     audio.unlock();
     if (game) game.action?.(value);
+    else if (seat || (!trip && !near && nearbySeat)) rest();
     else if (!trip && near) onAction(near.id);
   }
   function dragLook(dx, dy) {
@@ -460,7 +521,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
       if (!paused) wake = game.frame(dt, time, input);
     } else if (trip) wake = sail(paused ? 0 : Math.min(0.5, elapsed));
     else {
-      if (!paused) manual(dt);
+      if (!paused && !seat) manual(dt);
+      if (seat) yaw += (down('ArrowRight') - down('ArrowLeft')) * dt * 1.4;
       follow();
     }
     const framePhase = game?.phase || phase;
@@ -499,8 +561,10 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     world.sky.sun.shadow.autoUpdate = false;
     if (game?.result) {
       const result = game.result;
-      if (result.photo == null) result.photo = renderShot();
       const id = game.start.id;
+      // Only requested photographs enter the album. A missed shot cannot be filled
+      // with a different frame after the rider has left the subject behind.
+      if (result.capture && !result.photo) result.photo = renderShot();
       exitGame();
       report({ result: { ...result, id } });
     }
@@ -533,7 +597,9 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   on(window, 'keydown', (e) => {
     if (paused || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target?.matches('input,textarea,select')) return;
-    if (e.target?.matches('button') && ['Enter', 'Space'].includes(e.code)) return;
+    const focusedButton = e.target?.matches('button');
+    const racing = game?.start.id === 'race' && e.target?.matches('.sy-play .sy-primary');
+    if (focusedButton && (e.code === 'Enter' || (e.code === 'Space' && !racing))) return;
     if (game?.key?.(e.code, e.repeat)) {
       e.preventDefault();
       audio.unlock();
@@ -560,16 +626,32 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(e.pointerId);
     audio.unlock();
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
+    if (game?.point) drag.captured = game.point('down', ...cursor(e));
+  });
+  function cursor(e) {
+    const rect = canvas.getBoundingClientRect();
+    return [(2 * (e.clientX - rect.left)) / rect.width - 1, 1 - (2 * (e.clientY - rect.top)) / rect.height];
+  }
+  on(canvas, 'pointerup', (e) => {
+    if (!drag || drag.id !== e.pointerId || paused) return;
+    if (drag.captured) game?.point?.('up', ...cursor(e));
+    else if (drag.travel < 10) game?.tap?.(...cursor(e));
+    drag = null;
   });
   on(canvas, 'pointermove', (e) => {
     if (!drag || drag.id !== e.pointerId) return;
-    dragLook(drag.x - e.clientX, drag.y - e.clientY);
+    drag.travel += Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+    if (drag.captured) game?.point?.('move', ...cursor(e));
+    else dragLook(drag.x - e.clientX, drag.y - e.clientY);
     drag.x = e.clientX;
     drag.y = e.clientY;
   });
   on(canvas, 'lostpointercapture', (e) => {
-    if (drag?.id === e.pointerId) drag = null;
+    if (drag?.id === e.pointerId) {
+      if (drag.captured) game?.point?.('cancel');
+      drag = null;
+    }
   });
   on(
     canvas,
@@ -584,6 +666,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   );
   Object.assign(api, {
     pathTo,
+    rest,
     walkTo,
     stopRoute,
     travel,

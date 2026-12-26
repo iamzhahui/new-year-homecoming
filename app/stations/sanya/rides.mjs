@@ -1,8 +1,9 @@
+import { bowWave } from './spray.mjs';
 import { plunge } from './capsule.mjs';
 import * as T from 'three';
-import { clamp, TAU, lerp } from './atlas.mjs';
+import { clamp, TAU, lerp, smooth } from './atlas.mjs';
 import { group, mesh } from './props.mjs';
-import { traveler } from './people.mjs';
+import { sculpt, traveler } from './people.mjs';
 import { pairControls, race } from './racing.mjs';
 
 const from = (x, y, z) => new T.Vector3(x, y, z);
@@ -14,55 +15,180 @@ const firstLine = {
   shark: '看到鲨鱼从头顶游过时拍照|Photograph a shark above the tunnel',
 };
 
-function sharkSchool(root) {
-  const fishes = [];
-  const paint = new T.MeshPhongMaterial({ color: 0x306578 });
-  for (let i = 0; i < 3; i++) {
-    const g = group(root);
-    const eye = new T.MeshPhongMaterial({ color: 0x07182d });
-    const belly = new T.MeshPhongMaterial({ color: 0x9fc7ce });
-    mesh(g, new T.SphereGeometry(1, 28, 16).scale(1.78, 0.24, 0.419), belly, 0.07, -0.161, 0);
-    const tail = group(g, -1.49, 0, 0);
-    g.userData.fin = tail;
-    mesh(g, new T.SphereGeometry(1, 20, 10).scale(1.94, 0.38, 0.48), paint);
-    mesh(g, new T.ConeGeometry(0.45, 1.61, 12).rotateZ(Math.PI / 2), paint, -1.36, 0, 0);
-    for (const s of [-1, 1]) {
-      mesh(
-        tail,
-        new T.ConeGeometry(0.235, s > 0 ? 1.14 : 0.79, 9).rotateZ(s > 0 ? 0.49 : 2.65),
-        paint,
-        -0.62,
-        s * 0.32,
-        0
-      );
-      mesh(g, new T.SphereGeometry(0.056, 12, 8), eye, 1.49, 0.057, s * 0.304);
-      for (let j = 0; j < 5; j++)
-        mesh(
-          g,
-          new T.SphereGeometry(1, 8, 8).scale(0.018, 0.123, 0.024),
-          eye,
-          0.58 + j * 0.082,
-          0,
-          s * 0.48 * Math.sqrt(1 - ((0.58 + j * 0.082) / 1.94) ** 2)
-        );
-      mesh(g, new T.ConeGeometry(0.34, 1.2, 5).rotateX(s * 1.78), paint, 0.14, -0.15, s * 0.73);
-    }
-    mesh(g, new T.ConeGeometry(0.38, 0.88, 6).rotateZ(0.33), paint, -0.09, 0.59, 0);
-    g.scale.setScalar(0.61);
-    fishes.push(g);
+const passes = [0.21, 0.5, 0.79];
+// A fusiform body with countershading and swept pectoral fins reads in
+// silhouette even when the rider looks straight up through the tunnel.
+function reefShark() {
+  const g = new T.Group();
+  g.name = 'reef-shark';
+  const sections = [
+    [-1.78, 0.022],
+    [-1.59, 0.094],
+    [-1.42, 0.104],
+    [-1.12, 0.171],
+    [-0.72, 0.268],
+    [-0.33, 0.347],
+    [0.19, 0.412],
+    [0.56, 0.408],
+    [0.91, 0.369],
+    [1.16, 0.318],
+    [1.44, 0.235],
+    [1.66, 0.16],
+    [1.79, 0.081],
+    [1.83, 0],
+  ];
+  const body = new T.LatheGeometry(
+    sections.map(([x, r]) => new T.Vector2(r, x)),
+    36
+  )
+    .rotateZ(-Math.PI / 2)
+    .scale(1, 0.87, 1.07);
+  const pos = body.attributes.position,
+    colors = [],
+    top = new T.Color(0x092b46),
+    belly = new T.Color(0x729cae);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    top
+      .clone()
+      .lerp(belly, 1 - smooth(-0.18, -0.066, y + 0.025 * Math.sin(6 * x)))
+      .toArray(colors, i * 3);
+    pos.setY(i, y - 0.075 * smooth(1.21, 1.83, x) + 0.012 * Math.sin(x * 4 + z));
   }
-  return (p) =>
-    fishes.forEach((g, i) => {
-      g.userData.fin.rotation.y = Math.sin(p * TAU * 19 + i) * 0.42;
-      const dx = p - (0.21 + i * 0.29);
-      const s = i === 1 ? -1 : 1;
-      g.position.set(
-        -8 + s * dx * 19,
-        6.81 + Math.sin(p * TAU + i) * 0.24,
-        -31 + (0.21 + i * 0.29) * 15 + 1.34
-      );
-      g.rotation.y = (s < 0 ? Math.PI : 0) + Math.sin(p * TAU * 3) * 0.11;
+  body.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  body.computeVertexNormals();
+  mesh(g, body, new T.MeshPhongMaterial({ vertexColors: true, shininess: 33 }));
+  const finMat = new T.MeshPhongMaterial({ color: 0x103348, shininess: 18, side: T.DoubleSide });
+  function fin(parent, pts, z, angle) {
+    const outline = new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y)));
+    const geo = new T.ExtrudeGeometry(outline, {
+      depth: 0.024,
+      bevelSegments: 3,
+      bevelThickness: 0.019,
+      bevelSize: 0.013,
+      bevelOffset: 0,
     });
+    mesh(parent, geo.translate(0, 0, -0.012).rotateX(angle), finMat, 0, 0, z);
+  }
+  fin(
+    g,
+    [
+      [0.21, 0.23],
+      [-0.04, 0.69],
+      [-0.33, 0.93],
+      [-0.29, 0.59],
+      [-0.43, 0.34],
+      [-0.62, 0.24],
+    ],
+    0,
+    0
+  );
+  fin(
+    g,
+    [
+      [-1.02, 0.1],
+      [-1.28, 0.32],
+      [-1.27, 0.16],
+      [-1.41, 0.08],
+    ],
+    0,
+    0
+  );
+  const details = sculpt(g, new T.MeshPhongMaterial({ vertexColors: true, shininess: 60 }));
+  for (const side of [-1, 1]) {
+    fin(
+      g,
+      [
+        [0.57, 0.03],
+        [0.19, 0.65],
+        [-0.45, 1.18],
+        [-0.35, 0.65],
+        [-0.18, 0.19],
+        [0.05, 0.025],
+      ],
+      0.218 * side,
+      side * 1.85
+    );
+    fin(
+      g,
+      [
+        [-0.59, 0],
+        [-1, 0.34],
+        [-0.92, 0.093],
+        [-1.03, 0],
+      ],
+      0.143 * side,
+      side * 2.09
+    );
+    details.oval(0x031321, 1.312, -0.024, side * 0.294, 0.054, 0.045, 0.031);
+    details.oval(0x91dfff, 1.326, -0.025, side * 0.324, 0.016, 0.015, 0.005);
+    for (let k = 0; k < 5; k++)
+      details.oval(
+        0x0d2d42,
+        0.58 + k * 0.067,
+        -0.046,
+        side * (0.423 - 0.007 * k),
+        0.012,
+        0.124 - k * 0.01,
+        0.013,
+        0,
+        0,
+        -0.15
+      );
+  }
+  const lip = new T.QuadraticBezierCurve3(
+    from(1.14, -0.206, -0.226),
+    from(1.69, -0.34, 0),
+    from(1.14, -0.206, 0.226)
+  );
+  mesh(g, new T.TubeGeometry(lip, 24, 0.012, 7, false), finMat);
+  details.finish();
+  const tail = group(g, -1.56, 0, 0);
+  tail.name = 'caudal-fin';
+  fin(
+    tail,
+    [
+      [0.07, 0.081],
+      [-0.58, 0.82],
+      [-0.78, 0.91],
+      [-0.68, 0.68],
+      [-0.66, 0.62],
+      [-0.37, 0.039],
+      [-0.56, -0.52],
+      [-0.397, -0.438],
+      [0.07, -0.071],
+    ],
+    0,
+    0
+  );
+  return g;
+}
+function sharkSchool(root) {
+  const model = reefShark();
+  const fishes = [model, model.clone(), model.clone()];
+  const tails = fishes.map((g) => g.getObjectByName('caudal-fin'));
+  root.add(...fishes);
+  return (p, aspect) => {
+    let closest;
+    fishes.forEach((g, i) => {
+      tails[i].rotation.y = Math.sin(p * TAU * 19 + i) * 0.42;
+      const dx = p - passes[i];
+      const size = 0.86 * clamp(aspect / 0.86, 0.4, 1);
+      g.scale.setScalar(size);
+      if (Math.abs(dx) < 0.135) closest = { g, dx };
+      const s = i === 1 ? -1 : 1;
+      g.position.set(-8 + s * dx * 19, 6.81 + Math.sin(p * TAU + i) * 0.24, -31 + passes[i] * 12.8 + 2.47);
+      g.rotation.set(
+        s * (0.22 + 0.07 * Math.sin(p * TAU * 2)),
+        (s < 0 ? Math.PI : 0) + Math.sin(p * TAU * 3) * 0.108,
+        Math.sin(p * TAU * 3 + i) * 0.055,
+        'YXZ'
+      );
+    });
+    return closest;
+  };
 }
 
 // A missed timing window changes the keepsake and score, never access to
@@ -86,7 +212,9 @@ export function ride(context) {
   let splashAt = 0,
     jumped = -1,
     ending = 0,
-    hitShark = false;
+    hitShark = false,
+    sharkFrame,
+    inFrame = false;
   const checked = new Set(),
     targets = [0.18, 0.46, 0.728];
   const tube = ['river', 'funnel', 'shark'].includes(id);
@@ -107,10 +235,18 @@ export function ride(context) {
   }
   const predators = id === 'shark' ? sharkSchool(root) : null;
   if (predators || first) actor.body.visible = false;
-  const sharkVisible = () => [0.21, 0.5, 0.79].some((t) => Math.abs(progress - t) < 0.056);
-  const white = new T.MeshBasicMaterial({ color: 0xfffbd2 });
+  // Test the body and tail against the current lens, including portrait crops.
+  const probe = new T.Vector3();
+  function framed({ g, dx }) {
+    if (Math.abs(dx) > 0.056) return false;
+    cam.updateMatrixWorld();
+    for (const x of [-2.36, 0, 1.88]) {
+      probe.set(x, 0, 0).applyQuaternion(g.quaternion).multiplyScalar(g.scale.x).add(g.position).project(cam);
+      if (probe.z < -1 || probe.z > 1 || Math.abs(probe.x) > 0.98 || Math.abs(probe.y) > 0.82) return false;
+    }
+    return true;
+  }
   const lit = new T.MeshBasicMaterial({ color: 0xffc329 });
-  const water = new T.MeshBasicMaterial({ color: 0x82f7fd, transparent: true, opacity: 0.7 });
   const poles = [],
     markers = [],
     gate = [];
@@ -194,11 +330,7 @@ export function ride(context) {
       arc.rotation.z = s === 1 ? -0.9 : Math.PI + 0.07;
       gate.push(arc);
     }
-  const spray = [];
-  if (id === 'wave') {
-    const base = new T.SphereGeometry(0.078, 5, 4);
-    for (let i = 0; i < 37; i++) spray.push(mesh(root, base, i % 3 ? white : water));
-  }
+  const spray = id === 'wave' ? bowWave(root, art.low, 37) : null;
   const point = from(0, 0, 0),
     aim = from(0, 0, 0);
   const ticks = { river: 33, shark: 19, funnel: 16, wave: 16, splash: 0 };
@@ -225,7 +357,10 @@ export function ride(context) {
       if (id === 'funnel' && i >= 0 && i < 6 && Math.abs(elapsed - 1.63 - i * 2.65) < 0.56) score(i);
       if (id === 'wave' && i > 0 && Math.abs(elapsed - i * 3.1) < 0.48) score(i);
     } else if (id === 'shark') {
-      if (sharkVisible()) {
+      if (hitShark) return;
+      if (inFrame) {
+        // Keep the shutter frame, never the last frame at the open end of the tank.
+        sharkFrame = context.shot(1060, 0.87);
         hitShark = true;
         score(0);
         audio.cue('snap');
@@ -246,9 +381,15 @@ export function ride(context) {
       id === 'funnel' && i >= 0 && i < 6 && !checked.has(i) && Math.abs(elapsed - 1.63 - i * 2.65) < 0.56;
     update({
       title: start.name,
-      hint: pair ? '双人漂筏 · 亮哪边就按哪边|Raft together. Tap the lit side.' : firstLine[id],
+      hint: hitShark
+        ? '可以继续漂流，或收好离开|Keep drifting or leave with your photo'
+        : pair
+          ? '双人漂筏 · 亮哪边就按哪边|Raft together. Tap the lit side.'
+          : firstLine[id],
       pair: pair?.buttons('压弯|Lean', lit && i % 2 === 1, lit && i % 2 === 0),
-      action: pair ? null : action,
+      action: pair ? null : hitShark ? '收好离开|Keep & leave' : action,
+      lit: id === 'shark' && inFrame && !hitShark,
+      thumbnail: sharkFrame,
       progress,
       status: pair?.status || status,
       stick: ['river', 'splash'].includes(id),
@@ -261,7 +402,23 @@ export function ride(context) {
     dispose() {
       if (id === 'funnel') world.set.horn.chute.visible = true;
     },
+    saved() {
+      return hitShark
+        ? {
+            title: title.shark,
+            score: 1,
+            earned: true,
+            photo: sharkFrame,
+            found: ['shark'],
+            detail: '一道剪影从头顶掠过。|A shadow passes overhead.',
+          }
+        : null;
+    },
     action(side) {
+      if (hitShark) {
+        this.result = this.saved();
+        return;
+      }
       if (ending) return;
       if (pair) pair.tap(side);
       else hit();
@@ -278,17 +435,22 @@ export function ride(context) {
       let stand = 0;
       status = String(points);
       if (id === 'shark') {
-        point.set(-8, 1.43, -31 + p * 15);
-        predators(p);
+        point.set(-8, 1.43, -31 + p * 12.8);
+        const near = predators(p, cam.aspect);
         cam.position.copy(point).add(from(0, 1.27, 0.39));
-        aim.copy(point).add(from(0, 4.12, 1.61));
+        aim.copy(point).add(from(0, 4.55, 2.48));
+        if (near) {
+          const track = 1 - smooth(0.046, 0.135, Math.abs(near.dx));
+          aim.lerp(near.g.position, track * (cam.aspect < 1 ? 0.97 : 0.68));
+        }
+        cam.lookAt(aim);
+        inFrame = !!near && framed(near);
+        if (assist && !hitShark && inFrame && p >= passes[0]) hit();
         status = hitShark
           ? '已收进图鉴|Recorded'
-          : sharkVisible()
-            ? '抬头！|Look up!'
+          : inFrame
+            ? '现在拍！|Shoot now!'
             : '静静漂一会儿|Drift quietly';
-        if (assist && !hitShark && Math.abs(p - 0.21) < 0.004) hit();
-        if (hitShark) points = 1;
       } else if (id === 'river') {
         const next = targets.findIndex((v) => p < v + 0.012);
         const target = [1.16, -1.12, 1.04][next] || 0;
@@ -387,17 +549,10 @@ export function ride(context) {
         partner.body.rotation.y = actor.body.rotation.y;
         partner.pose(t + 0.83, 0, 'sit');
       }
-      spray.forEach((part, i) => {
-        const r = (ts - splashAt) * 2 + (i % 5) * 0.041,
-          a = i * 2.4;
-        part.visible = splashAt > 0 && r < 1.45;
-        if (part.visible)
-          part.position.set(
-            point.x + Math.sin(a) * (0.67 + r),
-            point.y + Math.abs(Math.sin(a * 8 + r)) * 1.36,
-            point.z + Math.cos(a)
-          );
-      });
+      if (spray) {
+        const age = splashAt ? ts - splashAt : 2;
+        spray(age, smooth(0, 0.14, age) * (1 - smooth(0.27, 1.04, age)), 0, 0.78, 6.94);
+      }
       if (first) {
         if (id === 'river') {
           cam.position.copy(point).y += 0.85;
@@ -439,17 +594,14 @@ export function ride(context) {
           const earned = points > 0 || id === 'river';
           const details = {
             funnel: pair ? '一起压过 ' + points + ' 道浪弯。|' + points + ' bends together.' : null,
-            shark: hitShark
-              ? '一道剪影从头顶掠过。|A shadow passes overhead.'
-              : '错过了剪影，再漂一次吧。|Missed the silhouette. Try another drift.',
+            shark: '错过了剪影，再漂一次吧。|Missed the silhouette. Try another drift.',
           };
-          this.result = {
+          this.result = this.saved() || {
             title: title[id],
             score: points,
             earned,
-
             duo: !!partner,
-            found: hitShark ? ['shark'] : [],
+            found: [],
             detail:
               details[id] ||
               (earned

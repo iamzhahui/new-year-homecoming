@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { TAU, random, clamp, turn, heading, lerp } from './atlas.mjs';
 import { mesh, group, workshop } from './props.mjs';
+import { tidepool } from './tidepool.mjs';
 import { fish } from './journal.mjs';
 
 function coralGarden(art) {
@@ -314,12 +315,25 @@ function lagoon(root, low) {
   geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
   const bubbles = new T.Points(
     geometry,
-    new T.PointsMaterial({
-      size: 0.036,
-      opacity: 0.68,
+    new T.ShaderMaterial({
       transparent: true,
-      color: 0xc1ffff,
       depthWrite: false,
+      vertexShader: `varying float alpha;
+       void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=clamp(14./max(.2,-eye.z),1.,14.);
+        alpha=.74*smoothstep(.29,1.5,-eye.z);
+       }`,
+      fragmentShader: `varying float alpha;
+       void main(){
+         vec2 p=gl_PointCoord*2.-1.;
+         float r=length(p);
+         float rim=exp(-46.*(r-.8)*(r-.8));
+         float glint=exp(-17.*dot(p+.41,p+.41));
+         gl_FragColor=vec4(.65,.96,1.,alpha*(.12+.47*rim+glint)*(1.-smoothstep(.79,1.,r)));
+         #include <colorspace_fragment>
+       }`,
     })
   );
   root.add(bubbles);
@@ -334,10 +348,12 @@ function lagoon(root, low) {
   };
 }
 
-export function dive({ root, world, scene, cam, kit, options, update, focus, audio, start, shot }) {
+export function dive(context) {
+  const { root, world, scene, cam, kit, options, update, focus, audio, start, shot } = context;
   const art = workshop(root, 'reef', kit, world.art.low);
   coralGarden(art);
   art.finish();
+  const adventure = context.options.choice === 1 ? null : tidepool(context);
   const school = shoal(root, art.low, kit),
     motion = lagoon(root, art.low);
   const targets = {
@@ -353,6 +369,22 @@ export function dive({ root, world, scene, cam, kit, options, update, focus, aud
   world.root.visible = false;
   scene.background = new T.Color(0x053963);
   scene.fog = new T.FogExp2(0x085379, 0.059);
+  if (adventure) {
+    const previousFog = world.sky?.fog;
+    return {
+      ...adventure,
+      dispose() {
+        scene.background = previousBackground;
+        scene.fog = previousFog ?? null;
+      },
+      frame(dt, t, input) {
+        motion(t, dt);
+        school.frame(t);
+        adventure.frame(dt, t, input);
+        this.result = adventure.result;
+      },
+    };
+  }
   let yaw = -0.27,
     pitch = -0.115,
     swim = 0,

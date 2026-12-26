@@ -1,8 +1,14 @@
 import * as T from 'three';
+import { playMarket } from './market.mjs';
+import { flyKite } from './kite.mjs';
+import { serve } from './table.mjs';
 import { clamp, turn, sunshine, heading } from './atlas.mjs';
 
 export function createGame(context) {
   const id = context.start.id;
+  if (['paper', 'cooler', 'bridge', 'post'].includes(id)) return playMarket(context);
+  if (id === 'horizon' && context.options.choice !== 1) return flyKite(context);
+  if (id === 'supper') return serve(context);
   if (id === 'veranda') return context.options.relax(context);
   if (context.world.set.game) return context.world.set.game(context);
   if (['reef', 'jet', 'surf', 'fly'].includes(id)) return context.options.create(context);
@@ -24,9 +30,9 @@ function photograph({ start, actor, art, cam, focus, phase, options, update, aud
     dawn
       ? Math.asin(sun.up) - Math.atan((1 - 2 * frameY) * Math.tan((cam.fov * Math.PI) / 360))
       : cape
-        ? Math.atan2(2.64 - at.y, Math.hypot(point.x - at.x, point.z - at.z))
+        ? Math.atan2(3.13 - at.y, Math.hypot(point.x - at.x, point.z - at.z))
         : -0.012;
-  let yaw = target + (dawn ? 0.31 : cape ? -0.34 : 0),
+  let yaw = target + (dawn ? 0.31 : 0),
     tilt;
   let lastAspect = cam.aspect;
   let centered = false,
@@ -35,13 +41,19 @@ function photograph({ start, actor, art, cam, focus, phase, options, update, aud
   actor.body.visible = false;
   const at = new T.Vector3(
     start.x,
-    art.height(start.x, start.z) + (dawn ? 1.93 : cape ? 1.61 : 1.07),
+    art.height(start.x, start.z) + (dawn ? 1.93 : cape ? 2.03 : 1.07),
     start.z
   );
   if (dawn) {
     at.x += 2.35;
     at.z += 1.06;
   }
+  function frameRock() {
+    const back = Math.max(0, 4.2 / Math.max(0.25, cam.aspect) - 7);
+    at.x = start.x + back;
+    at.z = start.z - back * 0.25;
+  }
+  if (cape) frameRock();
   tilt = aim() + (dawn ? 0.08 : 0);
   function publish() {
     const diff = turn(yaw, target);
@@ -64,11 +76,11 @@ function photograph({ start, actor, art, cam, focus, phase, options, update, aud
         hint: aiming
           ? dawn
             ? '把朝阳移进圆心|Frame the sunrise'
-            : '把天涯石移进圆心|Center the rock'
+            : '把天涯石放在画面中央|Center the rock'
           : '拖动画面，留住喜欢的海色|Look around, then capture your view',
         action: '拍照|Capture',
         secondary: aiming ? '帮我对准|Aim for me' : null,
-        reticle: aiming,
+        reticle: cape ? 'brackets' : aiming,
         frameY,
         centered,
         status: text,
@@ -86,6 +98,7 @@ function photograph({ start, actor, art, cam, focus, phase, options, update, aud
     },
     frame(dt, t, input) {
       if (lastAspect !== cam.aspect) {
+        if (cape) frameRock();
         if (centered) tilt = aim();
         lastAspect = cam.aspect;
       }
@@ -112,6 +125,7 @@ function photograph({ start, actor, art, cam, focus, phase, options, update, aud
             ? '一张山海年笺|Postcard from the cape'
             : '椰影海风|Under the palms',
         score: 1,
+        capture: true,
       };
     },
   };

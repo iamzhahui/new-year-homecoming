@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { clamp, random, sunshine, TAU } from './atlas.mjs';
+import { clamp, random, sunshine, TAU, smooth, lerp } from './atlas.mjs';
 import { canvasMap, group, mesh } from './props.mjs';
 import { sculpt } from './people.mjs';
 import { floret } from './card.mjs';
@@ -14,10 +14,15 @@ function coconut(stage, choice) {
   const cup = group(stage);
   const p = sculpt(cup, paint());
   const rind = [0x88ae21, 0xf9a424, 0x4d972f][choice];
-  p.oval(rind, 0, 0.128, 0, 0.133, 0.155, 0.133);
+  p.oval(rind, 0, 0.126, 0, 0.133, 0.136, 0.133);
   p.roll(0xe4be83, 0, 0.229, 0, 0.084, 0.122, 0.064);
   p.roll(0xffefbf, 0, 0.267, 0, 0.075, 0.084, 0.016);
-  p.roll(0x71371f, 0, 0.276, 0, 0.033, 0.033, 0.004);
+  p.roll(0x71371f, 0, 0.276, 0, 0.024, 0.024, 0.004);
+  p.roll(0x936b44, 0, 0.279, 0, 0.017, 0.017, 0.002);
+  for (let i = 0; i < 13; i++) {
+    const a = (i * TAU) / 13;
+    p.oval(0xf1d59f, 0.055 * Math.sin(a), 0.275, 0.055 * Math.cos(a), 0.001, 0.0006, 0.011, 0, a + 0.24);
+  }
   for (let i = 0; i < 11; i++) {
     const a = (i * TAU) / 11;
     p.oval(
@@ -36,6 +41,23 @@ function coconut(stage, choice) {
   p.roll(0xfcf5d6, -0.02, 0.322, 0, 0.006, 0.006, 0.156, 0, 0, 0.35);
   for (let j = 0; j < 5; j++)
     p.roll(red, -0.006 - j * 0.009, 0.286 + j * 0.024, 0, 0.0064, 0.0064, 0.009, 0, 0, 0.35);
+  // Bent drinking end. The camera approaches the straw, not the shell.
+  const straw = new T.CatmullRomCurve3(
+    [
+      [-0.04, 0.378, 0],
+      [-0.049, 0.402, 0.004],
+      [-0.054, 0.409, 0.028],
+      [-0.054, 0.406, 0.212],
+    ].map((v) => new T.Vector3(...v))
+  );
+  const tube = new T.TubeGeometry(straw, 48, 0.0058, 12, false);
+  const color = [];
+  for (let i = 0; i < tube.attributes.uv.count; i++) {
+    const u = tube.attributes.uv.getX(i);
+    new T.Color((u * 9) % 1 < 0.36 ? red : 0xfff6d6).toArray(color, 3 * i);
+  }
+  tube.setAttribute('color', new T.Float32BufferAttribute(color, 3));
+  mesh(cup, tube, paint());
   p.roll(0xf1d68a, 0.061, 0.288, 0, 0.003, 0.003, 0.131, 0, 0, -0.46);
   for (let j = 0; j < 8; j++) {
     const a = (j * TAU) / 8;
@@ -63,6 +85,50 @@ function coconut(stage, choice) {
   return cup;
 }
 
+// A right hand reaches from the edge of the frame. The palm follows
+// the rind while the thumb closes on the front and the fingers curl behind.
+function drinkingHand(stage) {
+  const hand = group(stage);
+  hand.name = 'coconut-grip';
+  const skin = 0xe4a172,
+    warm = 0xd48963;
+  const palm = sculpt(hand, paint());
+  palm.oval(skin, 0.142, 0.119, 0.029, 0.035, 0.068, 0.069, -0.33);
+  palm.oval(skin, 0.109, 0.143, 0.094, 0.026, 0.03, 0.062, 0.15, -0.79, -0.16);
+  palm.oval(skin, 0.068, 0.155, 0.129, 0.038, 0.019, 0.018, 0, 0.34, 0.18);
+  palm.oval(0xf7c7a8, 0.052, 0.16, 0.143, 0.018, 0.011, 0.004, 0, 0.24, 0.18);
+  for (let i = 0; i < 4; i++) {
+    const h = 0.175 - i * 0.031;
+    palm.oval(skin, 0.128, h, -0.049, 0.024, 0.017, 0.047, 0.05, 0.34);
+    palm.oval(i === 3 ? warm : skin, 0.083, h + 0.002, -0.102, 0.059, 0.016, 0.017, 0, -0.53, 0.02);
+  }
+  palm.finish();
+  const arm = group(hand, 0.148, 0.088, 0.061);
+  const fore = sculpt(arm, paint());
+  fore.roll(skin, 0, 0.225, 0, 0.064, 0.034, 0.48);
+  fore.roll(0xd44323, 0, 0.37, 0, 0.074, 0.068, 0.19);
+  fore.roll(gold, 0, 0.277, 0, 0.068, 0.068, 0.018);
+  fore.roll(0x138f95, 0, 0.077, 0, 0.045, 0.045, 0.025);
+  fore.roll(gold, 0, 0.061, 0, 0.044, 0.044, 0.006);
+  fore.finish();
+  const axis = new T.Vector3(0, 1, 0),
+    to = new T.Vector3();
+  return (cup, reach, eye) => {
+    hand.visible = reach > 0;
+    if (!hand.visible) return;
+    hand.position.copy(cup.position);
+    hand.position.x += 0.51 * (1 - reach);
+    hand.position.z += 0.78 * (1 - reach);
+    hand.position.y -= 0.07 * (1 - reach);
+    hand.quaternion.copy(cup.quaternion);
+    to.set(eye.x + 0.4, eye.y - 0.65, eye.z + 0.06)
+      .sub(hand.position)
+      .applyQuaternion(hand.quaternion.clone().invert())
+      .sub(arm.position);
+    arm.scale.y = Math.max(0.84, to.length() / 0.44);
+    arm.quaternion.setFromUnitVectors(axis, to.normalize());
+  };
+}
 function lantern(stage, x, y, size) {
   const g = group(stage, x, y, 0);
   g.scale.setScalar(size);
@@ -320,9 +386,9 @@ function beach(stage, kit) {
   p.box(0x984e27, 0, 0.669, 0.027, 1.94, 0.092, 0.51);
   // An open seaside bench keeps the traveller's pack and the coconut visible.
   p.box(0xbe7548, 0, 0.613, 0.214, 1.94, 0.09, 0.068);
-  p.roll(0x704029, 0.52, 0.834, 0.056, 0.057, 0.057, 0.266);
-  p.roll(0xd58d46, 0.52, 0.979, 0.056, 0.206, 0.206, 0.042);
-  p.loop(0xffb331, 0.52, 1, 0.056, 0.194, 0.008, Math.PI / 2);
+  p.roll(0x704029, 0.218, 0.834, 0.056, 0.057, 0.057, 0.266);
+  p.roll(0xd58d46, 0.218, 0.979, 0.056, 0.206, 0.206, 0.042);
+  p.loop(0xffb331, 0.218, 1, 0.056, 0.194, 0.008, Math.PI / 2);
   for (const x of [-0.78, 0.78]) {
     p.box(rosewood, x, 0.738, 0.255, 0.074, 0.77, 0.082);
     p.box(rosewood, x, 0.546, -0.15, 0.074, 0.27, 0.081);
@@ -363,10 +429,13 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
   const deck = windowSeat(stage, options, kit);
   const sand = beach(stage, kit);
   const cup = coconut(stage, choice);
+  cup.name = 'coconut';
+  const grip = drinkingHand(stage);
+  const ray = new T.Raycaster();
   const sparks = blooms(stage, prefs.low, prefs.still);
   const at = new T.Vector3(),
-    atLocal = new T.Vector3(),
-    sitter = new T.Vector3(-0.219, 0.415, -0.053);
+    mouth = new T.Vector3(),
+    tip = new T.Vector3(-0.054, 0.406, 0.212);
   const reduced = prefs.still;
   let seat = 0,
     yaw = 0,
@@ -377,7 +446,8 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
     playing = false,
     afterglow = 0,
     now = 0,
-    afterSip = 0;
+    afterSip = 0,
+    drank = false;
   let width = 1,
     ring = 0,
     last = '';
@@ -385,48 +455,55 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
   actor.shade.visible = false;
   const mode = () => (playing || afterglow > 0 ? 'night' : phase);
   function announce() {
-    const status = playing
-      ? options.tune?.length
-        ? '你的风铃在海上开花了|Your tune lights up the bay'
-        : '海风奏了一支小曲|A tune on the breeze'
-      : afterSip > 0
-        ? flavours[choice]
-        : seat
-          ? '沙滩长椅|Beach bench'
-          : '窗边木桌|Window seat';
-    const key = status + mode() + seat;
+    const status =
+      sip > 0
+        ? '端起椰子 · 慢慢喝|A slow sip'
+        : playing
+          ? options.tune?.length
+            ? '你的风铃在海上开花了|Your tune lights up the bay'
+            : '海风奏了一支小曲|A tune on the breeze'
+          : afterSip > 0
+            ? flavours[choice]
+            : seat
+              ? '沙滩长椅|Beach bench'
+              : '窗边木桌|Window seat';
+    const key = status + mode() + seat + drank;
     if (key === last) return;
     last = key;
     update({
       title: start.name,
       phase: mode(),
       quiet: true,
-      hint: '拖动环顾|Drag to look around',
+      hint: sip > 0 ? '' : '点椰子喝一口 · 拖动环顾|Tap the coconut · Drag to look',
       status,
       stick: false,
-      action: '拍张留念|Take photo',
-      actions: [
-        ['sip', '喝一口|Sip'],
-        ['seat', seat ? '回窗边|Window' : '坐沙滩|Beach'],
-        ['tune', playing ? '收起花火|End show' : '风铃花火|Chime show'],
-      ],
+      action: sip > 0 ? null : '起身|Get up',
+      actions:
+        sip > 0
+          ? []
+          : [
+              ['sip', '喝一口|Sip'],
+              ['seat', seat ? '回窗边|Window' : '坐沙滩|Beach'],
+              ['tune', playing ? '收起花火|End show' : '风铃花火|Chime show'],
+            ],
     });
   }
   function action(code) {
+    if (sip > 0) return;
     if (code === 'seat') {
       seat = 1 - seat;
       yaw = tilt = sip = 0;
       afterSip = 0;
       audio.cue('mark');
     } else if (code === 'sip') {
-      sip = 1.74;
-      afterSip = 3.15;
       audio.note(1);
+      sip = 2.84;
+      afterSip = 4.25;
     } else if (code === 'tune') {
       playing = !playing;
       noteIndex = wait = afterglow = 0;
     } else if (code !== 'assist') {
-      audio.cue('snap');
+      audio.cue('mark');
       this.result = {
         title: '椰影海风|Coconut breeze',
         score: 1,
@@ -446,6 +523,12 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
       return mode();
     },
     action,
+    tap(x, y) {
+      cam.updateMatrixWorld();
+      stage.updateMatrixWorld();
+      ray.setFromCamera({ x, y }, cam);
+      if (ray.intersectObject(cup, true).length) action('sip');
+    },
     look(dx, dy) {
       yaw = clamp(yaw + 0.0027 * dx, -0.65, 0.65);
       tilt = clamp(tilt + 0.0028 * dy, -0.44, 0.28);
@@ -456,6 +539,10 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
       afterglow = Math.max(0, afterglow - dt);
       afterSip = Math.max(0, afterSip - dt);
       ring = Math.max(0, ring - 1.4 * dt);
+      if (sip > 1.61 && sip - dt <= 1.61) {
+        drank = true;
+        audio.cue('sip');
+      }
       sip = Math.max(0, sip - dt);
       if (playing && wait <= 0) {
         const note = notes[noteIndex];
@@ -474,26 +561,40 @@ export function veranda({ root, actor, start, cam, kit, options, prefs, audio, f
       tilt = clamp(tilt + input.y * dt * 0.57, -0.44, 0.28);
       width = cam.aspect * 2.12 * Math.tan((cam.fov * Math.PI) / 360);
       deck.hut.visible = !seat;
-      sand.shore.visible = actor.body.visible = !!seat;
+      sand.shore.visible = !!seat;
       const shade = mode() === 'night' ? 1 : dark;
       deck.light.intensity = 0.37 + 2.4 * shade;
       sand.glow.intensity = 0.39 + 2 * shade;
-      const lift = reduced ? 0 : Math.sin((Math.PI * sip) / 1.74);
+      const timing = 2.84 - sip;
+      const reach = smooth(0, 0.47, timing) * (1 - smooth(2.37, 2.84, timing));
+      const lift = smooth(0.45, 1.17, timing) * (1 - smooth(1.83, 2.39, timing));
+      const contact = smooth(1.03, 1.25, timing) * (1 - smooth(1.68, 1.92, timing));
+      const nod = reduced ? 0 : Math.sin((timing - 1.24) * 13) * 0.011 * contact;
       const x = deck.arrange(reduced ? 0 : now, width, ring);
-      if (!seat) {
-        at.set(0, 1.57, 2.124);
-        cup.position.set(x * (1 - 0.85 * lift), 1.025 + 0.32 * lift, 0.805 + 0.61 * lift);
-        cup.rotation.z = -lift * 0.26;
-      } else {
-        at.set(0, 2.14, cam.aspect < 1 ? 3.72 : 3.19);
-        actor.body.position.copy(stage.localToWorld(atLocal.copy(sitter)));
-        actor.body.rotation.y = Math.PI - dir;
-        actor.pose(now, 0, 'sit');
-        cup.position.set(0.52 - 0.547 * lift, 1.008 + 0.456 * lift, 0.056 - 0.322 * lift);
-        cup.rotation.z = -lift * 0.32;
+      const restX = seat ? 0.218 : x,
+        restY = seat ? 1.008 : 1.025,
+        restZ = seat ? 0.056 : 0.805;
+      at.set(0, seat ? 1.55 : 1.57, seat ? 1.33 : 2.124);
+      if (!reduced) {
+        at.y -= 0.065 * reach - 0.031 * lift;
+        at.z -= 0.13 * reach - 0.09 * lift;
+        at.x += 0.08 * reach * (1 - lift);
       }
+      cup.rotation.set(0.105 * lift + nod, 0, -0.04 * lift);
+      // At full lift the tip stays below the bottom of the view. Keep the lens clear
+      // of the cup and ease the lift and the return independently.
+      mouth.set(0, at.y - 0.109, at.z - 0.046).sub(tip.clone().applyQuaternion(cup.quaternion));
+      cup.position.set(restX, restY, restZ).lerp(mouth, lift);
+      cup.position.y += 0.06 * Math.sin(lift * Math.PI);
+      grip(cup, reach, at);
+      const bend = reduced ? 0 : 0.13 * reach;
+      cam.rotation.set(
+        lerp(-0.115 + tilt, -0.24 - bend + nod, reach),
+        -dir - lerp(yaw, 0.13 * (1 - lift), reach),
+        0,
+        'YXZ'
+      );
       cam.position.copy(stage.localToWorld(at));
-      cam.rotation.set((seat ? -0.115 : -0.089) + tilt, -dir - yaw, 0, 'YXZ');
       focus.copy(cam.position);
       announce();
     },

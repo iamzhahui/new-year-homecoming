@@ -12,7 +12,6 @@ import {
   Moon,
   Pause,
   Play,
-  RotateCcw,
   Settings2,
   Ship,
   Sun,
@@ -30,7 +29,7 @@ import { BY_ID, REGIONS, TIMES, transfers } from './atlas.mjs';
 import { JOURNAL_KEY, PREF_KEY, loadLocal, persist, readJournal, readSettings, record } from './journal.mjs';
 import Map from './Map.jsx';
 import { JOURNEYS, advance, destination } from './journeys.mjs';
-import { Souvenir, Album, Pastime, Print } from './Keepsakes.jsx';
+import { Souvenir, Album, Print } from './Keepsakes.jsx';
 import './sanya.css';
 
 const phaseIcons = { live: Sun, dawn: Sunrise, day: Sun, dusk: Sunset, night: Moon };
@@ -113,77 +112,37 @@ function Sheet({ wide, heading, tr, close, children }) {
 }
 
 const hasRideView = (id) => ['drop', 'funnel', 'race', 'river', 'wave', 'splash'].includes(id);
-function Guide({ p, tr, prefs, launch, book, close, complete, api, open }) {
-  const [choice, select] = useState(() => (prefs.still && hasRideView(p.id) ? 1 : 0));
-  const ferry = ['pier', 'landing'].includes(p.id);
-  const custom = ['bridge', 'cooler', 'paper', 'supper', 'post'].includes(p.id);
-  const sport = ['surf', 'jet', 'fly', 'reef'].includes(p.id);
-  const steady = hasRideView(p.id);
-  const two = p.id === 'race' || p.id === 'funnel';
-  const options = ferry
-    ? ['直航 · 约 48 秒|Direct · 48s', '观光 · 约 85 秒|Scenic · 85s']
-    : p.id === 'surf'
-      ? ['外线 · 缓弯|Outer · wide', '内线 · 急弯|Inner · tight']
-      : p.id === 'veranda'
-        ? ['青椰 · 当下|Green · now', '金椰 · 落日|Gold · dusk', '冰椰 · 夜海|Iced · night']
-        : steady
-          ? ['第一视角|First person', '平稳远景|Steady view']
-          : null;
+// Primary interaction is one tap or E. Secondary modes stay over the live
+// scene and never pause walking, looking around, or another player's input.
+function Approach({ p, tr, launch, prefs, interact }) {
+  const more = [];
+  const normal = hasRideView(p.id) && prefs.still ? 1 : 0;
+  if (hasRideView(p.id)) more.push([normal ? '第一视角|First person' : '平稳远景|Steady', 1 - normal]);
+  if (p.id === 'race' || p.id === 'funnel') more.push(['同屏双人|Two players', normal, false, true]);
+  if (p.id === 'surf') more.push(['内线急弯|Inner course', 1]);
+  if (p.id === 'horizon') more.push(['拍天涯石|Photograph the rock', 1]);
+  if (p.id === 'reef') more.push(['摄影图鉴|Photo dive', 1]);
+  if (['pier', 'landing'].includes(p.id)) more.push(['观光船 · 85 秒|Scenic · 85s', 1]);
+  if (p.id === 'veranda') more.push(['金椰 · 夕阳|Sunset', 1], ['冰椰 · 夜海|Night', 2]);
+  if (hasRideView(p.id) || ['reef', 'shark', 'jet', 'surf', 'fly', 'horizon'].includes(p.id))
+    more.push(['辅助体验|Assisted', normal, true]);
   return (
     <>
-      <div className="sy-quote">
-        <b>{tr(p.host)}</b>
-        <p>{tr(p.greeting)}</p>
-      </div>
-      {custom ? (
-        <Pastime {...{ p, tr, book, close, complete, api, open }} />
-      ) : (
-        <>
-          {options && (
-            <div className="sy-options">
-              {options.map((a, i) => (
-                <button key={a} aria-pressed={choice === i} onClick={() => select(i)}>
-                  {tr(a)}
-                </button>
-              ))}
-            </div>
-          )}
-          {two && (
-            <small>
-              {tr(
-                p.id === 'race'
-                  ? '同屏两人各用一条滑道。左边按 F，右边按 J，手机直接点各自的按钮。|Two players, one screen. Tap your lane or press F and J.'
-                  : '同屏两人共坐一筏。左弯按 F，右弯按 J，手机点亮起的一侧。|Share a raft on one screen. Tap the lit side, or use F and J.'
-              )}
-            </small>
-          )}
-          {p.id === 'rock' && (
-            <p>
-              {tr(
-                '取景时回放大年初一的日出，拍完恢复当前光线。|Frame the first dawn of the new year. The light returns to normal after the photo.'
-              )}
-            </p>
-          )}
-          {p.id === 'drop' && choice === 0 && (
-            <p>
-              {tr(
-                '可拖动视角看脚下。按「准备开舱」才倒数，随时能退出。|Drag to look down. Arm when ready. Leave anytime.'
-              )}
-            </p>
-          )}
-          <div className="sy-actions">
-            <button className="sy-primary" onClick={() => launch(p, choice, false)}>
-              {tr(p.verb)} <ChevronRight size={16} />
+      {more.length > 0 && (
+        <div className="sy-variants">
+          {more.map(([label, choice, assist, duo]) => (
+            <button key={label} className="sy-dark" onClick={() => launch(p, choice, assist, duo)}>
+              {tr(label)}
             </button>
-            {two && (
-              <button onClick={() => launch(p, choice, false, true)}>{tr('同屏双人|Two players')}</button>
-            )}
-            {(sport || steady || ['wave', 'shark', 'splash'].includes(p.id)) && (
-              <button onClick={() => launch(p, choice, true)}>{tr('辅助体验|Assisted')}</button>
-            )}
-          </div>
-        </>
+          ))}
+        </div>
       )}
+      <button className="sy-talk" onClick={() => interact(p.id)}>
+        <span>{tr(p.host)}</span>
+        <b>{tr(p.verb)}</b>
+        <kbd>E</kbd>
+        <ChevronRight />
+      </button>
     </>
   );
 }
@@ -258,7 +217,6 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     [book, setBook] = useState(readJournal(null));
   const [prefs, setPrefs] = useState(() => readSettings(null, { en, still, low, mute }));
   const [panel, show] = useState(''),
-    [guide, setGuide] = useState(''),
     [result, showResult] = useState();
   const [picked, pick] = useState(0);
   const [journey, chooseJourney] = useState(null);
@@ -267,10 +225,11 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     [saved, markSaved] = useState(true),
     [run, retry] = useState(0);
   const tr = (s) => decode(prefs.en, s);
-  const interact = useCallback((id) => {
-    setGuide(id);
-    show('guide');
-  }, []);
+  const begin = useRef();
+  const interact = useCallback((id) => begin.current?.(id), []);
+  useEffect(() => {
+    begin.current = (id) => launch(BY_ID[id], hasRideView(id) && prefs.still ? 1 : 0);
+  });
   const complete = useCallback((value) => {
     const next = record(bookRef.current, value);
     bookRef.current = next;
@@ -279,7 +238,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     chooseJourney((current) => advance(current, value));
     pick(0);
     showResult(value);
-    show('result');
+    show('');
     api.current.audio?.cue('arrive');
   }, []);
   const report = useCallback(
@@ -328,6 +287,11 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     const timer = setTimeout(() => tell(''), 3800);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => showResult(null), 6000);
+    return () => clearTimeout(timer);
+  }, [result]);
   function settings(patch) {
     const next = { ...prefs, ...patch };
     setPrefs(next);
@@ -349,6 +313,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
   }
   function go(id, onFoot = false) {
     hide();
+    showResult(null);
     if (onFoot) {
       if (!api.current.walkTo(id))
         tell('这条路绕不过去，换个起点试试。|No clear path. Try a different starting point.');
@@ -356,7 +321,12 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
   }
   async function launch(p, choice = 0, assist = false, duo = false) {
     hide();
+    tell('');
+    showResult(null);
     const options = {
+      visits: book.done[p.id] || 0,
+      tune: book.tune,
+      cut: book.cut,
       choice,
       assist,
       duo,
@@ -367,11 +337,10 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     };
     if (['pier', 'landing'].includes(p.id)) return api.current.ferry(choice === 1);
     if (transfers[p.id]) return go(transfers[p.id]);
+    if (p.id === 'post') Object.assign(options, { photos: book.photos, palm: !!book.done.veranda });
     if (p.id === 'veranda')
       Object.assign(options, {
         phase: [prefs.phase, 'dusk', 'night'][choice],
-        tune: book.tune,
-        cut: book.cut,
         card: book.card,
       });
     try {
@@ -385,8 +354,8 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     api.current.audio?.cue('snap');
     complete({ id: 'camera', title: '海风留影|Sea breeze snapshot', photo: api.current.shot() });
   }
-  const { sailing, game, route, ready, error } = state;
-  const visiting = ready && !game && !sailing && !state.loading;
+  const { sailing, seated, game, route, ready, error } = state;
+  const visiting = ready && !game && !sailing && !seated && !state.loading;
   const at = BY_ID[state.near],
     phase = game?.phase || prefs.phase;
   const Phase =
@@ -396,7 +365,8 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
       if (!ready || panel || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'KeyM' && visiting) show('map');
       if (e.code === 'Escape') {
-        if (game) api.current.exitGame();
+        if (seated) api.current.rest();
+        else if (game) api.current.exitGame();
         else if (route) api.current.stopRoute();
         else if (sailing) api.current.land();
         else show('settings');
@@ -404,14 +374,12 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [game, panel, ready, route, sailing, visiting]);
+  }, [game, panel, ready, route, sailing, seated, visiting]);
 
   const titles = {
-    guide: BY_ID[guide]?.name,
     map: '三亚游览图|Map of Sanya',
     settings: '海风与光影|Sound & light',
     book: '我的三亚手账|Sanya journal',
-    result: result?.title,
     card: '羊纹年笺|New Year postcard',
     pause: '歇一会儿|Take a break',
   };
@@ -545,7 +513,28 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
               {tr(notice)}
             </div>
           )}
-          {visiting && nextStop && !route && !notice && (
+          {visiting && result && !notice && (
+            <div className="sy-finish" role="status">
+              {(result.photo || result.card) && (
+                <Print alt={tr(result.title)} src={result.photo || result.card.src} />
+              )}
+              <div>
+                <b>{tr(result.title)}</b>
+                {result.detail && <small>{tr(result.detail)}</small>}
+                {journey && !nextStop && <small>{tr(JOURNEYS[journey.key].name)} ✓</small>}
+                {!saved && (
+                  <small>{tr('仅本次有效，存储空间不足|Storage full, saved for this visit only')}</small>
+                )}
+              </div>
+              <button onClick={() => show('book')} aria-label={tr('查看手账|Open journal')}>
+                <BookOpen size={17} />
+              </button>
+              <button onClick={() => showResult(null)} aria-label={tr('收起|Dismiss')}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {visiting && nextStop && !route && !notice && !result && (
             <button className="sy-dark sy-next" onClick={() => show('map')}>
               <Compass size={16} />
               {journey.index + 1}/3　{tr(nextStop.name)}
@@ -571,13 +560,13 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
                   {tr(BY_ID[route].name)}
                   <X />
                 </button>
-              ) : at ? (
-                <button className="sy-talk" onClick={() => interact(at.id)}>
-                  <span>{tr(at.host)}</span>
-                  <b>{tr(at.verb)}</b>
+              ) : state.chair && !at ? (
+                <button className="sy-talk" onClick={() => api.current.rest()}>
+                  <b>{tr('坐上躺椅|Recline')}</b>
                   <kbd>E</kbd>
-                  <ChevronRight />
                 </button>
+              ) : at ? (
+                <Approach p={at} {...{ tr, prefs, launch, interact }} />
               ) : (
                 <button className="sy-route sy-dark" onClick={() => show('map')}>
                   <Compass />
@@ -588,6 +577,12 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
                 {tr('WASD 移动　拖动环顾　M 地图|WASD move　Drag to look　M map')}
               </div>
             </>
+          )}
+          {seated && (
+            <button className="sy-talk" onClick={() => api.current.rest()}>
+              <b>{tr('起身|Stand up')}</b>
+              <kbd>E</kbd>
+            </button>
           )}
           {sailing && (
             <div className="sy-foot">
@@ -618,14 +613,6 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
             />
           )}
           {panel === 'settings' && <Preferences {...{ prefs, tr, settings }} close={hide} />}
-          {panel === 'guide' && (
-            <Guide
-              {...{ book, tr, prefs, launch, api, complete }}
-              p={BY_ID[guide]}
-              open={show}
-              close={hide}
-            />
-          )}
           {panel === 'pause' && (
             <div className="sy-actions">
               <button className="sy-primary" onClick={hide}>
@@ -635,11 +622,12 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
               <button
                 onClick={() => {
                   hide();
-                  if (game) api.current.exitGame();
+                  if (seated) api.current.rest();
+                  else if (game) api.current.exitGame();
                   else api.current.land();
                 }}
               >
-                {tr(game ? '回到岸上|Back to shore' : '靠岸|Land')}
+                {tr(seated ? '起身|Stand up' : game ? '退出体验|Leave activity' : '靠岸|Land')}
               </button>
             </div>
           )}
@@ -653,59 +641,6 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
             />
           )}
           {panel === 'card' && <Souvenir {...{ book, tr, complete }} initial={picked} />}
-          {panel === 'result' && (
-            <>
-              {result.photo && <Print className="sy-photo" alt={tr(result.title)} src={result.photo} />}
-              {result.card && <Print className="sy-photo" alt={tr(result.title)} src={result.card.src} />}
-              {result.detail && <p>{tr(result.detail)}</p>}
-              {!result.duo &&
-                result.score != null &&
-                book.best[result.track || result.id] != null &&
-                result.score > 1 && (
-                  <p>
-                    {tr('这次|This run')} {result.score} · {tr('最佳|Best')}{' '}
-                    {book.best[result.track || result.id]}
-                  </p>
-                )}
-              {result.earned !== false && result.id !== 'camera' && book.stamp && (
-                <div className="sy-earned">
-                  <Check size={16} />
-                  {tr('三亚章已收入手账|Sanya stamp collected')}
-                </div>
-              )}
-              {result.duo && result.scores && (
-                <p>
-                  {tr('成功加速|Boosts')}　{result.scores[0]} / 3　·　{result.scores[1]} / 3
-                </p>
-              )}
-              {journey && !nextStop && (
-                <p className="sy-homecoming">
-                  {tr(JOURNEYS[journey.key].name)} · {tr('三站都走过啦！|All three stops visited!')}
-                </p>
-              )}
-              <div className="sy-actions">
-                {nextStop && result.earned !== false && (
-                  <button className="sy-primary" onClick={() => visit(nextStop.id)}>
-                    {tr('去|To')} {tr(nextStop.name)}
-                    <ChevronRight size={16} />
-                  </button>
-                )}
-                {result.photo && nextStop?.id !== 'post' && (
-                  <button className={nextStop ? '' : 'sy-primary'} onClick={() => show('card')}>
-                    {tr('印成年笺|Make postcard')}
-                  </button>
-                )}
-                {result.id !== 'camera' && result.id !== 'post' && (
-                  <button onClick={() => interact(result.id)}>
-                    <RotateCcw size={16} />
-                    {tr('再玩一次|Again')}
-                  </button>
-                )}
-                <button onClick={() => show('book')}>{tr('看手账|Journal')}</button>
-                <button onClick={hide}>{tr('继续逛|Explore')}</button>
-              </div>
-            </>
-          )}
           {!saved && (
             <p role="alert">
               {tr(
@@ -726,14 +661,36 @@ function GameHUD({ game, tr, api }) {
       {game.reticle && (
         <div
           style={{ top: 100 * (game.frameY ?? 0.5) + '%' }}
+          data-shape={game.reticle === 'brackets' ? 'brackets' : undefined}
           className={'sy-reticle' + (game.centered ? ' is-locked' : '')}
         />
       )}
       <div className={'sy-goal' + (game.quiet ? ' sy-quiet' : '')}>
         <b>{tr(game.hint)}</b>
         <span aria-live="polite">{tr(game.status)}</span>
-        {game.progress != null && <progress max="1" value={game.progress} />}
+        {game.progress != null &&
+          (game.target != null ? (
+            <div className="sy-gauge">
+              <progress max="1" value={game.progress} />
+              <i style={{ left: (game.target - 0.08) * 100 + '%' }} />
+            </div>
+          ) : (
+            <progress max="1" value={game.progress} />
+          ))}
       </div>
+      {game.thumbnail && (
+        <Print className="sy-preview" alt={tr('已拍到鲨鱼|Shark captured')} src={game.thumbnail} />
+      )}
+      {game.tools && (
+        <div className="sy-gear">
+          {game.tools.map(([id, label, active, completed]) => (
+            <button key={id} className="sy-dark" aria-pressed={!!active} onClick={() => api.current.act(id)}>
+              {completed && <Check size={15} />}
+              {tr(label)}
+            </button>
+          ))}
+        </div>
+      )}
       {game.pair && (
         <div className="sy-pair">
           {game.pair.map(({ side, key, lit, label }) => (
@@ -775,6 +732,8 @@ function GameHUD({ game, tr, api }) {
         {game.action && (
           <button
             className="sy-primary"
+            data-lit={game.lit}
+            aria-keyshortcuts={game.id === 'race' ? 'Space Shift' : undefined}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               heldAt.current = performance.now();
@@ -786,6 +745,7 @@ function GameHUD({ game, tr, api }) {
             }
           >
             {tr(game.action)}
+            {game.shortcut && <kbd>{tr(game.shortcut)}</kbd>}
           </button>
         )}
       </div>

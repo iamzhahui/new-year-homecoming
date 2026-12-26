@@ -184,18 +184,45 @@ export function kiosk(art, x, z, title, kind = 'fruit', facing = 1) {
   for (let i = 0; i < 6; i++) {
     const az = Z(-2 + i * 0.8);
     if (kind === 'fruit') {
-      instance('pole', 0xedefd0, X(-0.79), y + 1.25, az, 0.33, 0.14, 0.33);
-      for (let j = 0; j < 13; j++) {
-        const a = j * 2.4;
-        ball(
-          [0xa2362b, 0x83952d, 0xffdb79, 0xf0fff5, 0xd85f33, 0xfdf1d0][i],
-          X(-0.79 + 0.203 * Math.cos(a)),
-          y + 1.36 + rng() * 0.048,
-          az + 0.21 * Math.sin(a),
-          0.076,
-          0.06,
-          0.078
-        );
+      // Reserve fruit, stacked clay bowls and capped coconut-milk crocks
+      // on the rear shelf. Leave room in front for the playable counter.
+      const at = X(-0.94);
+      shade(at, y + 1.177, az, 0.341);
+      if (i === 1 || i === 4) {
+        for (let k = 0; k < (i === 1 ? 4 : 3); k++) {
+          instance('pole', 0xffefd4, at, y + 1.222 + k * 0.053, az, 0.212, 0.071, 0.212);
+          instance('ring', 0x0c7576, at, y + 1.257 + k * 0.053, az, 0.202, 0.207, 0.055, 0, Math.PI / 2);
+        }
+      } else if (i === 2 || i === 3) {
+        const glaze = i === 2 ? 0x2b8580 : 0xc85732;
+        instance('pole', glaze, at, y + 1.36, az, 0.187, 0.326, 0.187);
+        instance('pole', 0xffe8b6, at, y + 1.42, az, 0.192, 0.071, 0.192);
+        ball(0x985628, at, y + 1.534, az, 0.193, 0.049, 0.193);
+        ball(gold, at, y + 1.591, az, 0.047, 0.052, 0.047);
+      } else {
+        instance('pole', 0xa06232, at, y + 1.239, az, 0.315, 0.103, 0.315);
+        for (let k = 0; k < 4; k++)
+          instance(
+            'ring',
+            k % 2 ? 0xe4ab55 : 0xeec481,
+            at,
+            y + 1.219 + 0.028 * k,
+            az,
+            0.304,
+            0.304,
+            0.117,
+            0,
+            Math.PI / 2
+          );
+        for (let j = 0; j < 10; j++) {
+          const a = j * 2.41;
+          const r = j < 7 ? 0.201 : 0.08;
+          const fx = at + r * Math.cos(a),
+            fy = y + 1.333 + (j < 7 ? 0 : 0.138),
+            fz = az + r * Math.sin(a);
+          ball(i ? 0xff9824 : 0xb4c643, fx, fy, fz, 0.093, 0.1, 0.093);
+          ball(0x35823e, fx + 0.025, fy + 0.097, fz, 0.061, 0.013, 0.029, a, 0.13);
+        }
       }
     } else {
       box(0xfeecb5, X(-0.79), y + 1.21, az, 0.59, 0.061, 0.33, 0, 0, rng() * 0.05);
@@ -239,11 +266,48 @@ export function umbrella(art, x, z, red = false, size = 1) {
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
   mesh(art.root, g, new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }));
+
+  // In chair space +X is the foot of the lounger. Use shore normals rounded
+  // to the four axes so both the timber and its solid footprint turn together.
+  const theta =
+    art.scene === 'cape'
+      ? -Math.PI / 2
+      : art.scene === 'park'
+        ? Math.PI / 2
+        : x < 0
+          ? 0
+          : z < 0
+            ? Math.PI / 2
+            : Math.PI;
+  const dx = Math.round(Math.cos(theta)),
+    dz = -Math.round(Math.sin(theta));
   for (const s of [-1, 1]) {
-    art.box(0xf7cc7d, x, y + 0.32, z + s * 1.12, 2, 0.135, 0.75);
-    art.box(red ? 0xe35532 : 0x28afb7, x + 0.25, y + 0.408, z + s * 1.12, 1.5, 0.052, 0.65);
-    art.box(0xfcde9b, x - 0.83, y + 0.67, z + s * 1.12, 0.88, 0.14, 0.75, 0, 0, -0.91);
-    for (const k of [-1, 1]) art.box(0xaa764c, x + k * 0.64, y + 0.163, z + s * 1.12, 0.08, 0.336, 0.58);
-    art.block(x, z + s * 1.12, 2, 0.72);
+    const cx = x - dz * s * 1.09 * size,
+      cz = z + dx * s * 1.09 * size;
+    const base = art.height(cx, cz);
+    const plank = (color, u, h, w, b, d, tilt = 0) => {
+      art.box(
+        color,
+        cx + dx * u * size,
+        base + h * size,
+        cz + dz * u * size,
+        w * size,
+        b * size,
+        d * size,
+        theta,
+        0,
+        tilt
+      );
+    };
+    const fabric = red ? 0xdc5434 : 0x148997;
+    plank(0xac693d, 0, 0.32, 2, 0.105, 0.76);
+    plank(fabric, 0.22, 0.411, 1.55, 0.087, 0.694);
+    for (let j = 0; j < 5; j++) plank(0xfbeacb, 0.69 + j * 0.061, 0.457, 0.022, 0.009, 0.685);
+    plank(0xd49951, -0.786, 0.676, 0.91, 0.113, 0.76, -0.91);
+    plank(fabric, -0.716, 0.731, 0.91, 0.072, 0.681, -0.91);
+    plank(0xffedce, -0.847, 0.997, 0.226, 0.095, 0.588, -0.91);
+    for (const k of [-1, 1]) plank(0x955836, k * 0.67, 0.15, 0.095, 0.33, 0.61);
+    art.block(cx, cz, (dx ? 2.08 : 0.76) * size, (dx ? 0.76 : 2.08) * size);
+    art.seats.push({ x: cx, y: base, z: cz, dx, dz, size });
   }
 }

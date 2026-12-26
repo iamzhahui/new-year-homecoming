@@ -280,6 +280,7 @@ export function workshop(root, scene, kit, low) {
     height,
     moving,
     blocks,
+    seats: [],
     occluders,
     block,
     box,

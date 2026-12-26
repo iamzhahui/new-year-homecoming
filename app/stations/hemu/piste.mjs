@@ -31,7 +31,7 @@ function equipment(id) {
   const axis = new T.Vector3(0, -1, 0),
     aim = new T.Vector3(),
     raised = new T.Vector3();
-  function plant(player, run, finish, t) {
+  function plant(player, run, finish, t, grips) {
     const climb = run.phase === "climb";
     const pressure = climb ? Math.sin((run.brace / 0.34) * Math.PI) * 0.64 : 0;
     for (const { side, pole } of poles) {
@@ -39,9 +39,16 @@ function equipment(id) {
       if (climb) hand.rotation.x -= pressure;
       if (finish) hand.rotation.z -= side * finish * (1.46 + 0.148 * Math.sin(t * 6.68));
       const p = pole.position;
-      p.set(-side * 0.122, -0.466, 0.08);
-      hand.localToWorld(p);
-      skis.worldToLocal(p);
+      if (grips) {
+        p.copy(grips[side === 1 ? 1 : 0].position);
+        p.x -= side * 0.034;
+        p.y += 0.041;
+        p.z -= 0.064;
+      } else {
+        p.set(-side * 0.122, -0.466, 0.08);
+        hand.localToWorld(p);
+        skis.worldToLocal(p);
+      }
       const h = clamp(p.y - 0.057 + pressure * 0.24, 0.12, 1.351);
       aim.set(side * 0.19, -h, Math.sqrt(Math.max(0.01, 1.37 * 1.37 - 0.036 - h * h)));
       aim.lerp(raised.set(side * 0.21, -0.64, 0.736), finish);
@@ -287,7 +294,7 @@ export function makePiste(kit, run, low, previous) {
   );
   spray.frustumCulled = false;
   group.add(spray);
-  function update(cam, player, dt, t, still) {
+  function update(cam, player, dt, t, still, pov, brake) {
     const dir = run.phase === "climb" ? -1 : 1;
     const { d, x, v, vx } = run;
     const [a, h, z] = base(id, x, d);
@@ -311,7 +318,8 @@ export function makePiste(kit, run, low, previous) {
       victory = still ? 1.8 : Math.min(1.8, victory + dt);
     }
     const celebrate = smooth(0.09, 0.861, victory);
-    plant(player, run, celebrate, still ? 0 : t);
+    const grips = !finished && pov?.ski(skis, run, turn, still, brake);
+    plant(player, run, celebrate, still ? 0 : t, grips);
     const nextD = d + dir * 5.31;
     const camZ = z + dir * 6.12;
     const height = snowHeight(id, d - 6.12 * dir) + 3.23;
@@ -357,7 +365,7 @@ export function makePiste(kit, run, low, previous) {
           walking: finished && celebrate < 1 ? 0.72 : 0,
         });
     });
-    treesByCamera(cam, low);
+    treesByCamera(pov?.camera ?? cam, low);
     trace(run.trace);
     run.gates.forEach((gate, i) => {
       for (const lamp of lights[i])

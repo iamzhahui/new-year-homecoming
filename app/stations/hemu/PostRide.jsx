@@ -6,7 +6,7 @@ import { byId } from "./valley.mjs";
 import Hands from "./Hands.jsx";
 import { handover } from "./parcel.mjs";
 
-export default function PostRide({ api, tr, book, save, close }) {
+export default function PostRide({ api, tr, book, save, close, viewSwitch }) {
   const [ride, set] = useState(null);
   const [horse] = useState(book.horse);
   const recorded = useRef(-1);
@@ -38,6 +38,7 @@ export default function PostRide({ api, tr, book, save, close }) {
         </b>
       </div>
 
+      {viewSwitch}
       <div className="hem-next">
         {ride.paused ? tr("停在雪道边|Paused") : tr(byId[stop.place].name)} <small>{ride.remain} m</small>
       </div>

@@ -1439,9 +1439,10 @@
     top: calc(var(--top) + 64px);
   }
 }
-@media (max-height: 500px) {
+@media (max-height: 520px) and (orientation: landscape) {
   .hem-world .hem-post .hem-ski-pad button {
-    height: 44px;
+    min-height: 44px;
+    padding-block: 8px;
     font-size: 14px;
   }
   .hem-post-directions {
@@ -1510,5 +1511,118 @@
   .hem-map-info .hem-row button {
     min-height: 41px;
     padding-block: 9px;
+  }
+}
+
+/* Keep the camera control clear of the map, race readout and steering area. */
+.hem-world button.hem-perspective {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 24px;
+  background: var(--glass);
+  box-shadow: var(--depth);
+  border: var(--goldline);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hem-perspective svg {
+  color: #ffda92;
+}
+.hem-world .hem-perspective kbd {
+  font: 600 12px/1.4 system-ui;
+  color: #ffe4ae;
+  border: 1px solid #ffe4ae91;
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.hem-world > button.hem-perspective {
+  right: calc(var(--right) + 168px);
+}
+.hem-run button.hem-perspective {
+  top: calc(var(--top) + 55px);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .hem-world .hem-perspective kbd {
+    display: none;
+  }
+  .hem-world button.hem-perspective {
+    min-height: 40px;
+    padding: 7px 10px;
+    gap: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .hem-world > button.hem-perspective {
+    top: calc(var(--top) + 170px);
+    right: var(--right);
+  }
+  .hem-run button.hem-perspective {
+    top: calc(var(--top) + 49px);
+  }
+  .hem-run .hem-next {
+    top: calc(var(--top) + 96px);
+  }
+  .hem-run .hem-tilt {
+    top: calc(var(--top) + 141px);
+  }
+}
+@media (max-width: 379px) {
+  .hem-world :is(.hem-fight, .hem-post, .hem-ski-rest) .hem-scene-top b {
+    font-size: 13px;
+  }
+  .hem-world :is(.hem-fight, .hem-post, .hem-ski-rest) .hem-scene-top button {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .hem-post button.hem-perspective {
+    top: calc(var(--top) + 53px);
+  }
+  .hem-world .hem-run .hem-next {
+    top: var(--top);
+    font-size: 13px;
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .hem-run .hem-tilt {
+    top: calc(var(--top) + 48px);
+  }
+}
+@media (max-height: 520px) and (max-width: 760px) and (orientation: landscape) {
+  .hem-world > button.hem-perspective {
+    right: calc(var(--right) + 134px);
+    top: var(--top);
+  }
+}
+@media (max-height: 520px) and (max-width: 620px) and (orientation: landscape) {
+  .hem-world .hem-run .hem-next {
+    top: calc(var(--top) + 56px);
+  }
+  .hem-run .hem-tilt {
+    top: calc(var(--top) + 97px);
+  }
+  .hem-world > button.hem-perspective {
+    top: calc(var(--top) + 161px);
+    right: var(--right);
+  }
+}
+@media (max-width: 410px) {
+  .hem-world.hem-en .hem-immersive .hem-perspective {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .hem-world.hem-en .hem-immersive .hem-perspective svg {
+    display: none;
+  }
+  .hem-world.hem-en .hem-immersive .hem-scene-top {
+    gap: 5px;
+    padding-right: 8px;
   }
 }

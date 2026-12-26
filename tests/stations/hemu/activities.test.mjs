@@ -19,6 +19,11 @@ import { permutation } from "../../../app/stations/hemu/lanterns.mjs";
 import { groom } from "../../../app/stations/hemu/stable.mjs";
 import { meadow, rollGain } from "../../../app/stations/hemu/meadow.mjs";
 import { leafPath, netCatches } from "../../../app/stations/hemu/riverside.mjs";
+import { firstPerson } from "../../../app/stations/hemu/perspective.mjs";
+import { snowFight } from "../../../app/stations/hemu/field.mjs";
+import { sleigh } from "../../../app/stations/hemu/sleigh.mjs";
+import { loadSession } from "../../../app/stations/hemu/ski-session.mjs";
+import { startRun, launch, advanceRun } from "../../../app/stations/hemu/course.mjs";
 import { skiPair } from "../../../app/stations/hemu/skis.mjs";
 
 // Parse the actual runtime file. Only the fetch and canvas APIs are replaced.
@@ -42,7 +47,17 @@ before(async () => {
   globalThis.document = {
     createElement(tag) {
       assert.equal(tag, "canvas");
-      return { getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) };
+      return {
+        getContext: () => ({
+          createRadialGradient: () => ({ addColorStop() {} }),
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          arc() {},
+          fill() {},
+          fillText() {},
+        }),
+      };
     },
   };
 });
@@ -385,6 +400,13 @@ test("all three lambs reach their actual pen, including the crossing, pause and 
     for (let k = 0; k < 1500 && !field.ready; k++) walk();
     assert.equal(field.ready, true, search.name);
     assert.ok(distance(j.pos, search.lost) < 3.2);
+    const aim = Math.atan2(search.lost[0] - j.pos[0], j.pos[1] - search.lost[1]);
+    assert.ok(Math.cos(aim - j.yaw) > 0.99);
+    j.yaw += 0.5;
+    j.pitch = 0.09;
+    walk();
+    assert.equal(j.pitch, 0.09);
+    assert.ok(Math.cos(aim - j.yaw) < 0.9);
     field.home(j);
     for (let k = 0; k < 1500 && field.status(j); k++) walk();
     assert.equal(field.status(j), null, search.name);
@@ -605,4 +627,159 @@ test("both snowballs must be rolled and stacked; a cancelled scarf pull never sa
   assert.equal(ctx.calls.length, 0);
   fasten(ctx, game, "fringe", "loop");
   assert.deepEqual(ctx.calls, [["snow", { snowman: { colour: 3, hat: 0 } }]]);
+});
+
+function viewScene() {
+  const { root, cam, audio } = session();
+  const player = walker(kit);
+  root.add(player.group);
+  const sight = firstPerson(root, kit, player, cam);
+  return { scene: root, cam, audio, player, sight, kit, low: true };
+}
+
+test("eye level follows trail and saddle without borrowing the photo lens or hiding the horse", () => {
+  const { player, cam, sight } = viewScene();
+  const j = newJourney();
+  cam.position.set(2, 11, 12);
+  cam.zoom = 1.73;
+  cam.updateProjectionMatrix();
+  const projection = cam.projectionMatrix.clone();
+  sight.roam(j, Math.PI / 2, 0, 3, 1 / 30, false);
+  const foot = sight.camera.position.y;
+  assert.ok(foot > 4.4 && foot < 4.8);
+  assert.ok(sight.camera.getWorldDirection(new T.Vector3()).x > 0.97);
+  assert.equal(player.group.visible, false);
+  j.ride = { index: 1, blanket: 0 };
+  player.animate(1 / 60, 1, 5, true);
+  sight.reset();
+  sight.roam(j, 0, 0, 3, 1 / 30, true);
+  assert.ok(sight.camera.position.y > foot + 1);
+  assert.ok(player.horse.visible && player.group.visible && !player.body.visible);
+  sight.reset();
+  assert.equal(sight.camera, cam);
+  assert.ok(player.body.visible);
+  assert.ok(cam.projectionMatrix.equals(projection));
+  assert.deepEqual(cam.position.toArray(), [2, 11, 12]);
+});
+
+test("switching ski views while holding poles or brakes preserves the exact run and restores the finish shot", () => {
+  for (const id of ["pine", "ribbon", "fur"]) {
+    const view = viewScene();
+    const { cam, sight, player } = view;
+    const game = loadSession(view, id, true, null, () => {});
+    const other = startRun(id, true);
+    const keys = new Set();
+    const dt = 1 / 18;
+    for (let frame = 0; frame < 1100 && other.phase !== "finish"; frame++) {
+      if (other.phase === "ready") {
+        game.launch();
+        launch(other);
+      }
+      const brake = other.phase === "ski" && other.clock > 1 && other.clock < 2;
+      const pole = other.phase === "climb";
+      game.hold("brake", brake);
+      game.hold("pole", pole);
+      const first = frame % 8 < 5 || other.d > 60;
+      cam.aspect = frame % 3 ? 390 / 844 : 844 / 390;
+      sight.reset();
+      game.update(dt, frame * dt, keys, true, first ? sight : null);
+      advanceRun(other, dt, { brake, pole });
+      const eyes = first && game.run.phase !== "finish";
+      assert.equal(sight.camera === cam, !eyes);
+      assert.equal(player.body.visible, !eyes);
+      assert.equal(sight.camera.aspect, cam.aspect);
+      assert.equal(game.run.d, other.d);
+      assert.equal(game.run.v, other.v);
+      assert.equal(game.run.points, other.points);
+      if (eyes) {
+        const forward = sight.camera.getWorldDirection(new T.Vector3());
+        assert.ok(pole && game.run.phase === "climb" ? forward.z > 0 : forward.z < 0);
+        assert.ok(Math.abs(sight.camera.rotation.z) < 1e-6);
+        if (frame === 0) {
+          sight.camera.updateMatrixWorld();
+          for (const x of [-0.184, 0.184]) {
+            const tip = player.group.localToWorld(new T.Vector3(x, 0.04, 1.18)).project(sight.camera);
+            assert.ok(Math.abs(tip.x) < 1 && tip.y > -1 && tip.y < -0.24);
+          }
+        }
+      }
+    }
+    assert.equal(game.run.phase, "finish");
+    assert.equal(game.run.points, game.run.gates.length);
+    assert.deepEqual(game.run, other);
+    game.stop();
+  }
+});
+
+test("the sleigh camera looks both ways from a fixed seat and yields to the hand-off", () => {
+  const { scene, player, cam, sight, audio } = viewScene();
+  const game = sleigh(scene, kit, player, audio);
+  const j = newJourney();
+  let ride;
+  game.start({ index: 0, blanket: 0 }, (r) => (ride = r));
+  function step(first) {
+    const pose = game.advance(0.05, j);
+    sight.reset();
+    player.animate(0.05, 0, j.moving, true, 0, false, true);
+    game.frame(cam, 0.05, 0, pose, [], true, first ? sight : null);
+    return sight.camera.getWorldDirection(new T.Vector3());
+  }
+  game.action("pause");
+  const forward = step(true);
+  const seat = sight.camera.position.clone();
+  const d = ride.d;
+  for (const direction of [-0.96, 0.96]) {
+    game.action("view", direction);
+    const side = step(true);
+    assert.ok(forward.clone().cross(side).y * direction > 0.65);
+    assert.ok(sight.camera.position.equals(seat));
+    assert.equal(ride.d, d);
+    assert.equal(player.body.visible, false);
+  }
+  step(false);
+  assert.ok(player.body.visible);
+  game.action("pause");
+  for (let i = 0; i < 420 && ride.phase === "ride"; i++) step(true);
+  assert.equal(ride.phase, "offer");
+  assert.equal(sight.camera, cam);
+  game.action("offer", "mittens");
+  game.action("depart");
+  step(true);
+  assert.notEqual(sight.camera, cam);
+  assert.equal(ride.index, 1);
+  game.stop();
+});
+
+test("first-person snowball aim uses the rendered lens through duck, resize, a mid-flight switch and victory", () => {
+  const { scene, player, cam, sight, audio } = viewScene();
+  const game = snowFight(scene, kit, audio);
+  let match,
+    time = 0;
+  function step(n, first = true) {
+    for (let i = 0; i < n; i++) {
+      time += 1 / 60;
+      sight.reset();
+      game.update(1 / 60, cam, player, (s) => (match = s), first ? sight : null, false);
+      sight.camera.updateMatrixWorld();
+    }
+  }
+  step(1);
+  const y = sight.camera.position.y;
+  game.dodge();
+  step(16);
+  assert.ok(match.duck && sight.camera.position.y < y - 0.7);
+  step(49);
+  for (const aspect of [390 / 844, 844 / 390, 320 / 568]) {
+    cam.aspect = aspect;
+    step(1);
+    const hit = new T.Vector3(22, 1.19, 29 + 2.27 * Math.sin((time + 0.48) * 1.12)).project(sight.camera);
+    assert.ok(Math.abs(hit.x) < 0.95 && Math.abs(hit.y) < 1);
+    game.shoot(sight.camera, hit);
+    step(11);
+    step(31, false);
+  }
+  assert.deepEqual(match.score, [3, 0]);
+  step(1);
+  assert.equal(sight.camera, cam);
+  assert.equal(player.body.visible, true);
 });

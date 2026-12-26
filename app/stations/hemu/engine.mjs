@@ -14,6 +14,7 @@ import { pasture } from "./flock.mjs";
 import { interaction } from "./interaction.mjs";
 import { snowToss } from "./boughs.mjs";
 import { skyShow } from "./fireworks.mjs";
+import { firstPerson } from "./perspective.mjs";
 import { soundscape } from "./sound.mjs";
 
 const locals = [
@@ -53,6 +54,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
   const flurry = blizzard(scene, initial.low);
   const valley = new T.Group();
   const player = walker(kit);
+  const sight = firstPerson(scene, kit, player, cam);
   const portraitLight = new T.PointLight(0xffdfb5, 0, 7.5);
   portraitLight.position.set(-0.6, 21.7, -54.7);
   scene.add(portraitLight);
@@ -152,9 +154,10 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       return;
     }
     if (match) {
+      if (e.code === "Space" && e.target.closest?.("button")) return;
       if (e.code === "Space" || e.code === "KeyE") {
         e.preventDefault();
-        fight.shoot(cam);
+        fight.shoot(sight.camera);
       }
       if (e.code === "KeyS" || e.code === "ArrowDown") {
         e.preventDefault();
@@ -192,7 +195,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     drag.range += Math.abs(dx) + Math.abs(dy);
     if (state.paused) return;
     j.yaw -= dx * 0.0055;
-    j.pitch = clamp(j.pitch - dy * 0.004, -0.55, 1.01);
+    j.pitch = clamp(j.pitch - dy * 0.004, state.firstPerson ? -1.16 : -0.55, 1.01);
     orbitUntil = elapsed + 1.65;
   });
   on(canvas, "pointerup", (e) => {
@@ -200,7 +203,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     if (drag.range < 7 && !state.paused) {
       const rect = canvas.getBoundingClientRect();
       mouse.set((2 * (e.clientX - rect.left)) / rect.width - 1, 1 - (2 * (e.clientY - rect.top)) / rect.height);
-      ray.setFromCamera(mouse, cam);
+      ray.setFromCamera(mouse, sight.camera);
       const friend = flock.current == null ? dogs.hit(ray, j) : null;
       if (friend != null) {
         event("dog", friend);
@@ -212,7 +215,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
         drag = null;
         return;
       }
-      if (!hit && spectacle.touch(cam, ray.ray.direction)) {
+      if (!hit && spectacle.touch(sight.camera, ray.ray.direction)) {
         drag = null;
         return;
       }
@@ -238,7 +241,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     "wheel",
     (e) => {
       if (state.paused) return;
-      j.radius = clamp(j.radius + e.deltaY * 0.004, 2.66, 8.5);
+      if (!state.firstPerson) j.radius = clamp(j.radius + e.deltaY * 0.004, 2.66, 8.5);
       e.preventDefault();
     },
     { passive: false },
@@ -269,7 +272,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     const [x, z] = j.pos,
       high = ground(x, z);
     const ride = !!j.ride;
-    const follow = 1 - Math.exp(-dt * 17);
+    const follow = 1 - Math.exp(-dt * (state.firstPerson && flock.ready && !drag ? 6 : 17));
     yaw += turn(yaw, j.yaw) * follow;
     pitch = mix(pitch, j.pitch, follow);
     eye = mix(eye, high, 1 - Math.exp(-dt * 19));
@@ -350,6 +353,8 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     prev = now;
     elapsed += dt;
     resize();
+    sight.reset();
+    const pov = state.firstPerson && !activity && !photo ? sight : null;
     if (activity?.indoors) {
       valley.visible = peaks.visible = player.group.visible = false;
       hearth.room.visible = true;
@@ -368,12 +373,13 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       rig.sun.shadow.needsUpdate = true;
     }
     if (course) {
-      const speed = course.update(dt, elapsed, keys, state.still);
-      peaks.position.set(cam.position.x, cam.position.y * 0.28 - 11, cam.position.z);
-      rig.update(cam, state.light, dt);
-      flurry(elapsed, cam.position, state.flakes && !state.still);
+      const speed = course.update(dt, elapsed, keys, state.still, pov);
+      const p = sight.camera.position;
+      peaks.position.set(p.x, p.y * 0.28 - 11, p.z);
+      rig.update(sight.camera, state.light, dt);
+      flurry(elapsed, sight.camera.position, state.flakes && !state.still);
       audio.frame(state.mute, false, speed * 0.07, false, false, state.volume);
-      renderer.render(scene, cam);
+      renderer.render(scene, sight.camera);
       return;
     }
     const held = (k) => Number(keys.has(k));
@@ -404,8 +410,9 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     flock.update(dt, state.still ? 0 : elapsed, j, state, !match && !activity && !photo && !post.active);
     snowman.show(activity?.meadow ? null : state.snowman);
     watch(state.lit, rig.light, activity?.lit?.());
-    post.frame(cam, dt, elapsed, pose, state.parcels, state.still);
-    if (match) fight.update(dt, cam, player, match);
+    post.frame(cam, dt, elapsed, pose, state.parcels, state.still, pov);
+    if (match) fight.update(dt, cam, player, match, pov, state.still);
+    else if (!post.active) pov?.roam(j, yaw, pitch, y, dt, state.still);
     if (photo) {
       player.group.visible = photo.shown;
       if (photo.shown) {
@@ -436,14 +443,14 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       player.group.visible = false;
       activity.frame(dt, elapsed);
     }
-    const solar = rig.update(cam, state.light, dt);
-    land.update(state.still ? 0 : elapsed, rig.light, cam, state.low);
-    boughs.frame(dt, state);
-    const afterglow = spectacle.frame(cam, dt, solar.weights[0], state, canvas.height);
+    const solar = rig.update(sight.camera, state.light, dt);
+    land.update(state.still ? 0 : elapsed, rig.light, sight.camera, state.low);
+    boughs.frame(dt, state, pov);
+    const afterglow = spectacle.frame(sight.camera, dt, solar.weights[0], state, canvas.height);
     if (afterglow) rig.reflect(afterglow);
-    flurry(elapsed, cam.position, state.flakes && !state.still);
+    flurry(elapsed, sight.camera.position, state.flakes && !state.still);
     audio.frame(state.mute, false, j.moving, ride, onBridge(x, z), state.volume);
-    renderer.render(scene, cam);
+    renderer.render(scene, sight.camera);
     updateStatus(solar, frame === 0);
     frame++;
   }
@@ -577,13 +584,14 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       match = callback;
     },
     throwBall(point) {
-      fight.shoot(cam, point);
+      fight.shoot(sight.camera, point);
     },
     dodge() {
       fight.dodge();
     },
     set(patch) {
-      if (patch.paused) {
+      if (patch.firstPerson === false && state.firstPerson) j.pitch = Math.max(-0.55, j.pitch);
+      if (patch.paused && !state.paused) {
         reset();
         boughs.clear();
       }
@@ -647,7 +655,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       audio.cue(name);
     },
     shot() {
-      renderer.render(scene, cam);
+      renderer.render(scene, sight.camera);
       return canvas.toDataURL("image/jpeg", 0.91);
     },
     status() {

@@ -1,5 +1,38 @@
-import { useRef, useState } from "react";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eye, UserRound, X } from "lucide-react";
+
+// Only live views mount this control. V cannot change the lens while
+// composing a photo, handing off a gift or operating a close-up tool.
+export function ViewSwitch({ first, toggle, tr }) {
+  useEffect(() => {
+    function shortcut(e) {
+      if (e.code !== "KeyV" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+      e.preventDefault();
+      toggle();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [toggle]);
+  const Icon = first ? UserRound : Eye;
+  const label = tr(first ? "切换到第三视角|Switch to third person" : "切换到第一视角|Switch to first person");
+  return (
+    <button
+      className="hem-perspective"
+      aria-label={label}
+      title={label + " (V)"}
+      aria-keyshortcuts="V"
+      onClick={(e) => {
+        if (e.detail) e.currentTarget.blur();
+        toggle();
+      }}
+    >
+      <Icon size={17} />
+      {tr(first ? "第三视角|3rd person" : "第一视角|1st person")}
+      <kbd>V</kbd>
+    </button>
+  );
+}
 
 export function Panel({ title, close, tr, children, tag, kind = "" }) {
   return (

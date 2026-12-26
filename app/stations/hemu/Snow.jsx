@@ -3,7 +3,7 @@ import { ArrowLeft, Crosshair, Shield } from "lucide-react";
 import Hands from "./Hands.jsx";
 import { meadow } from "./meadow.mjs";
 
-function Fight({ api, tr, book, save, back, close }) {
+function Fight({ api, tr, book, save, back, close, viewSwitch }) {
   const [match, set] = useState({ score: [0, 0] });
   const [round, next] = useState(1);
   const finished = useRef(false);
@@ -86,6 +86,7 @@ function Fight({ api, tr, book, save, back, close }) {
           {tr("你|You")} {you}　·　{rival} {tr("多多|Duoduo")}
         </b>
       </div>
+      {viewSwitch}
       <div className={"hem-next" + (match.incoming ? " hem-danger" : "")}>{tr(message)}</div>
       <div className="hem-ski-pad">
         <button onClick={() => api.current.dodge()}>

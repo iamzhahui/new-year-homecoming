@@ -215,6 +215,7 @@ export function snowFight(root, kit, audio) {
   root.add(field);
   const snow = new T.MeshLambertMaterial({ color: 0xffffff });
   const balls = Array.from({ length: 2 }, () => meshIn(field, new T.SphereGeometry(0.172, 12, 10), snow));
+  const release = new T.Vector3();
   const barrier = meshIn(field, new T.SphereGeometry(1, 18, 14), snow, 14.85, 0.08, 29);
   barrier.scale.set(0.44, 0.741, 0.93);
   const ray = new T.Raycaster(),
@@ -244,8 +245,8 @@ export function snowFight(root, kit, audio) {
     for (const b of balls) b.visible = false;
   }
   const opponent = (t) => 29 + 2.27 * Math.sin(t * 1.12);
-  function toss(side, to) {
-    const from = side ? [22, 1.2, opponent(time)] : [14.1, 1.51, 29];
+  function toss(side, to, fromHand = false) {
+    const from = side ? [22, 1.2, opponent(time)] : fromHand ? balls[0].position.toArray() : [14.1, 1.51, 29];
     shots.push({ side, to, from, born: time, duration: side ? 0.96 : 0.48 });
     audio.cue("throw");
   }
@@ -260,13 +261,13 @@ export function snowFight(root, kit, audio) {
       z = clamp(p.z, 24, 34);
       y = clamp(p.y, 0.12, 3);
     }
-    toss(0, [22, y, z]);
+    toss(0, [22, y, z], balls[0].visible);
     playerUntil = time + 0.62;
   }
   function dodge() {
     if (duck <= 0) duck = 0.99;
   }
-  function update(dt, cam, player, report) {
+  function update(dt, cam, player, report, pov, still) {
     field.visible = true;
     const ended = Math.max(...score) >= 3;
     if (!ended) time += dt;
@@ -290,6 +291,7 @@ export function snowFight(root, kit, audio) {
     player.group.position.set(14, 0, 29);
     player.group.rotation.y = Math.PI / 2;
     player.group.visible = true;
+    player.horse.visible = false;
     player.body.position.y = duck ? -0.79 : 0;
     player.body.rotation.x = duck ? 0.27 : 0.042;
     const arm = player.body.getObjectByName("ArmR");
@@ -300,6 +302,16 @@ export function snowFight(root, kit, audio) {
       cam.position.set(8.5, 4.35, 29);
       cam.lookAt(22, 0.22, 29);
     }
+    const remaining = Math.max(0, playerUntil - time);
+    balls[0].visible = false;
+    if (!ended && pov) {
+      pov.fight(duck, remaining, still, release);
+      if (!remaining && !duck) {
+        balls[0].scale.setScalar(0.54);
+        balls[0].position.copy(release);
+        balls[0].visible = true;
+      }
+    }
     const incoming = throwAt - time < 1.14 || shots.some((s) => s.side);
     shots = shots.filter(({ side, to, from, born, duration }) => {
       const u = clamp((time - born) / duration, 0, 1),
@@ -309,6 +321,8 @@ export function snowFight(root, kit, audio) {
         mix(from[1], to[1], u) + 4 * u * (1 - u) * (side ? 1.62 : 1.17),
         mix(from[2], to[2], u),
       );
+      // A palm-sized ball at arm's length. Keep distant throws legible.
+      b.scale.setScalar(pov ? 0.54 + 0.46 * clamp((b.position.x - 15) / 2.4, 0, 1) : 1);
       b.visible = u < 1;
       if (u < 1) return true;
       const landed = side ? !duck : Math.abs(z - to[2]) < 0.89 && to[1] < 2.19;

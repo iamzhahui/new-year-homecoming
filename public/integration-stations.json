@@ -18,17 +18,17 @@
     {
       "id": "hemu",
       "mode": "integrated-preview",
-      "commit": "a7142edf33bd215fc27a1f3aa4cdcbb768a618cb"
+      "commit": "f1002254ecc523beccdaea018243db711ca47925"
     },
     {
       "id": "sanya",
       "mode": "integrated-preview",
-      "commit": "80d6a6a7c4855d3762d64ae370888f10a03748a1"
+      "commit": "813b259a3f074cd1666f7b0e29cdb9c230502d56"
     },
     {
       "id": "harbin",
       "mode": "integrated-preview",
-      "commit": "14a5d3fbfdaad5a6d86350d34294ef7ea1043c99"
+      "commit": "fcbf523eb5852199afd4b07affbb47962570aa53"
     },
     {
       "id": "chaoyang",

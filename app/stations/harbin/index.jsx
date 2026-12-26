@@ -8,7 +8,7 @@ import { views } from "./play.mjs";
 import { lighting, times } from "./light.mjs";
 import { text } from "./stops.mjs";
 import { Crystal, Icon } from "./Art.jsx";
-import { Header, Walk, Sheet, Settings, Clock } from "./Controls.jsx";
+import { Header, Walk, Sheet, Clock } from "./Controls.jsx";
 import { Atlas } from "./Atlas.jsx";
 import { Journal } from "./Journal.jsx";
 import { Round } from "./Round.jsx";
@@ -86,6 +86,7 @@ function Park({engine,data,options,update,onClose}) {
         name=r.ram?"ram":"fish";
       } else if(r.id==="frost" && r.mist>=.15) name="frost";
       else if(r.id==="finale" && r.done) name="finale";
+      else if(r.id==="moon" && r.done) name="moon";
       else if(r.id==="gift") name="gift";
       else return;
     }
@@ -96,7 +97,7 @@ function Park({engine,data,options,update,onClose}) {
       remember(name);
       if(r)game.change("photo");
       if(name==="finale")open("book",true);
-      else tell(tr("已收进手账相册|Added to journal"));
+      else if(!r?.returnToPark)tell(tr("已收进手账相册|Added to journal"));
     } catch {
       tell(tr("拍照失败，请再试一次|Try the photo again"));
     }
@@ -105,30 +106,33 @@ function Park({engine,data,options,update,onClose}) {
     if(key==="back")back();
     if(key==="shot")shot();
     if(key==="map")open("map");
+    if(key==="book")open("book");
   });
   useEffect(()=>{
     const ac=new AbortController();
     bind(engine.canvas,game,display,ac.signal,{
-      back:()=>shortcut("back"),shot:()=>shortcut("shot"),map:()=>shortcut("map")
+      back:()=>shortcut("back"),shot:()=>shortcut("shot"),map:()=>shortcut("map"),book:()=>shortcut("book")
     });
     return ()=>ac.abort();
   },[engine,game,display]);
   function play(notes) {
-    if (options.mute || !options.effects) {tell(tr("先在设置里打开音效|Enable effects in settings"));return;}
+    if (options.mute || !options.effects) {tell(tr("当前音效已关闭|Sound effects are off"));return;}
     game.audio.melody(notes);
   }
   return <div className="hb-overlay" lang={en?"en":"zh-CN"} data-still={options.still}>
     <Header {...{s,tr,mode,time,open,shot,back,onClose}}/>
-    {!s ? <Walk {...{data,game,tr,plan,go,open,make}} start={game.begin}/> :
+    {!s ? <Walk {...{data,game,tr,plan,open,make}} start={game.begin}/> :
       <Round key={s.id} {...{s,tr,shot,make,celebrate}} book={data.book} photos={data.photos} doIt={game.change}
         spray={()=>game.begin("frost")} again={()=>game.begin(s.id)} leave={game.leave}
-        next={id=>{game.leave();game.go(id);}} read={()=>open("book",["wheel","finale","frost","fish","gift"].includes(s.id))}/>}
+        read={()=>open("book",["wheel","finale","frost","fish","gift","moon"].includes(s.id))}/>}
+    {!panel && !notice && data.message && <div role="status" className="hb-notice">
+      <Icon name="spark" size={18}/>{tr(data.message.text)}{data.message.gain>0 && <b>+{data.message.gain} XP</b>}
+    </div>}
     {notice && !panel && <div role="status" className="hb-notice"><Icon name="snow" size={16}/>{notice}</div>}
     {panel && <Sheet {...{panel,tr,close}}>
-      {panel==="settings" && <Settings {...{tr,options,set}}/>}
       {panel==="clock" && <Clock {...{tr,mode,set}} time={time.time}/>}
       {panel==="map" && <Atlas {...{tr,data,plan,go,jump}}/>}
-      {panel==="book" && <Journal {...{tr,data,en,make,play,celebrate}} latest={latest} showPhotos={album} canLeave={!s || s.done}/>}
+      {panel==="book" && <Journal {...{tr,data,en,make,play,celebrate}} follow={id=>{close();game.leave();game.follow(id);}} latest={latest} showPhotos={album} canLeave={!s || s.done}/>}
       {notice && <p role="status" className="hb-message">{notice}</p>}
     </Sheet>}
   </div>;

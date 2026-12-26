@@ -3,6 +3,7 @@ import { act, newRound, result, step } from "./play.mjs";
 import { roundCamera } from "./cameras.mjs";
 import { tones } from "./stops.mjs";
 import { loadBook, saveBook, loadPhotos, savePhoto } from "./journal.mjs";
+import { burstAim, nearbySpirit, threadIds, objective, rank, recovered, ready } from "./quest.mjs";
 import { sound } from "./sound.mjs";
 
 export function tour(plan, options, inform) {
@@ -18,20 +19,103 @@ export function tour(plan, options, inform) {
   let destination="", path=[], turnTo=null, motion=0, walkTime=0, wheelAngle=0;
   let book=loadBook(), photos=loadPhotos(), round=null, paused=false, lastUpdate=-1, saved=true;
   let entered=0, lastBell=-1, thisTime=0, lastStop="gate";
+  let focusing="", charge=0, banner=null;
+  let raised=-10, burst=null;
+  let guide=[],guideId="",origin=null;
   const audio=sound(options);
+  function announce(message) {
+    banner={message,until:thisTime+3.7};
+    lastUpdate=-1;
+  }
+  function keep(next,message) {
+    const gain=rank(next).xp-rank(book).xp;
+    book=next;
+    saved=saveBook(book) && saved;
+    if(message || gain)announce({text:message, gain});
+    lastUpdate=-1;
+  }
+  function trackIfPending(id) {
+    if(!threadIds.includes(id) || recovered(book).includes(id) || !book.done.includes("gate"))return false;
+    if(book.track!==id)keep({...book,track:id});
+    return true;
+  }
+  function follow(id) {
+    if(!trackIfPending(id))return;
+    raised=-10;
+    raiseLamp();
+  }
+  function unlight() {focusing="";charge=0;}
+  function focus(id) {
+    if(round || paused || !id || nearbySpirit(book,pos)?.id!==id)return false;
+    stop();
+    release();
+    focusing=id;
+    audio.resume();
+    return true;
+  }
+  function seek(dt) {
+    const spirit=nearbySpirit(book,pos);
+    if(!spirit || spirit.id!==focusing) {unlight();return;}
+    charge=Math.min(1,charge+dt/1.04);
+    if(charge<1)return;
+    const next={...book,found:[...book.found,spirit.id],track:spirit.id};
+    const solved=book.done.includes(spirit.id);
+    unlight();
+    keep(next,solved ? spirit.memory : spirit.name);
+    if(!solved)begin(spirit.id,true);
+    audio.hit(4,"rise");
+  }
+  function trail() {
+    const target=objective(book);
+    if(round || !target || target==="gate" || path.length)return [];
+    const goal=plan.stops[target][0];
+    if(distance(pos,goal)<3.8)return [];
+    if(guideId!==target || !origin || distance(pos,origin)>1.2) {
+      origin=[...pos];guideId=target;
+      guide=roads.route(origin,goal);
+    }
+    return guide;
+  }
+  // A tap on the lantern points the way without taking over movement.
+  // Its golden fringe can launch the player's own paper-cut after the quest.
+  function raiseLamp(blessing=false) {
+    if(round || paused || !book.done.includes("gate") || thisTime-raised<.6)return;
+    const id=objective(book);
+    if(!id && burst && thisTime-burst.t<2.8)return;
+    stop();
+    raised=thisTime;
+    audio.hit(book.paper+3,"rise");
+    if(id) {
+      const spirit=nearbySpirit(book,pos);
+      const goal=spirit?.id===id?spirit.at:trail()[0] ?? plan.stops[id][1];
+      if(distance(pos,goal)>.1)turnTo=[bearing(pos,goal),goal.length===2?-.08:
+        Math.atan2(goal[2]-1.77,distance(pos,goal))];
+    } else {
+      turnTo=burstAim(pos,yaw,pitch,plan.stops.tree[1]);
+      const paper=blessing && book.done.includes("waltz")?2:book.paper;
+      burst={t:thisTime,pos:[...pos],yaw:turnTo[0],pitch:turnTo[1],paper};
+    }
+    if(turnTo && options.still){[yaw,pitch]=turnTo;turnTo=null;}
+    lastUpdate=-1;
+  }
   function steer(x,y) { stick[0]=x;stick[1]=y; }
   function stop() { path=[]; destination=""; turnTo=null; }
-  function release() { keys.clear(); stick.fill(0); if (round?.held) round.held.fill(false); }
+  function release() { unlight();keys.clear(); stick.fill(0); if (round?.held) round.held.fill(false); }
   function jump(id) {
     if (!plan.stops[id] || round) return;
     stop();
     release();
+    burst=null;
+    trackIfPending(id);
     pos.splice(0,2,...plan.stops[id][0]);
     [yaw,pitch]=heading(id);
   }
   function go(id) {
     if (!plan.stops[id] || round) return;
+    stop();
     release();
+    burst=null;
+    trackIfPending(id);
     path=roads.route(pos,plan.stops[id][0]);
     destination=path.length?id:"";
   }
@@ -81,12 +165,21 @@ export function tour(plan, options, inform) {
     motion=lerp(motion,dist>.0001?1:0,1-Math.exp(-dt*10));
   }
   function storeResult() {
-    book=result(book,round);
-    saved=saveBook(book) && saved;
+    const next=result(book,round);
+    const recoveredOne=recovered(next).length>recovered(book).length;
+    round.returnToPark=recoveredOne;
+    const message=round.id==="gate" && !book.done.includes("gate") ? "轻点手里的年灯，它会为你指路。|Tap your lantern to point the way." :
+      recoveredOne ? (ready(next)?"三片月光齐了，回主塔拼月！|Take all three shards to the tower!":"月光缀上了你的灯穗。|A moon gem joined your lantern.") : "";
+    keep(next,message);
   }
-  function begin(id) {
+  function begin(id,fromSpirit=false) {
+    if(paused || (id==="moon" && nearSpot(plan,pos)!=="tree"))return null;
+    const next=newRound(id,book,entered++);
+    if(!next)return null;
+    if(!fromSpirit)banner=null;
+    burst=null;
     stop();release();
-    round=newRound(id,book,entered++);
+    round=next;
     motion=0;lastUpdate=-1;
     audio.resume();
     return round;
@@ -123,9 +216,13 @@ export function tour(plan, options, inform) {
   }
   function frame(dt,elapsed,aspect) {
     if (paused) dt=0;
-    if (!round && !paused) walk(dt);
+    if (!round && !paused) {
+      if(!focusing)walk(dt);
+      seek(dt);
+    }
     if (!options.still) wheelAngle+=dt*.039;
     thisTime=elapsed;
+    if(burst && elapsed-burst.t>4.6)burst=null;
     const height=1.77+(!options.still ? .047*motion*Math.sin(walkTime*3.82) : 0);
     const look=[pos[0]+Math.sin(yaw),pos[1]+Math.cos(yaw),height+Math.tan(pitch)];
     const near=nearSpot(plan,pos);
@@ -134,6 +231,7 @@ export function tour(plan, options, inform) {
       step(round,dt);
       if (!was && round.done) storeResult();
       for (const note of round.music.splice(0)) audio.hit(...note);
+      if(round.done && (round.id==="gate" || (round.returnToPark && round.t-round.finish>=1.6)))leave();
     }
     audio.score(elapsed, motion>.27 && !paused, paused || !!round);
     updateLights(near,dt);
@@ -142,7 +240,8 @@ export function tour(plan, options, inform) {
     if (near!==lastStop) {lastStop=near;lastUpdate=-1;}
     if (lastUpdate===-1 || elapsed-lastUpdate>(paused?10:round && !round.done?.055:.126)) {
       inform({now:Date.now(),near,destination,yaw,x:pos[0],y:pos[1],elapsed,path:[...path],
-        round:round ? {...round} : null,book,photos,saved});
+        round:round ? {...round} : null,book,photos,saved,charge,casting:!!burst,
+        message:banner?.until>elapsed?banner.message:null,guide:trail()[0]});
       lastUpdate=elapsed;
     }
     lens=lens ? lerp(lens,effective,1-Math.exp(-dt*5)) : effective;
@@ -186,7 +285,10 @@ export function tour(plan, options, inform) {
     return true;
   }
   return {jump,go,release,frame,options,keys,steer,drag,stop,change,begin,leave,
-    pointAt,photo,audio,get round(){return round;},get book(){return book;},
+    pointAt,photo,audio,focus,unlight,follow,trail,
+    raiseLamp,get burst(){return burst;},get glow(){return clamp((raised+2.5-thisTime)*.8,0,1);},
+    get charge(){return charge;},get spirit(){return nearbySpirit(book,pos);},
+    get round(){return round;},get book(){return book;},
     get photos(){return photos;},get time(){return thisTime;},
     get target(){return path.at(-1);},
     get pathActive(){return path.length>0;},get paused(){return paused;},set paused(value){paused=value;release();lastUpdate=-1;},

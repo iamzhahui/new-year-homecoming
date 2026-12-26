@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { clamp, smooth, TAU } from './atlas.mjs';
+import { bowWave } from './spray.mjs';
+import { clamp, smooth } from './atlas.mjs';
 import { mesh, group } from './props.mjs';
 
 const X = -23,
@@ -130,7 +131,7 @@ export function buildCapsule(art) {
       for (const s of [-1, 1]) art.beam(0x527580, [x + s * 0.94, y, z], [x + s * 1.95, y - 1.17, -16], 0.087);
     }
   }
-  const end = path.getPointAt(0.84);
+  const end = path.getPointAt(Math.floor(168 * 0.86) / 168);
   for (const side of [-1, 1]) {
     const span = 5 - end.z,
       mid = (end.z + 5) / 2;
@@ -152,7 +153,7 @@ export function buildCapsule(art) {
   return { path, door, floor, lamps, shell, reset };
 }
 
-export function plunge({ world, root, actor, cam, focus, options, audio, shot, start, update }) {
+export function plunge({ world, root, actor, cam, focus, options, audio, start, update }) {
   const { path, door, floor, lamps, shell, reset } = world.set.capsule;
   reset();
   const steady = options.steady,
@@ -163,28 +164,16 @@ export function plunge({ world, root, actor, cam, focus, options, audio, shot, s
   const braking = (2 * (length - free)) / speed,
     total = fallTime + braking;
   let elapsed = null,
-    picture,
+    pressedAt,
     last = '',
     tilt = 0.57,
     yaw = 0,
     progress = 0;
-  const spray = new T.InstancedMesh(
-    new T.SphereGeometry(0.046, 6, 5),
-    new T.MeshPhongMaterial({
-      color: 0xc7faff,
-      transparent: true,
-      opacity: 0.69,
-      depthWrite: false,
-      shininess: 125,
-    }),
-    140
-  );
-  root.add(spray);
-  spray.frustumCulled = false;
-  const particle = new T.Object3D();
+  const spray = bowWave(root, world.art.low);
+  let impact;
   const initial = cam.fov;
   const publish = (stage, status, action) => {
-    const key = stage + status + Math.floor(progress * 80) + !!picture;
+    const key = stage + status + Math.floor(progress * 80) + (pressedAt != null);
     if (key === last) return;
     last = key;
     update({
@@ -194,31 +183,31 @@ export function plunge({ world, root, actor, cam, focus, options, audio, shot, s
       progress,
       status,
       action,
+      lit: stage === 'splash' && !!action,
       hint:
         stage === 'ready'
           ? '站在脚印上，拖动环顾塔下|Look around from the platform'
           : stage === 'count'
             ? '抱臂站稳 · 等待活门收回|Fold arms and brace'
             : stage === 'splash'
-              ? '出水时抓拍浪花|Catch the splash'
+              ? '迎着水花压浪 · 空格|Brace into the spray · Space'
               : '放手一搏 · 直降|Trapdoor plunge',
     });
   };
   actor.shade.visible = false;
   actor.head.visible = !!steady;
   publish('ready', '透明发射舱 · 24 米|Launch capsule · 24 m', '准备开舱|Arm hatch');
-  function snap() {
-    if (!picture) {
-      picture = shot();
-      audio.cue('snap');
-    }
+  function brace() {
+    if (pressedAt != null || impact == null || elapsed - 0.085 - impact > 1.17) return;
+    pressedAt = elapsed - 0.085;
+    audio.cue('hit');
   }
   return {
     action() {
       if (elapsed === null) {
         elapsed = -3.8;
         audio.cue('lock');
-      } else if (progress > 0.83) snap();
+      } else if (progress >= 0.83) brace();
     },
     look(dx, dy) {
       if (elapsed === null && !steady) {
@@ -253,7 +242,17 @@ export function plunge({ world, root, actor, cam, focus, options, audio, shot, s
       const angle = Math.atan2(Math.max(0, axis.z), -axis.y) * smooth(0.12, 0.34, time);
       actor.body.position.copy(foot);
       actor.body.rotation.set(-angle, 0, 0);
-      actor.pose(t, 0, 'brace');
+      if (progress > 0.818 && impact == null) {
+        impact = time;
+        audio.cue('splash');
+      }
+      const age = impact == null ? 0 : time - impact;
+      if (options.assist && age > 0.34) brace();
+      const push =
+        pressedAt == null
+          ? 0
+          : smooth(0, 0.18, time - pressedAt) * (1 - smooth(0.41, 0.89, time - pressedAt));
+      actor.pose(t, 0, 'brace', push);
       focus.copy(foot);
       if (steady) {
         shell.visible = false;
@@ -262,6 +261,7 @@ export function plunge({ world, root, actor, cam, focus, options, audio, shot, s
       } else {
         const down = smooth(-2.9, -0.52, e);
         cam.position.copy(foot).add(v(0, 1.42, 0.515).applyAxisAngle(v(1, 0, 0), -angle));
+        cam.position.y += 0.077 * push;
         const pitch =
           (tilt * (1 - down) + 1.46 * down) * (1 - smooth(1.34, 2.61, time)) +
           0.015 * smooth(1.34, 2.61, time);
@@ -288,40 +288,26 @@ export function plunge({ world, root, actor, cam, focus, options, audio, shot, s
       else
         publish(
           'splash',
-          picture ? '已定格|Captured' : '浪花来了！|Splash!',
-          picture ? null : '抓拍|Capture'
+          pressedAt != null
+            ? '破浪成功！|Clean runout!'
+            : age < 1.17
+              ? '浪花来了！|Splash!'
+              : '滑入缓冲池|Gliding to a stop',
+          pressedAt != null || age >= 1.17 ? null : '压浪|Brace'
         );
-      spray.visible = progress > 0.82;
-      if (spray.visible) {
-        if (prev >= 0 && !this.splashed) {
-          audio.cue('splash');
-          this.splashed = true;
-        }
-        for (let i = 0; i < spray.count; i++) {
-          const u = (t * (1.32 + 0.24 * Math.cos(i)) + i * 0.618) % 1;
-          const scatter = Math.cos(i * 13.61);
-          particle.position.set(
-            X + (i % 2 ? -1 : 1) * (0.15 + 0.47 * u + 0.19 * scatter),
-            0.69 + Math.sin(Math.PI * u) * (1 + 0.55 * Math.cos(i * TAU * 0.38)),
-            foot.z + 0.31 + u * 0.92 + 0.35 * scatter
-          );
-          particle.scale.set(0.31 + u * 0.46, 0.49 + Math.abs(1 - 2 * u), 0.32 + u * 0.34);
-          particle.rotation.z = (i % 2 ? -1 : 1) * (u - 0.5);
-          particle.updateMatrix();
-          spray.setMatrixAt(i, particle.matrix);
-        }
-        spray.instanceMatrix.needsUpdate = true;
+      if (impact != null) {
+        const force = smooth(0, 0.21, age) * (1 - smooth(0.56, 1.74, age));
+        spray(age, force * (0.92 + 0.12 * Math.sin(age * 8) + 0.21 * push), X, 0.557, foot.z + 0.17, 0, push);
       }
-      if (options.assist && progress > 0.91) snap();
       if (time > total + 1.54)
         this.result = {
-          title: '落水一瞬|A perfect splash',
+          title: '放手一搏|Trapdoor plunge',
           earned: true,
-          photo: picture,
-          score: picture ? 1 : 0,
-          detail: picture
-            ? '抓到落水浪花了！|You caught the splash!'
-            : '直降成功，下次试试出水抓拍。|Try capturing the splash next time.',
+          score: pressedAt != null ? 1 : 0,
+          detail:
+            pressedAt != null
+              ? '迎浪收身，稳稳滑进水池！|You cut through the spray!'
+              : '直降成功！再来一次，试试压浪。|Try bracing as the spray rises.',
         };
     },
   };

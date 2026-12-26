@@ -1,3 +1,4 @@
+import { printArt } from "./prints.mjs";
 import { wishes } from "./journal.mjs";
 
 // A locally rendered print of the actual park frame. The festival photo
@@ -38,8 +39,6 @@ export function postcard(photo,round,tr) {
   ctx.fillRect(-44,-44,88,88);
   ctx.strokeStyle="#ffdf9e";
   ctx.strokeRect(-39,-39,78,78);
-  ctx.font="700 62px "+type;
-  ctx.fillStyle="#fff2cb";
-  ctx.fillText(["鱼","羊","福"][round.cut],0,21);
+  ctx.drawImage(printArt(round.cut),-44,-44,88,88);
   return out.toDataURL("image/jpeg",.94);
 }

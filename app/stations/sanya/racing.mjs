@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { clamp } from './atlas.mjs';
+import { bowWave } from './spray.mjs';
+import { clamp, smooth } from './atlas.mjs';
 import { mesh } from './props.mjs';
 import { traveler } from './people.mjs';
 
@@ -116,14 +117,7 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
   );
   const motion = new T.Vector3(),
     aim = new T.Vector3();
-  const spray = new T.InstancedMesh(
-    new T.SphereGeometry(0.07, 5, 4),
-    new T.MeshBasicMaterial({ color: 0xe2fffa }),
-    52
-  );
-  root.add(spray);
-  spray.frustumCulled = false;
-  const sprite = new T.Object3D();
+  const spray = paths.map((_, i) => bowWave(root, true, 120 + i));
   const burst = [-2, -2];
   let last = '',
     elapsed = 0,
@@ -155,7 +149,9 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
       progress: a.progress,
       hint: duo
         ? '同屏竞速 · 到光圈时各按各的|Race together. Tap your own ring.'
-        : '过金线时加速，和阿健比一趟|Boost at gold rings to beat Jian',
+        : '过金环按空格或点加速|Space or tap to boost at gold rings',
+      shortcut: duo ? null : '空格|Space',
+      lit: !duo && a.lit,
       pair: pair?.buttons('加速|Boost', a.lit, b.lit),
       action: duo ? null : '加速|Boost',
     });
@@ -201,7 +197,15 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
     dispose() {
       world.set.coverLanes(true);
     },
-    key: pair?.key,
+    key(code, repeat) {
+      if (pair) return pair.key(code, repeat);
+      if (!['Space', 'ShiftLeft', 'ShiftRight'].includes(code)) return false;
+      if (!repeat) {
+        tap(0);
+        publish();
+      }
+      return true;
+    },
     action(side) {
       if (pair) pair.tap(side);
       else tap(0);
@@ -213,7 +217,7 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
         a.step(dt, assist ? 'coach' : null);
         b.step(dt, pair ? null : 'rival');
       }
-      let n = 0;
+
       riders.forEach(({ body, pose }, i) => {
         const lane = racers[i],
           path = paths[i];
@@ -225,22 +229,18 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
         targets[i].forEach((ring, k) => {
           ring.visible = !lane.passed(k);
         });
-        const big = elapsed - burst[i] < 0.61 || p > 0.91;
-        if (p <= 0) return;
-        for (let j = 0; j < 26; j++) {
-          const k = (t * 2 + j * 0.422) % 1;
-          sprite.position.copy(body.position);
-          sprite.position.x += (j % 2 ? 1 : -1) * (0.39 + k * 0.37);
-          sprite.position.y += 0.346 + Math.sin(k * Math.PI) * (big ? 0.976 : 0.288);
-          sprite.position.z -= k * (big ? 1.22 : 0.94);
-          sprite.scale.setScalar((1 - k) * (big ? 1.42 : 0.67));
-          sprite.updateMatrix();
-          spray.setMatrixAt(n++, sprite.matrix);
-        }
+        const surge = 1 - smooth(0.12, 0.67, elapsed - burst[i]);
+        const end = smooth(0.86, 0.98, p) * (1 - smooth(0, 1.2, elapsed - (lane.finish ?? elapsed)));
+        const force = smooth(0, 0.06, p) * (0.09 + surge * 0.43 + end * 0.69);
+        spray[i](
+          elapsed,
+          force,
+          body.position.x,
+          body.position.y + 0.36,
+          body.position.z,
+          Math.atan2(-tangent.y, tangent.z)
+        );
       });
-      spray.count = n;
-      spray.instanceMatrix.needsUpdate = true;
-      spray.visible = n > 0;
       motion.copy(riders[0].body.position).lerp(riders[1].body.position, 0.5);
       focus.copy(motion);
       const gap = Math.abs(a.progress - b.progress);

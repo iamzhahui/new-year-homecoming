@@ -1,4 +1,5 @@
 import * as T from "three";
+import { printArt } from "./prints.mjs";
 
 // Fixed sites beyond the promenades. Each trio fires in a rolling sequence.
 const sites=[
@@ -44,7 +45,7 @@ export function nightSky(scene) {
     return [r*Math.cos(a),y,r*Math.sin(a)];
   });
   return (phase,time,options,round,height)=>{
-    stars.visible=phase===4 && !options.still && !["finale","stage","house","gift"].includes(round);
+    stars.visible=phase===4 && !options.still && !["finale","stage","house","gift","moon"].includes(round);
     if(!stars.visible)return;
     stars.material.uniforms.pixels.value=height*.87;
     let n=0;
@@ -74,5 +75,88 @@ export function nightSky(scene) {
     }
     geometry.setDrawRange(0,n);
     pos.needsUpdate=ink.needsUpdate=true;
+  };
+}
+
+// Sample the very same cutout the player stuck onto the lamp. Dark ink becomes
+// negative space. Each ember has an outward velocity, drag and a falling tail.
+export function paperFirework(scene) {
+  const n=60, distance=35;
+  const geo=new T.BufferGeometry();
+  const pos=new T.BufferAttribute(new Float32Array(n*n*3),3);
+  const dye=new T.BufferAttribute(new Float32Array(n*n*3),3);
+  geo.setAttribute("position",pos);
+  geo.setAttribute("color",dye);
+  const params={age:{value:0},pixels:{value:1}};
+  const group=new T.Points(geo,new T.ShaderMaterial({
+    uniforms:params,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float age, pixels;
+      varying vec3 tint;
+      varying float opacity;
+      void main(){
+        float t=max(0.,age);
+        float seed=fract(31.47*position.z);
+        float drag=1.-exp(-3.7*t);
+        float drift=max(0.,t-1.55);
+        vec3 p=vec3(position.xy*drag,position.z*.012*t);
+        p.y-=.038*t*t+.06*drift*drift*seed;
+        p.x+=drift*drift*.032*position.z;
+        float fade=(1.-smoothstep(2.+.54*seed,3.66,t))*(.82+.18*sin(t*9.+position.z*56.));
+        opacity=1.-smoothstep(2.6,3.66,t);
+        tint=color*fade;
+        if(age<0.){
+          p=vec3(position.x*.01,age*.97-.31*seed,0.);
+          tint=vec3(1.,.68,.18)*.47*(1.-seed);
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=max(2.6,pixels*(.92+.19*seed));
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      varying float opacity;
+      void main(){
+        float d=length(gl_PointCoord-.5)*2.;
+        gl_FragColor=vec4(tint,opacity*max(0.,1.-d)*(.44+1.7*exp(-7.*d*d)));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  group.visible=false;group.frustumCulled=false;
+  scene.add(group);
+  let current, count=0;
+  function pattern(index) {
+    const c=document.createElement("canvas");
+    c.width=c.height=n;
+    const g=c.getContext("2d");
+    g.drawImage(printArt(index),0,0,n,n);
+    const samples=g.getImageData(0,0,n,n).data;
+    const tint=new T.Color();
+    count=0;
+    for(let i=0;i<n*n;i++) {
+      const j=i*4;
+      if(samples[j+3]<90 || Math.max(samples[j],samples[j+1])<108)continue;
+      const seed=Math.sin(i*286.39);
+      pos.setXYZ(count,((i%n)+.5+.14*seed)/n-.5,.5-(Math.floor(i/n)+.5)/n,seed);
+      tint.setRGB(samples[j]/255,samples[j+1]/255,samples[j+2]/255,T.SRGBColorSpace);
+      dye.setXYZ(count++,tint.r,tint.g,tint.b);
+    }
+    pos.needsUpdate=dye.needsUpdate=true;
+    current=index;
+  }
+  return (shell,time,still,camera,height,day)=>{
+    group.visible=!!shell;
+    if(!shell)return;
+    group.material.blending=day>.25?T.NormalBlending:T.AdditiveBlending;
+    if(shell.paper!==current)pattern(shell.paper);
+    const {pos:[x,y],yaw,pitch}=shell;
+    const size=.57*Math.min(1,camera.aspect);
+    const span=2*distance*Math.tan(camera.fov*Math.PI/360)*size;
+    const age=still?1.08:time-shell.t-.81;
+    group.rotation.set(pitch,-yaw,0,"YXZ");
+    group.position.set(x,1.8,-y).add(new T.Vector3(0,span*.05,-distance).applyQuaternion(group.quaternion));
+    group.scale.setScalar(span);
+    geo.setDrawRange(0,age<0?96:count);
+    params.age.value=age;
+    params.pixels.value=height*size/n*1.92;
   };
 }

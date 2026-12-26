@@ -17,6 +17,18 @@ export function sculpt(parent, material) {
     parts.push(g);
   }
   return {
+    lathe(c, profile, segments = 36) {
+      piece(
+        new T.LatheGeometry(
+          profile.map(([x, y]) => new T.Vector2(x, y)),
+          segments
+        ),
+        c,
+        0,
+        0,
+        0
+      );
+    },
     box(c, x, y, z, w, h, d, rx, ry, rz) {
       piece(new T.BoxGeometry(w, h, d), c, x, y, z, rx, ry, rz);
     },
@@ -37,7 +49,7 @@ export function sculpt(parent, material) {
     },
   };
 }
-export function traveler(parent, art, style = 0) {
+export function traveler(parent, art, style = 0, dining = false) {
   const body = group(parent);
   const root = group(body);
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
@@ -182,15 +194,25 @@ export function traveler(parent, art, style = 0) {
     sleeve.oval(shirt, 0, -0.117, 0, 0.097, 0.165, 0.105);
     sleeve.roll(gold, 0, -0.23, 0, 0.086, 0.079, 0.042);
     sleeve.oval(skin, 0, -0.316, 0.008, 0.061, 0.128, 0.067);
-    sleeve.oval(skin, 0, -0.406, 0.031, 0.073, 0.081, 0.079);
+    sleeve.oval(skin, 0, -0.399, 0.023, 0.072, 0.061, 0.066);
+    for (let f = 0; f < 4; f++) {
+      const x = s * (0.045 - 0.029 * f);
+      sleeve.oval(skin, x, -0.441 + 0.006 * Math.abs(f - 1), 0.051, 0.018, 0.04, 0.038, -0.46);
+    }
     sleeve.roll(style ? 0x25c6c9 : 0xffcf64, 0, -0.366, 0.02, 0.075, 0.075, 0.034);
     sleeve.oval(skin, -s * 0.061, -0.411, 0.079, 0.037, 0.05, 0.032);
     sleeve.finish();
-    shoe.roll(skin, 0, -0.214, 0, 0.082, 0.07, 0.316);
-    shoe.roll(shorts, 0, -0.09, 0, 0.118, 0.105, 0.214);
-    shoe.oval(white, 0, -0.389, 0.043, 0.101, 0.078, 0.144);
-    shoe.oval(0x214054, 0, -0.433, 0.047, 0.105, 0.034, 0.153);
-    shoe.oval(shirt, 0, -0.365, 0.093, 0.103, 0.04, 0.049);
+    // A diner sits on the stool with knees bent under the table. Keep the
+    // shoes down instead of rotating the whole leg as on a water slide.
+    const knee = dining ? 0.274 : 0;
+    shoe.roll(skin, 0, -0.214, knee, 0.082, 0.07, 0.316);
+    if (dining) {
+      shoe.oval(skin, 0, -0.07, knee, 0.083, 0.086, 0.092);
+      shoe.roll(shorts, 0, -0.027, 0.12, 0.113, 0.102, 0.282, -1.36);
+    } else shoe.roll(shorts, 0, -0.09, 0, 0.118, 0.105, 0.214);
+    shoe.oval(white, 0, -0.389, knee + 0.043, 0.101, 0.078, 0.144);
+    shoe.oval(0x214054, 0, -0.433, knee + 0.047, 0.105, 0.034, 0.153);
+    shoe.oval(shirt, 0, -0.365, knee + 0.093, 0.103, 0.04, 0.049);
     shoe.finish();
   }
   const shade = mesh(body, new T.PlaneGeometry(1.08, 0.84).rotateX(-Math.PI / 2), art.shadow, 0, 0.034, 0);
@@ -215,9 +237,13 @@ export function traveler(parent, art, style = 0) {
         legs[i].rotation.x = -1.41;
         arms[i].rotation.x = mode === 'jet' ? -1.38 : -0.61;
       }
+      if (dining) {
+        arms[i].rotation.set(-1.17 - 0.14 * gesture + 0.035 * wave, -s * (0.06 + gesture * 0.16), s * 0.04);
+        head.rotation.x = 0.056 + (gesture ? 0.12 * Math.sin(time * 5) : wave * 0.025);
+      }
       if (mode === 'brace') {
-        arms[i].rotation.set(-1.52 + s * 0.16, 0, -s * 0.86);
-        legs[i].rotation.z = 0;
+        arms[i].rotation.set(-1.52 + s * 0.16 - 0.39 * gesture, 0, -s * (0.86 + 0.23 * gesture));
+        legs[i].rotation.set(-0.18 * gesture, 0, s * 0.012);
       }
       if (mode === 'balance') {
         arms[i].rotation.z = s * (1.23 + gesture * 0.23 * s);
@@ -228,14 +254,59 @@ export function traveler(parent, art, style = 0) {
   return { body, root, head, pose, shade };
 }
 
+// View from an occupied lounger. This body lives on the chair rather than
+// following the camera, so the feet stay in place when the player looks around.
+export function reclinedLegs(parent) {
+  const body = group(parent);
+  body.name = 'lounger-legs';
+  const cloth = 0x253b55,
+    skin = 0xe9a773,
+    white = 0xfff2d3;
+  const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 16 });
+  const legs = sculpt(body, mat);
+  const feet = [];
+  for (const s of [-1, 1]) {
+    const x = 0.13 * s;
+    legs.oval(cloth, x, 0.561, -0.137, 0.121, 0.134, 0.398, -0.05);
+    legs.roll(skin, x, 0.572, 0.377, 0.103, 0.067, 0.48, -Math.PI / 2 - 0.084);
+    legs.oval(skin, x, 0.596, 0.181, 0.105, 0.105, 0.15, -0.07);
+    legs.roll(cloth, x, 0.577, 0.085, 0.12, 0.121, 0.143, Math.PI / 2);
+    legs.roll(0xf2b84d, x, 0.58, 0.152, 0.12, 0.121, 0.016, Math.PI / 2);
+    const foot = group(body, x, 0.556, 0.602);
+    const shoe = sculpt(foot, mat);
+    shoe.oval(white, 0, 0.074, 0.035, 0.105, 0.164, 0.088);
+    shoe.oval(0x122c41, 0, 0.075, 0.101, 0.106, 0.171, 0.034);
+    shoe.oval(0xe04d27, 0, 0.086, -0.015, 0.106, 0.056, 0.049);
+    shoe.oval(0xffc85f, 0, 0.134, -0.023, 0.1, 0.01, 0.028);
+    shoe.oval(white, 0, 0.181, 0.009, 0.082, 0.066, 0.064);
+    shoe.finish().castShadow = false;
+    foot.rotation.z = -s * 0.114;
+    feet.push(foot);
+  }
+  legs.finish().castShadow = false;
+  body.visible = false;
+  return {
+    place(seat) {
+      body.visible = !!seat;
+      if (!seat) return;
+      body.position.set(seat.x, seat.y, seat.z);
+      body.scale.setScalar(seat.size);
+      body.rotation.y = Math.atan2(seat.dx, seat.dz);
+    },
+    relax(t) {
+      feet.forEach((foot, i) => (foot.rotation.x = 0.215 + 0.043 * Math.sin(t * 1.92 + i * 2.1)));
+    },
+  };
+}
+
 export function hosts(art) {
   const actors = [];
   for (const [i, p] of STOPS.entries()) {
     if (REGIONS[p.region].scene !== art.scene) continue;
-    const offset = { pier: 0.43, drop: -1.24, race: 1.19 };
+    const offset = { pier: 0.43, drop: -1.24, race: 1.19, supper: -0.43 };
     const angle = p.yaw + (offset[p.id] ?? (i % 2 ? 0.82 : -0.82));
-    const x = p.x + Math.sin(angle) * 1.63,
-      z = p.z - Math.cos(angle) * 1.63;
+    const x = p.id === 'supper' ? 5.87 : p.x + Math.sin(angle) * 1.63,
+      z = p.id === 'supper' ? -16.98 : p.z - Math.cos(angle) * 1.63;
     const style = { pier: 1, reef: 3, cooler: 4, paper: 4, rock: 2 }[p.id] || (i % 5) + 1;
     const actor = traveler(art.root, art, style);
     actor.body.position.set(x, art.height(x, z), z);

@@ -7,7 +7,7 @@ import { lighting } from "./light.mjs";
 const skyShader = `
   varying vec3 ray;
   uniform vec3 top, edge, sun, sunInk;
-  uniform float day, dusk, clockTime;
+  uniform float day, dusk, clockTime, reunion;
   float hash(vec2 p) {
     vec3 n=fract(p.xyx*vec3(.1031,.103,.0973));
     n+=dot(n,n.yzx+33.33);
@@ -31,12 +31,27 @@ const skyShader = `
     c=mix(c,mix(vec3(.95,.95,.97),vec3(1.,.49,.39),dusk),cloud*(.035+day*.28+dusk*.17));
     c+=sunInk*(.22+day*.31)*pow(forwardLight,13.);
     c+=sunInk*.28*pow(forwardLight,190.);
-    c+=sunInk*(1.-smoothstep(.013,.017,sunDist))*1.16;
+    // The blue fill lights the snow, but the lunar surface reflects warm light.
+    float night=max(reunion,1.-smoothstep(.04,.4,day+dusk));
+    c+=sunInk*(1.-smoothstep(.013,.017,sunDist))*1.16*(1.-night);
     vec2 stars=d.xz/(1.+d.y)*365.;
     float lum=hash(floor(stars));
     float dotLight=1.-smoothstep(.09,.37,length(fract(stars)-.5));
     c+=.83*step(.988,lum)*dotLight*(.63+.37*sin(clockTime*1.05+lum*1824.))*
       smoothstep(.1,.34,up)*(1.-day);
+    if(night>0. && sunDist<.26){
+      float radius=mix(.027,.069,reunion);
+      float r=sunDist/radius;
+      c+=night*(1.-smoothstep(.135,.26,sunDist))*vec3(.94,.75,.43)*(.24*exp(-r*.9)+.15*exp(-abs(r-1.)*3.));
+      if(r<1.07){
+        vec3 east=normalize(cross(vec3(0.,1.,0.),sun));
+        vec2 uv=vec2(dot(d,east),dot(d,cross(sun,east)))/radius;
+        float plains=.64*noise(uv*2.4+3.)+.36*noise(uv*6.);
+        float shade=.135*smoothstep(.37,.7,plains)+.07*r*r;
+        vec3 moon=mix(vec3(1.,.954,.775),vec3(1.,.768,.454),smoothstep(.48,1.,r))-shade;
+        c=mix(c,moon,night*(1.-smoothstep(.950,1.04,r)));
+      }
+    }
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }
@@ -44,7 +59,7 @@ const skyShader = `
 
 function environment(scene, light) {
   const uniforms = {
-    top:{value:new T.Color()}, edge:{value:new T.Color()}, sun:{value:new T.Vector3()},
+    reunion:{value:0}, top:{value:new T.Color()}, edge:{value:new T.Color()}, sun:{value:new T.Vector3()},
     sunInk:{value:new T.Color()}, day:{value:0}, dusk:{value:0}, clockTime:{value:0}
   };
   const sky = new T.Mesh(new T.SphereGeometry(300,40,20),new T.ShaderMaterial({
@@ -72,7 +87,7 @@ function environment(scene, light) {
   scene.fog = new T.FogExp2(0x97caef,.006);
   const mix = (a,b,c) => new T.Color(a).lerp(new T.Color(b),light.day).lerp(new T.Color(c),light.warm);
   let previousDirection = -500;
-  function paint(camera,t,renderer) {
+  function paint(camera,t,renderer,moon) {
     const {day,warm,angle,sunHeight,altitude} = light;
     sky.position.copy(camera.position);
     const horizon = mix(0x364f89,0xdaedff,0xffbb83);
@@ -84,6 +99,11 @@ function environment(scene, light) {
     uniforms.clockTime.value=t;
     const theta=lerp(.34,altitude*Math.PI/180,Math.min(1,day+warm));
     uniforms.sun.value.set(Math.sin(angle)*Math.cos(theta),Math.sin(theta),-Math.cos(angle)*Math.cos(theta));
+    uniforms.reunion.value=moon?1:0;
+    if(moon){
+      const span=Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect);
+      uniforms.sun.value.set(0,.36*.79*span,-1).normalize().applyQuaternion(camera.quaternion);
+    }
     uniforms.sunInk.value.copy(mix(0x4f69ae,0xffffdf,0xff9246));
     scene.fog.color.copy(horizon).lerp(zenith,.19);
     scene.fog.density=.0059+.0017*(1-day);
@@ -277,17 +297,17 @@ export function winter(scene,plan) {
   const city=firsAndSkyline(scene,plan);
   const skyEffects=air(scene,plan);
   let mode=-1, nextUpdate=0, target=current;
-  function draw(camera, renderer, now, t, dt, options, show) {
-    const lightingMode=show?4:options.mode;
+  function draw(camera, renderer, now, t, dt, options, show, moon) {
+    const lightingMode=show || moon?4:options.mode;
     if (mode!==lightingMode || now>=nextUpdate || now<nextUpdate-30000) {
       mode=lightingMode;
       target=lighting(now,mode);
       nextUpdate=now+10000;
     }
-    const s=options.still || show ? 1 : 1-Math.exp(-dt*3.2);
+    const s=options.still || show || moon ? 1 : 1-Math.exp(-dt*3.2);
     for (const key of ["day","warm","sunHeight","altitude","light"]) current[key]=lerp(current[key],target[key],s);
     current.angle+=s*turn(current.angle,target.angle);
-    const horizon=env.paint(camera,options.still?0:t,renderer);
+    const horizon=env.paint(camera,options.still?0:t,renderer,moon);
     city(current.day);
     skyEffects(camera,renderer,t,current.day,options);
     return {day:current.day,warm:current.warm,horizon,time:target.time,phase:target.phase};

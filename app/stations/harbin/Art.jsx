@@ -1,11 +1,13 @@
-import { BookOpen, Camera, Map, Settings2, Moon, Sun, Sunrise, Sunset, X, ChevronLeft, ChevronRight,
+import { useCallback } from "react";
+import { printArt } from "./prints.mjs";
+import { BookOpen, Camera, Map, Moon, Sun, Sunrise, Sunset, X, ChevronLeft, ChevronRight,
   Footprints, LocateFixed, ArrowUpRight, Navigation, Snowflake, Check, Volume2, VolumeX,
   TimerReset, CircleHelp, ArrowLeft, ArrowRight, Pause, Play, Download, Gift, Users, Sparkles, RotateCcw,
   Drum, Eye, Wind, Flame, Bell, Waves, MountainSnow, TreePine, FerrisWheel, Fish, ThermometerSnowflake,
   Hand, Music, Aperture, MousePointer2, House, CircleDot, Flag, Image as Picture } from "lucide-react";
 
 const library={
-  book:BookOpen,map:Map,camera:Camera,settings:Settings2,moon:Moon,sun:Sun,dawn:Sunrise,dusk:Sunset,
+  book:BookOpen,map:Map,camera:Camera,moon:Moon,sun:Sun,dawn:Sunrise,dusk:Sunset,
   close:X,left:ChevronLeft,right:ChevronRight,walk:Footprints,here:LocateFixed,fly:ArrowUpRight,
   direction:Navigation,snow:Snowflake,check:Check,audio:Volume2,mute:VolumeX,time:TimerReset,
   help:CircleHelp,back:ArrowLeft,next:ArrowRight,pause:Pause,play:Play,save:Download,gift:Gift,
@@ -17,6 +19,16 @@ const library={
 export function Icon({name,size=19,...props}) {
   const Drawing=library[name]||Snowflake;
   return <Drawing aria-hidden="true" size={size} strokeWidth={1.8} {...props}/>;
+}
+
+export function Print({index}) {
+  const draw=useCallback(canvas=>{
+    if(!canvas)return;
+    const ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,256,256);
+    ctx.drawImage(printArt(index),0,0,256,256);
+  },[index]);
+  return <canvas className="hb-print-art" ref={draw} width="256" height="256" aria-hidden="true"/>;
 }
 
 export function Crystal({lit=[0,1,2],className=""}) {

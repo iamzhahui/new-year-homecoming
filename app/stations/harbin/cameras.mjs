@@ -16,6 +16,7 @@ export function roundCamera(s,plan,aspect,still) {
       const p=still ? Number(walk>.65) : walk;
       return f([54-19*p,0,1.74],[3,4.5,8.75],slim?78:62);
     }
+    case "moon":return f([46,0,8],[4,7,25],slim?75:59);
     case "finale":{
       const p=still || s.done ? 1 : s.stage==="choose"?0:smooth(clamp(s.t/11.5,0,1));
       const eye=between([52,0,3],[55,13,22],p);
@@ -60,7 +61,9 @@ export function roundCamera(s,plan,aspect,still) {
     }
     case "house":
       return f([-68,23.08,2.34],[-68,26.5,1.28],slim?70:52);
-    case "gift":return f([shelf[s.shelf]-.46,22.12,1.91],[shelf[s.shelf],25.91,1.61],slim?58:40);
+    case "gift":
+      if(s.stage==="shelf")return f(slim?[-68,23.4,3.08]:[-68,21.6,2.74],[-68,26.13,1.74],slim?Math.min(136,2*Math.atan(.90/aspect)*180/Math.PI):43);
+      return f([shelf[s.shelf]-.25,22.12,1.91],[shelf[s.shelf],25.91,1.55],slim?59:40);
     case "waltz":
       return f([-74,-15.5,27+15*extra],[-74,-12,0],slim?68:57);
     case "top":
@@ -70,9 +73,9 @@ export function roundCamera(s,plan,aspect,still) {
       return f([-42.6,-38.4+d,.41],[-42.6,-38.4,2.53],slim?68:57);
     }
     case "river":
-      return f([-26,-19-3.1*extra,4.09],[-26,-28,.75],slim?70:46);
+      return f([-26,-19-3.1*extra,5.15],[-26,-28,.75],slim?70:46);
     case "stage":
-      return f([-82,14-5*extra,2.05],[-82,26,3.38],slim?78:56);
+      return f([-82,18.65-3*extra,3.35],[-82,24.55,slim?1.86:2.27],slim?76:52);
     default:return null;
   }
 }

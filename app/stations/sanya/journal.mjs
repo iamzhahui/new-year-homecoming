@@ -34,6 +34,7 @@ const initial = () => ({
   photos: [],
   card: null,
   dessert: [],
+  reef: [0, 0, 0],
   cut: [],
   tune: [],
   best: {},
@@ -86,6 +87,8 @@ export function readJournal(storage) {
       )
         raw.ghost[k] = trail;
     }
+    if (Array.isArray(b.reef))
+      raw.reef = [6, 3, 1].map((max, i) => (Number.isInteger(b.reef[i]) ? clamp(b.reef[i], 0, max) : 0));
     if (Array.isArray(b.fish)) raw.fish = Object.keys(fish).filter((k) => b.fish.includes(k));
     for (const k of raw.fish)
       if (/^data:image\/jpeg;base64,/.test(b.portraits?.[k])) raw.portraits[k] = b.portraits[k];
@@ -135,6 +138,7 @@ export function record(old, result, when = Date.now()) {
     next.portraits = { ...old.portraits, ...result.photos };
     if (found.includes('shark') && photo) next.portraits.shark = photo;
   }
+  if (result.reef) next.reef = old.reef.map((n, i) => Math.max(n, result.reef[i]));
   if (cut) next.cut = cut;
   if (tune) next.tune = tune;
   if (result.dessert) next.dessert = result.dessert;

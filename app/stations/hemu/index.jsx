@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import TrailMap, { Atlas } from "./TrailMap.jsx";
-import { Joystick, Panel, Peak } from "./Controls.jsx";
+import { Joystick, Panel, Peak, ViewSwitch } from "./Controls.jsx";
 import { start } from "./engine.mjs";
 import { byId, distance, homeStops, spawn } from "./valley.mjs";
 import { lights } from "./solar.mjs";
@@ -50,7 +50,7 @@ const cn = (s) => s.split("|")[0];
 const en = (s) => s.split("|")[1] || cn(s);
 
 function preference(mute, low, still) {
-  return { light: "live", mute, volume: 0.52, low, still, flakes: true, fireworks: true };
+  return { light: "live", mute, volume: 0.52, low, still, flakes: true, fireworks: true, firstPerson: false };
 }
 export default function Hemu({
   tr: translate,
@@ -73,6 +73,10 @@ export default function Hemu({
     [toast, say] = useState(""),
     [focus, select] = useState(null);
   const [prefs, setPrefs] = useState(() => preference(mute, low, still));
+  const toggleView = useCallback(() => {
+    setPrefs((p) => ({ ...p, firstPerson: !p.firstPerson }));
+  }, []);
+  const viewSwitch = <ViewSwitch first={prefs.firstPerson} toggle={toggleView} tr={tr} />;
   const [book, setBook] = useState(emptyBook);
   const [percent, progress] = useState(0);
   const [entered, enter] = useState(false);
@@ -428,6 +432,7 @@ export default function Hemu({
               </button>
             )}
           </div>
+          {viewSwitch}
           <Joystick {...{ api, tr }} />
           {search && (
             <div className="hem-interact">
@@ -524,7 +529,7 @@ export default function Hemu({
             />
           )}
           {(panel === "stop" || panel === "slope") && (
-            <SkiGame tr={tr} api={api} save={save} book={book} fur={panel === "slope"} close={close} />
+            <SkiGame {...{ tr, api, save, book, close, viewSwitch }} fur={panel === "slope"} />
           )}
           {(panel === "bridge" || panel === "birch") && (
             <Hands game={panel === "bridge" ? catching : tracks} {...{ tr, api, save, close, book }} />
@@ -552,7 +557,7 @@ export default function Hemu({
               }}
             />
           )}
-          {panel === "snow" && <Snow {...{ tr, book, save, api, close, note }} />}
+          {panel === "snow" && <Snow {...{ tr, book, save, api, close, note, viewSwitch }} />}
           {panel === "inn" && <Inn {...{ tr, book, save, api, close, note }} />}
           {["stable", "ridgeRoute", "postRoute"].includes(panel) && (
             <Hands
@@ -562,7 +567,7 @@ export default function Hemu({
               action={(kind, i, c) => (kind === "post" ? post(i, c) : mount(i, c, kind === "ride"))}
             />
           )}
-          {panel === "post" && <PostRide {...{ api, book, tr, save, close }} />}
+          {panel === "post" && <PostRide {...{ api, book, tr, save, close, viewSwitch }} />}
           {panel === "light" && (
             <Panel title={tr("山谷光影|Valley light")} {...{ tr, close }}>
               <p>{tr("跟随禾木当地日照，或选一段光影回看。|Follow Hemu daylight or replay a time of day.")}</p>
@@ -624,7 +629,7 @@ export default function Hemu({
               )}
               <p>
                 {tr(
-                  "WASD 行走，方向键转身，E 互动，F 摸狗，M 打开地图。|WASD to walk, arrows to turn, E to interact, F for dogs, M for map.",
+                  "WASD 行走，方向键转身，E 互动，F 摸狗，M 打开地图，V 切换第一和第三视角。|WASD to walk, arrows to turn, E to interact, F for dogs, M for map, V to switch view.",
                 )}
               </p>
             </Panel>

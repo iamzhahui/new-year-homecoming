@@ -1,4 +1,5 @@
 import { useState, useId } from "react";
+import { awakened, objective, threads } from "./quest.mjs";
 import { Icon } from "./Art.jsx";
 import { STOPS, ids } from "./stops.mjs";
 
@@ -143,6 +144,7 @@ function Chart({tr,selected,onPick,data,plan}) {
         <ellipse cx="0" cy="2" rx="43" ry="8" fill="#498bb1" opacity=".24"/>
         <rect x="-54" y="-57" width="108" height="98" fill="transparent"/>
         <Print id={id}/>
+        {objective(data.book)===id && <g transform="translate(33,-41)"><circle r="15" fill="#af3019" stroke="#ffedbb" strokeWidth="2"/><path d="M2 -10 A10 10 0 1 0 10 3 Q-2 6 2 -10" fill="#ffd774"/></g>}
         <rect x={-w/2} y="9" width={w} height="33" rx="7" fill={active?red:cream} stroke={active?"#fff8d4":"#869ead"} strokeWidth="2"/>
         <text x={done?-9:0} y="32" fill={active?"white":deep} fontWeight="650" fontSize="21" textAnchor="middle">{name}</text>
         {done && <path d={`M${w/2-24} 25l5 5 10-12`} fill="none" stroke={active?cream:red} strokeWidth="3.4"/>}
@@ -157,9 +159,12 @@ function Chart({tr,selected,onPick,data,plan}) {
 
 
 export function Atlas({tr,data,plan,go,jump}) {
-  const first=ids.find(k=>!data.book.done.includes(k));
+  const first=STOPS[data.destination]?data.destination:objective(data.book);
   const [selected,pick]=useState(first || data.near || "gate");
-  const info=STOPS[selected];
+  const info=STOPS[selected], book=data.book;
+  const clue=book.done.includes("gate") && threads.find(t=>t.id===selected && !awakened(book,selected));
+  const task=clue ? (book.found.includes(selected)?clue.task:clue.riddle) :
+    selected==="tree" && objective(book)==="tree" ? "三片月光已齐，去塔前连星拼月。|Trace the three lights into the sky." : info.note;
   return <div className="hb-atlas">
     <div className="hb-cartography">
       <Chart {...{tr,data,plan,selected}} onPick={pick}/>
@@ -168,7 +173,7 @@ export function Atlas({tr,data,plan,go,jump}) {
     </div>
     <div className="hb-selection">
       <h3><Icon name={selected} size={25}/>{tr(info.name)}</h3>
-      <p>{tr(info.note)}</p>
+      <p>{clue && <b>{tr(clue.name)} · </b>}{tr(task)}</p>
       <div className="hb-row">
         <button className="hb-primary" onClick={()=>go(selected)}><Icon name="walk"/>{tr("带我走|Walk there")}</button>
         <button onClick={()=>jump(selected)}><Icon name="fly"/>{tr("直接到达|Jump there")}</button>

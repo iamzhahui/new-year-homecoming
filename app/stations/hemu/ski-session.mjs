@@ -26,7 +26,7 @@ export function loadSession({ scene, kit, low, cam, player, audio }, id, assist,
   });
   let timer = 0,
     last = "";
-  function update(dt, t, keys, still) {
+  function update(dt, t, keys, still, pov) {
     const steer =
       Number(input.right || keys.has("ArrowRight") || keys.has("KeyD")) -
       Number(input.left || keys.has("ArrowLeft") || keys.has("KeyA"));
@@ -38,7 +38,7 @@ export function loadSession({ scene, kit, low, cam, player, audio }, id, assist,
     if (!input.paused) advanceRun(run, dt, { steer: steer || input.steer || input.tilt, brake, pole });
     if (run.next !== prev) audio.cue(run.feedback === "hit" ? "bell" : "snow");
     if (phase !== run.phase && run.phase === "finish") audio.cue("win");
-    piste.update(cam, player, input.paused ? 0 : dt, t, still);
+    piste.update(cam, player, input.paused ? 0 : dt, t, still, pov, brake);
     timer += dt;
     const key = [run.phase, run.next, input.paused, run.assist, run.notice > 0].join("/");
     if (last !== key || (timer > 0.082 && !input.paused && (run.phase === "ski" || run.phase === "climb"))) {

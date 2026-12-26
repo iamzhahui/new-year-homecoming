@@ -170,14 +170,15 @@ export function sleigh(root, kit, player, audio) {
     previous = "",
     first = true,
     bellAt = 0,
-    orbit = 0;
+    orbit = 0,
+    glance = 0;
   function start(horse, notify) {
     expose ??= grooves(root);
     report = notify;
     run = newPost();
     previous = "";
     first = true;
-    orbit = 0;
+    orbit = glance = 0;
     bellAt = run.d + 4;
     player.hair.set(horseColours[horse.index][1]);
     player.saddle.set(threads[horse.blanket][1]);
@@ -236,7 +237,7 @@ export function sleigh(root, kit, player, audio) {
     }
     return p;
   }
-  function frame(cam, dt, t, p, saved, still) {
+  function frame(cam, dt, t, p, saved, still, pov) {
     for (const { place, group, halo } of lights) {
       group.visible = saved?.includes(place) || !!run?.deliveries.includes(place);
       halo.opacity = 0.57 + (still ? 0 : 0.07 * Math.sin(t * 2));
@@ -262,6 +263,8 @@ export function sleigh(root, kit, player, audio) {
       arm.rotation.z = 0.25 + (still ? 0 : 0.17 * Math.sin(t * 7.6));
     }
     const moving = run.phase === "ride";
+    glance += (orbit - glance) * (still ? 1 : 1 - Math.exp(-dt * 7.4));
+    if (moving) pov?.drive(cart.group, glance);
     const mobile = cam.aspect < 0.8;
     // Follow from behind on the trail. At the stoop, frame the host and doorway.
     const angle = yaw + orbit;

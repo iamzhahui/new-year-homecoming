@@ -99,6 +99,67 @@ export function soundscape(prefs) {
       tone(wood ? 138 : 82, 0.001, 0.08, 0.113, output, 'triangle');
     },
     cue(kind) {
+      if (kind === 'bubble' || kind === 'scatter') {
+        if (!ctx || muted || !level) return;
+        const count = kind === 'scatter' ? 6 : 1;
+        for (let i = 0; i < count; i++) {
+          const at = ctx.currentTime + i * 0.046,
+            osc = ctx.createOscillator(),
+            env = ctx.createGain();
+          const pitch = 260 + Math.random() * 380;
+          osc.frequency.setValueAtTime(pitch, at);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 1.85, at + 0.094);
+          env.gain.setValueAtTime(0.0001, at);
+          env.gain.exponentialRampToValueAtTime(0.14 * level, at + 0.012);
+          env.gain.exponentialRampToValueAtTime(0.0001, at + 0.127);
+          osc.connect(env).connect(output);
+          osc.start(at);
+          osc.stop(at + 0.13);
+        }
+        return;
+      }
+      if (kind === 'gust') {
+        if (!ctx || muted || !level) return;
+        const at = ctx.currentTime,
+          part = ctx.createBufferSource(),
+          filter = ctx.createBiquadFilter(),
+          env = ctx.createGain();
+        part.buffer = noise.buffer;
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(387, at);
+        filter.frequency.exponentialRampToValueAtTime(1313, at + 0.22);
+        filter.frequency.exponentialRampToValueAtTime(239, at + 0.83);
+        env.gain.setValueAtTime(0.0001, at);
+        env.gain.exponentialRampToValueAtTime(level * 0.23, at + 0.19);
+        env.gain.exponentialRampToValueAtTime(0.0001, at + 0.83);
+        part.connect(filter).connect(env).connect(output);
+        part.start(at, 0, 0.86);
+        return;
+      }
+      if (kind === 'sip') {
+        if (!ctx || muted || !level) return;
+        const at = ctx.currentTime;
+        for (const [offset, frequency, duration] of [
+          [0, 1730, 0.38],
+          [0.27, 480, 0.22],
+          [0.48, 245, 0.17],
+        ]) {
+          const part = ctx.createBufferSource(),
+            filter = ctx.createBiquadFilter(),
+            env = ctx.createGain();
+          part.buffer = noise.buffer;
+          filter.type = 'bandpass';
+          filter.Q.value = 4;
+          filter.frequency.setValueAtTime(frequency, at + offset);
+          filter.frequency.exponentialRampToValueAtTime(frequency * 0.53, at + offset + duration);
+          env.gain.setValueAtTime(0.0001, at + offset);
+          env.gain.exponentialRampToValueAtTime(level * 0.45, at + offset + 0.048);
+          env.gain.exponentialRampToValueAtTime(0.0001, at + offset + duration);
+          part.connect(filter).connect(env).connect(output);
+          part.start(at + offset, 0.15, duration);
+        }
+        return;
+      }
       if (kind === 'tick') tone(782, 0.002, 0.13, 0.17);
       else if (kind === 'lock' || kind === 'release' || kind === 'splash') {
         if (!ctx || muted) return;

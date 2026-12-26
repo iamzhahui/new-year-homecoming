@@ -2,7 +2,7 @@ import * as T from "three";
 import { staticArt } from "./art.mjs";
 import { trot, face, planWalk, pack } from "./dogs.mjs";
 import { joints, shadow, tint, mitten } from "./figures.mjs";
-import { walkTo, cancelGuide } from "./journey.mjs";
+import { walkTo, cancelGuide, towards } from "./journey.mjs";
 import { prop } from "./table.mjs";
 import { clamp, clearLine, distance, ground, smooth, route } from "./valley.mjs";
 
@@ -207,6 +207,12 @@ export function pasture(parent, kit, dogs, audio, notify) {
     const arrived =
       remaining < 3.18 && toPlayer < 3.4 && distance(dog.pos, goal) < 3.82 && clearLine(j.pos, goal, 0.19);
     if (arrived && !active.ready) {
+      // The last bend may fall inside the interaction radius. Look at
+      // the actual animal once, then let the visitor pan freely.
+      if (j.guided) {
+        j.yaw = towards(j.pos, goal);
+        j.pitch = 0.223;
+      }
       cancelGuide(j);
       audio.cue(back ? "win" : "lamb");
       if (back) {
@@ -215,7 +221,6 @@ export function pasture(parent, kit, dogs, audio, notify) {
         return;
       }
     }
-    if (arrived) j.pitch = 0.223;
     active.ready = arrived;
   }
   return {

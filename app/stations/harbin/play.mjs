@@ -1,3 +1,4 @@
+import { ready, touchStar, moonPaths } from "./quest.mjs";
 import { clamp, lerp } from "./paths.mjs";
 import { canMake, canCelebrate } from "./journal.mjs";
 import { ids } from "./stops.mjs";
@@ -25,26 +26,27 @@ export function sledPoint(s,who) {
 export function newRound(id,book,choice=0) {
   const base={id, t:0, stage:"choose", done:false, feedback:"", flash:0, duo:false, assist:false, music:[]};
   switch (id) {
-    case "gate":return {...base,paper:book.paper};
+    case "gate":return {...base,paper:book.paper,affixed:false,lift:0};
+    case "moon":return ready(book)?{...base,line:-1,joined:[],node:0}:null;
     case "tree":{
       const active=book.done.includes("tree")?[]:book.lamps.slice(0,2);
       const seat=[0,1,2].find(i=>!active.includes(i))??0;
       return {...base,active,seat,tone:book.tone,rotation:[4,5,0],stage:"align",lift:0};
     }
     case "wheel":return {...base,stage:"rising",height:0,focus:0,captured:[],angle:0,portrait:false};
-    case "fish":return {...base,stage:"aim",angle:choice%2 ? -.67 : .68,ram:false};
-    case "bells":return {...base,notes:[],theme:book.bellTone,heard:-1,progress:0,last:-1};
+    case "fish":return {...base,stage:"aim",angle:choice%2 ? -.47 : .48,ram:false};
+    case "bells":return {...base,notes:[],strikes:[],theme:book.bellTone,heard:-1,progress:0,last:-1};
     case "slide":return {...base,long:true,pair:1,matched:0,assisted:false,riders:[0,1].map(()=>({dist:0,v:0,beats:[],times:[],end:null}))};
-    case "stage":return {...base,pattern:drumBars[choice%drumBars.length],step:0,heard:-1,pad:-1};
+    case "stage":return {...base,pattern:drumBars[choice%drumBars.length],step:0,heard:-1,pad:-1,strike:-10};
     case "waltz":return {...base,marks:[0,0],held:[false,false],phase:[0,0],skating:[0,0]};
-    case "house":return {...base,soak:0,cracks:[],drink:0};
+    case "house":return {...base,dip:0,soak:0,cracks:[],drink:0};
     case "top":return {...base,spin:0,speed:0,strokes:0,angle:0,sign:1};
     case "frost":return {...base,fan:0,mist:0,power:1,sign:1};
-    case "river":return {...base,stage:"haul",gain:0,pulls:0,last:-1,line:0,call:-1};
+    case "river":return {...base,stage:"haul",gain:0,tension:0,pulls:0,last:-1,line:0,call:-1};
     case "finale":
       return canCelebrate(book) ? {...base,notes:book.notes.length?book.notes:[2,4,5,6,4,3,2],
         tone:book.gift?.tone??book.tone,heard:-1,cut:book.gift?.cut??book.paper,wish:book.gift?.wish??0} : null;
-    case "gift":return canMake(book)?{...base,tone:book.tone,wish:0,cut:book.paper,shelf:1,...book.gift}:null;
+    case "gift":return canMake(book)?{...base,tone:book.tone,wish:0,cut:book.paper,shelf:1,...book.gift,affixed:false,tied:false,turn:0}:null;
     default:return null;
   }
 }
@@ -58,7 +60,8 @@ export function result(book,s) {
   if (!s.done) return next;
   if (ids.includes(s.id) && !next.done.includes(s.id)) next.done=[...next.done,s.id];
   switch (s.id) {
-    case "gate": next.paper=s.paper; break;
+    case "moon": if(ready(book))next.reunited=true;break;
+    case "gate": next.paper=s.paper;next.track="";break;
     case "tree":next.tone=s.tone;next.lamps=[0,1,2];break;
     case "top":next.bestSpin=Math.max(next.bestSpin,Math.floor(s.spin)); break;
     case "bells":next.notes=[...s.notes];next.bellTone=s.theme;break;
@@ -101,6 +104,15 @@ export function syncDistance(s) {
 export function iceWindow(s) {
   return mod(s.t,icePulse)/icePulse;
 }
+// The renderer and pointer hit test share endpoints, including the moving ice.
+export function haulRig(s) {
+  const ice=[-26,-32.07+s.line*5.25+s.tension*.46,.556+s.line*.24];
+  const ropes=[-1,1].map(d=>[
+    [-26+d*.86,ice[1]+.91,ice[2]+.29],
+    [-26+d*1.62,-24.9+s.line*.59,1.02]
+  ]);
+  return {ice,ropes};
+}
 export function matched(s) {
   return s.rotation[s.seat]===padTargets[s.seat];
 }
@@ -137,12 +149,38 @@ function push(s,who) {
 
 export function act(s,action,v=0) {
   if (!s || s.done) return;
+  if(s.id==="gift" || s.id==="gate"){
+    if(action==="select" && valid(v,s.id==="gift"?3:2)){
+      s.selected=v;
+      return;
+    }
+    if(action==="miss"){
+      feedback(s,s.stage==="shelf"?"松手时要对准桌面的光圈。|Release over a table ring.":"再靠近一点，松手贴上去。|Drop closer to the lamp.","miss");
+      return;
+    }
+    if(action==="stick" && s.selected!=null) {
+      v=s.selected;
+      action=s.id==="gate"?"paper":s.affixed?"wish":"cut";
+    }
+    if(["paper","cut","wish","redo"].includes(action))s.selected=null;
+    if(action==="redo") {s.affixed=false;s.tied=false;s.stage="choose";s.turn=0;}
+  }
   if (action==="assist") { s.assist=!s.assist; return; }
   if (action==="duo" && s.stage==="choose") { s.duo=!s.duo; return; }
   switch (s.id) {
+    case "moon":
+      if(action==="star")touchStar(s,v);
+      if(action==="trace") {
+        const arm=s.line<0?moonPaths.findIndex((_,i)=>!s.joined.includes(i)):s.line;
+        touchStar(s,moonPaths[arm]?.[s.node]);
+      }
+      if(s.joined.length===3)finish(s);
+      break;
     case "gate":
-      if (action==="paper" && valid(v,2)) { s.paper=v; tone(s,v+1); }
-      if (action==="take" && s.stage==="choose") { s.stage="walking";s.t=0;tone(s,5); }
+      if(s.stage!=="choose")break;
+      if (action==="paper" && valid(v,2)) {s.paper=v;s.affixed=true;s.flash=.62;tone(s,v+1);}
+      if (action==="lift" && s.affixed && Number.isFinite(v)) s.lift=clamp(v,0,1);
+      if ((action==="take" || s.lift===1) && s.affixed) { s.stage="walking";s.t=0;tone(s,5); }
       break;
     case "tree":
       if (s.stage!=="align") break;
@@ -183,7 +221,7 @@ export function act(s,action,v=0) {
       if (s.stage!=="choose") break;
       if (action==="theme" && valid(v,2)) s.theme=v;
       if (action==="note" && valid(v,7) && s.notes.length<7) {
-        s.notes.push(v);s.last=v;tone(s,v);
+        s.notes.push(v);s.last=v;s.strikes[v]=s.t;tone(s,v);
       }
       if (action==="undo") s.notes.pop();
       if (action==="phrase" && Array.isArray(v) && v.length===7 && v.every(i=>valid(i,7))) s.notes=[...v];
@@ -201,6 +239,11 @@ export function act(s,action,v=0) {
       if ((action==="hold" || action==="release") && (v===0 || (s.duo && v===1))) {
         s.held[v]=action==="hold";
       }
+      if(action==="glide" && s.stage==="skate" && Array.isArray(v)) {
+        const [who,delta]=v;
+        if((who===0 || (s.duo && who===1)) && Number.isFinite(delta) && s.marks[who]<3)
+          s.phase[who]+=clamp(delta,0,.33);
+      }
       if (action==="arc" && (v===0 || (s.duo && v===1))) s.skating[v]=1;
       break;
     case "stage":
@@ -208,7 +251,7 @@ export function act(s,action,v=0) {
         s.stage="echo";s.t=0;s.step=0;s.heard=-1;
       }
       if (action==="pad" && s.stage==="answer" && valid(v,3)) {
-        s.pad=v;s.flash=.34;
+        s.pad=v;s.flash=.42;s.strike=s.t;
         if (v===s.pattern[s.step]) {
           tone(s,v,"drum");s.step++;s.feedback="";
           if (s.step===s.pattern.length) finish(s);
@@ -216,7 +259,8 @@ export function act(s,action,v=0) {
       }
       break;
     case "house":
-      if (action==="dip" && s.stage==="choose") {s.stage="soaking";s.t=0;tone(s,3,"water");}
+      if (action==="lower" && s.stage==="choose" && Number.isFinite(v)) s.dip=clamp(v,0,1);
+      if ((action==="dip" || s.dip===1) && s.stage==="choose") {s.stage="soaking";s.t=0;tone(s,3,"water");}
       if (action==="knock" && s.stage==="shell" && valid(v,5) && !s.cracks.includes(v)) {
         s.cracks.push(v);
         tone(s,6-s.cracks.length,"crack");
@@ -253,7 +297,9 @@ export function act(s,action,v=0) {
       if (action==="photo" && s.mist>=.15) finish(s);
       break;
     case "river":
-      if (action==="haul" && s.stage==="haul") pull(s);
+      if(action==="miss")feedback(s,"抓住两根绳子中的一根，往下拉。|Grab either rope and pull down.","miss");
+      if (action==="tension" && Number.isFinite(v)) s.tension=clamp(v,0,1);
+      if (action==="haul" || s.tension===1) {s.tension=0;pull(s);}
       break;
     case "finale":
       if (action==="start" && s.stage==="choose") {s.stage="show";s.t=0;}
@@ -261,9 +307,15 @@ export function act(s,action,v=0) {
       break;
     case "gift":
       if (["tone","cut","wish","shelf"].includes(action) && valid(v,3)) {
-        s[action]=v;tone(s,v+2);
+        if(action==="cut")s.affixed=true;
+        if(action==="wish")s.tied=true;
+        s[action]=v;s.flash=.57;tone(s,v+2);
       }
-      if (action==="place") finish(s);
+      if (action==="carry" && s.stage==="shelf")s.carry=Number.isFinite(v)?clamp(v,0,2):null;
+      if (action==="turn" && Number.isFinite(v))s.turn=clamp(v,-1.1,1.1);
+      if (action==="setDown" && s.affixed && s.tied) {s.stage="shelf";s.turn=0;s.carry=null;}
+      if (action==="back") s.stage="choose";
+      if (action==="place" && s.affixed && s.tied) finish(s);
       break;
   }
 }
@@ -343,13 +395,13 @@ export function step(s,dt) {
       const k=Math.floor(s.t/beatSeconds);
       if (k>=s.pattern.length) {s.stage="answer";s.flash=0;break;}
       if (s.heard!==k) {
-        s.heard=k;s.pad=s.pattern[k];s.flash=.52;tone(s,s.pad,"drum");
+        s.heard=k;s.pad=s.pattern[k];s.flash=.52;s.strike=s.t;tone(s,s.pad,"drum");
       }
       break;
     }
     case "house":
       if (s.stage==="soaking") {
-        s.soak=clamp(s.t/2.66,0,1);
+        s.dip=1;s.soak=clamp(s.t/2.66,0,1);
         if (s.soak===1) {s.stage="shell";tone(s,5,"crack");}
       }
       break;

@@ -103,7 +103,7 @@ export function snowToss(root, land, player, dogs, audio) {
       };
     });
   }
-  function frame(dt, state) {
+  function frame(dt, state, pov) {
     if (!hit) return;
     if (state.still || state.paused) {
       clear();
@@ -122,15 +122,21 @@ export function snowToss(root, land, player, dogs, audio) {
     p.ArmR.rotation.z += throwPose * 0.28;
     p.ArmL.rotation.z -= throwPose * 0.67;
     player.body.rotation.x += (-0.189 + 0.323 * swing) * throwPose;
+    if (pov && prev >= release && age < 0.77)
+      pov.throwHand(1 - smooth(release, 0.69, age), 0.48 * smooth(release, 0.77, age));
     if (!landed) {
       ball.visible = true;
       if (prev < release) {
-        origin.set(0.122, -0.59, 0.09);
-        p.ArmR.localToWorld(origin);
+        if (pov) pov.throwHand(swing, 0, origin);
+        else {
+          origin.set(0.122, -0.59, 0.09);
+          p.ArmR.localToWorld(origin);
+        }
         flight = clamp(origin.distanceTo(contact) / 12.45, 0.36, 1.23);
         if (age >= release) audio.cue("throw");
       }
       const u = clamp((age - release) / flight, 0, 1);
+      ball.scale.setScalar(pov ? mix(0.69, 1, smooth(0, 0.3, u)) : 1);
       ball.position.lerpVectors(origin, contact, u);
       ball.position.y += 4.905 * flight * flight * u * (1 - u);
       if (u < 1) return;

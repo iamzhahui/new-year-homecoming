@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Camera, Download, Music2, Play, RotateCcw, Scissors, Send } from 'lucide-react';
+import { ArrowRight, Download, Music2, Send } from 'lucide-react';
 import { BY_ID } from './atlas.mjs';
-import { Sundae, Supper, Dessert } from './Dessert.jsx';
+import { Sundae } from './Dessert.jsx';
 import { captions, fish } from './journal.mjs';
 import { makeCard } from './card.mjs';
 
@@ -145,63 +145,6 @@ function useTune(api) {
   };
 }
 
-function Chimes({ api, book, tr, complete }) {
-  const [notes, set] = useState(book.tune);
-  const play = useTune(api);
-  return (
-    <>
-      <div className="sy-chimes">
-        {['徵', '羽', '宫', '商', '角', '徵'].map((tone, i) => (
-          <button
-            key={i}
-            style={{ '--i': i }}
-            onClick={() => {
-              api.current.audio?.note(i);
-              set((a) => [...a.slice(-7), i]);
-            }}
-          >
-            {tr(tone + '|' + 'GACDEG'[i])}
-          </button>
-        ))}
-      </div>
-      <p>
-        {tr('敲四到八个音，风铃会记住最后八声。|Play four to eight notes. The last eight will be kept.')}
-      </p>
-      <div className="sy-melody">
-        {notes.map((v, i) => (
-          <span key={i} style={{ bottom: v * 4 }}>
-            {v + 1}
-          </span>
-        ))}
-      </div>
-      <div className="sy-actions">
-        <button onClick={() => set([])}>
-          <RotateCcw size={16} />
-          {tr('清空|Clear')}
-        </button>
-        <button disabled={!notes.length} onClick={() => play(notes)}>
-          <Play size={17} />
-          {tr('听一遍|Listen')}
-        </button>
-        <button
-          disabled={notes.length < 4}
-          className="sy-primary"
-          onClick={() =>
-            complete({
-              id: 'bridge',
-              tune: notes,
-              title: '一串海风铃|Island melody',
-              detail: '回到手账，随时可以重听。|Replay your melody in the journal.',
-            })
-          }
-        >
-          {tr('收好风铃|Keep tune')}
-        </button>
-      </div>
-    </>
-  );
-}
-
 export function PaperFlower({ cut }) {
   return (
     <svg className="sy-flower" viewBox="-80 -80 160 160" aria-label="团花">
@@ -229,75 +172,6 @@ export function PaperFlower({ cut }) {
     </svg>
   );
 }
-function Paper({ tr, book, complete }) {
-  const [cut, set] = useState(book.cut);
-  return (
-    <>
-      <div className="sy-cut">
-        <div>
-          {Array.from({ length: 12 }, (_, i) => (
-            <button
-              key={i}
-              aria-pressed={cut.includes(i)}
-              aria-label={tr('剪口|Snip') + ' ' + (i + 1)}
-              onClick={() => set((a) => (a.includes(i) ? a.filter((n) => n !== i) : [...a, i]))}
-            >
-              <i />
-            </button>
-          ))}
-        </div>
-        <PaperFlower cut={cut} />
-      </div>
-      <p>
-        {tr(
-          '左边选三个以上的剪口，右边看八折纸展开的纹样。再点一下可以补回去。|Cut three or more notches. See all eight folds open. Tap again to undo.'
-        )}
-      </p>
-      <div className="sy-actions">
-        <button onClick={() => set([])}>{tr('重剪|Reset')}</button>
-        <button
-          className="sy-primary"
-          disabled={cut.length < 3}
-          onClick={() =>
-            complete({
-              id: 'paper',
-              title: '一朵团圆花|Reunion rosette',
-              cut,
-              detail: '收好啦，下次印年笺就有你的窗花。|Your next postcard will carry this pattern.',
-            })
-          }
-        >
-          <Scissors size={17} />
-          {tr('留作花印|Keep design')}
-        </button>
-      </div>
-    </>
-  );
-}
-
-export function Pastime(props) {
-  const { p, book, open, tr, api, complete } = props;
-  if (p.id === 'paper') return <Paper {...props} />;
-  if (p.id === 'bridge') return <Chimes {...props} />;
-  if (p.id === 'post')
-    return book.photos.length ? (
-      <button className="sy-primary" onClick={() => open('card')}>
-        {tr('去选照片|Pick a photo')}
-        <ArrowRight />
-      </button>
-    ) : (
-      <button
-        onClick={() =>
-          complete({ id: 'camera', title: '海风留影|Sanya snapshot', photo: api.current.shot() })
-        }
-      >
-        <Camera />
-        {tr('拍下此刻|Capture this view')}
-      </button>
-    );
-  return p.id === 'supper' ? <Supper {...props} /> : <Dessert {...props} />;
-}
-
 export function Album({ book, tr, openCard, api, go }) {
   const [chosen, pick] = useState(0),
     play = useTune(api);
@@ -311,7 +185,9 @@ export function Album({ book, tr, openCard, api, go }) {
             <Print className="sy-card" alt={tr('我的羊纹年笺|My postcard')} src={book.card.src} />
           </div>
         ) : (
-          <p>{tr('拍一张三亚，印成羊纹年笺挂在这里。|Take a photo and hang your own postcard here.')}</p>
+          <p>
+            {tr('去海风邮局盖个羊纹邮戳，把年笺挂在这里。|Stamp a postcard at the Sea Breeze Post Office.')}
+          </p>
         )}
         {image && (
           <>
@@ -327,7 +203,7 @@ export function Album({ book, tr, openCard, api, go }) {
           {image ? (
             <button onClick={() => openCard(chosen)}>{tr('印年笺|Make a card')}</button>
           ) : (
-            <button onClick={() => go('rock')}>{tr('去观日岩|Sunrise Rock')}</button>
+            <button onClick={() => go('post')}>{tr('去海风邮局|Post Office')}</button>
           )}
           {image && (
             <a download="三亚-海风留影.jpg" href={image.src}>
@@ -349,6 +225,11 @@ export function Album({ book, tr, openCard, api, go }) {
         ) : (
           <p>{tr('随心完成一项体验，就能盖下三亚章。|Enjoy any activity for a Sanya stamp.')}</p>
         )}
+        <h3>{tr('珊瑚花园|Coral garden')}</h3>
+        <p>
+          {tr('喂鱼|Fed')} {book.reef[0]}/6　{tr('捡贝|Shells')} {book.reef[1]}/3　{tr('放生|Released')}{' '}
+          {book.reef[2]}/1
+        </p>
         <h3>
           {tr('海底图鉴|Reef album')}　{book.fish.length}/{Object.keys(fish).length}
         </h3>
@@ -357,9 +238,7 @@ export function Album({ book, tr, openCard, api, go }) {
             {book.fish.includes(k) ? (
               <>
                 <b>{tr(title)}</b>
-                {book.portraits[k] && (
-                  <Print className="sy-photo" src={book.portraits[k]} alt={tr(title)} />
-                )}
+                {book.portraits[k] && <Print className="sy-photo" src={book.portraits[k]} alt={tr(title)} />}
                 <small>{tr(note)}</small>
               </>
             ) : (

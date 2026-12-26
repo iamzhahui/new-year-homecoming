@@ -1,4 +1,5 @@
-import { nightSky } from "./night.mjs";
+import { chimes, spirits } from "./spirits.mjs";
+import { nightSky, paperFirework } from "./night.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { outfit } from "./materials.mjs";
@@ -61,7 +62,8 @@ export function initView(canvas,{model,plan},signal,game) {
   scene.add(model);
   const ice=outfit(model,scene,renderer,plan);
   const season=winter(scene,plan);
-  const shells=nightSky(scene);
+  let grip;
+  const shells=nightSky(scene), personal=paperFirework(scene), motes=spirits(scene,camera), ring=chimes(camera);
   const crowd=people(scene,plan);
   const layer=new T.Scene(), hold=handLamp(layer);
   const animate=props(scene,camera,plan,crowd.cast);
@@ -118,10 +120,11 @@ export function initView(canvas,{model,plan},signal,game) {
     // The album uses the full lens, without the control-safe inset.
     const s=game.round;
     const wide=width>height && height<=575;
-    const shiftX=!clean && wide && s ? Math.min(.25,202/width) : 0;
-    const offset=({frost:.084,slide:.1,waltz:.118,house:.092,river:.071,top:.08,stage:.045,bells:.05,fish:.061,gift:.095})[s?.id]||0;
+    const side=wide && ["slide","waltz","frost","wheel","finale"].includes(s?.id);
+    const shiftX=!clean && side ? Math.min(.25,202/width) : 0;
+    const offset=({frost:.084,slide:.1,waltz:.118,house:.092,river:.071,top:.08,stage:.02,fish:.061,gift:.03})[s?.id]||0;
     const shiftY=!clean && !wide ? offset*Math.min(1,730/height) : 0;
-    const lens=fov+(!clean && wide && s ? 7 : 0);
+    const lens=fov+(!clean && side ? 7 : 0);
     const dx=Math.round(width*shiftX),dy=Math.round(height*shiftY);
     const frame=camera.view;
     if (lens!==camera.fov || frame?.offsetX!==dx || frame?.offsetY!==dy ||
@@ -132,7 +135,7 @@ export function initView(canvas,{model,plan},signal,game) {
     camera.position.set(eye[0],eye[2],-eye[1]);
     camera.lookAt(look[0],look[2],-look[1]);
     camera.updateMatrixWorld();
-    const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now(),elapsed,dt,game.options,s?.id==="finale");
+    const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now(),elapsed,dt,game.options,s?.id==="finale",s?.id==="moon");
     ice.light(day,warm,horizon,eye,lights);
     const aboard=s?.id==="wheel";
     rim.visible=support.visible=!aboard;
@@ -140,15 +143,17 @@ export function initView(canvas,{model,plan},signal,game) {
     if (!aboard) rotate(angle);
     crowd.paint(elapsed,eye,game.round,game.options.still,game.options.low,day,camera.aspect);
     shells(phase,elapsed,game.options,s?.id,canvas.height);
+    personal(game.burst,elapsed,game.options.still,camera,canvas.height,day);
     animate(game,elapsed,clean,eye);
+    motes(game,elapsed,eye,clean);
+    ring(s,game.options.still);
     spray(s,camera,renderer,game.options.low);
     camera.visible=false;
     ice.reflect(camera,elapsed, game.options.low);
     camera.visible=true;
     renderer.render(scene,camera);
     if (!clean && (s?.id==="gate" || (!s && lights.held))) {
-      hold(renderer,camera.aspect,s?.paper ?? game.book.paper,elapsed,game.options.still,stride,moving,
-        s || (game.near && !game.pathActive));
+      grip=hold(renderer,camera.aspect,game,elapsed,stride,moving);
     }
   }
   function loop(now) {
@@ -193,5 +198,17 @@ export function initView(canvas,{model,plan},signal,game) {
     if (!v || v.distanceTo(camera.position)>65) return false;
     return game.pointAt([v.x,-v.z]);
   }
-  return {camera,draw,point,photo};
+  // Locations are in the same local east, north, height frame as the park.
+  function project([x,y,z]){
+    const clip=new T.Vector3(x,z,-y).project(camera);
+    const b=canvas.getBoundingClientRect();
+    return {x:b.left+(1+clip.x)*b.width/2,y:b.top+(1-clip.y)*b.height/2,
+      visible:Math.abs(clip.z)<=1 && Math.abs(clip.x)<=1 && Math.abs(clip.y)<=1};
+  }
+  function onGrip(x,y,w,h) {
+    if(!grip || game.round || !game.book.done.includes("gate"))return false;
+    const radius=Math.max(29,grip.scale*h*.16);
+    return Math.hypot(x-grip.x*w,y-grip.y*h)<radius;
+  }
+  return {camera,draw,point,photo,project,onGrip};
 }

@@ -83,7 +83,7 @@ function TouchKey({ session, action, label, children, className = "" }) {
   );
 }
 
-function Run({ api, tr, initial, previous, complete, back, exit, again }) {
+function Run({ api, tr, initial, previous, complete, back, exit, again, viewSwitch }) {
   const { id, assist } = initial,
     c = courses[id];
   const session = useRef(null);
@@ -209,6 +209,7 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
           </button>
           <b>{tr(c.name)}</b>
         </div>
+        {!end && !error && viewSwitch}
         <div className="hem-cue">
           {end && trace && <History {...{ run, id, tr, previous }} />}
           <div className="hem-line">
@@ -324,6 +325,7 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
           <X />
         </button>
       </div>
+      {viewSwitch}
       {ready ? (
         <div className="hem-cue">
           <div className="hem-line">
@@ -391,7 +393,7 @@ function Run({ api, tr, initial, previous, complete, back, exit, again }) {
   );
 }
 
-export default function SkiGame({ tr, api, fur, save, book, close }) {
+export default function SkiGame({ tr, api, fur, save, book, close, viewSwitch }) {
   const [mode, set] = useState(null);
   function begin(id, assist) {
     set({ id, assist, previous: book.best[id], key: 0 });
@@ -407,7 +409,7 @@ export default function SkiGame({ tr, api, fur, save, book, close }) {
     return (
       <Run
         key={mode.key}
-        {...{ tr, api, complete, again }}
+        {...{ tr, api, complete, again, viewSwitch }}
         previous={mode.previous}
         initial={mode}
         exit={close}

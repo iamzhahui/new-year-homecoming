@@ -1,8 +1,9 @@
 import * as T from "three";
 import { makePlant,makeScroll } from "./objects.mjs";
 import { fittedWindows } from "./windows.mjs";
-import { clay,softDisc } from "./clay.mjs";
-import { TRAIL,distance } from "./navigation.mjs";
+import { softDisc } from "./clay.mjs";
+import { distance } from "./navigation.mjs";
+import { marketProps } from "./lanterns.mjs";
 
 export function furnish(scene,zone,dispose) {
   const home=new T.Group();
@@ -43,20 +44,7 @@ export function furnish(scene,zone,dispose) {
       if(room.paper)print.scale.setScalar(.76);
     }
   }
-  const slips=TRAIL.map(({pos},i)=>{
-    const f=clay();
-    const c=[0xff8f7f,0xffb124,0xe3391d][i];
-    for(let j=0;j<5;j++){
-      const a=j*Math.PI*.4;
-      f.ball(c,[Math.cos(a)*.173,Math.sin(a)*.173,0],[.166,.117,.056],[0,0,a]);
-    }
-    f.ball(0xffdc85,[0,0,0],.095);
-    f.tube(0xffc275,[0,-.3,0],[0,-.52,0],.031,.062);
-    const flower=f.mesh(scene,[pos[0],1.11,-pos[1]]);
-    flower.material.emissive.setHex(0x582205);
-    flower.visible=false;
-    return flower;
-  });
+  const props=marketProps(scene,dispose);
   const arrows=new T.InstancedMesh(new T.ConeGeometry(.104,.27,4),
     new T.MeshBasicMaterial({color:0xffcc67,transparent:true,opacity:.94}),90);
   arrows.count=0;
@@ -121,16 +109,13 @@ export function furnish(scene,zone,dispose) {
   scene.add(glows);
   function paint(game,room=game.home) {
     decorate(room);
-    slips.forEach((o,i)=>{o.visible=game.trail&&!game.petals.includes(TRAIL[i].id);});
+    props.paint(game,room);
   }
-  function tick(camera,glow,now,still){
+  function tick(glow,now,still){
     if(glass)glass.emissiveIntensity=.18+glow*.92;
     bulbs.material.opacity=.015+glow*.29;
     glows.material.opacity=.028+.42*glow;
-    for(const [i,o] of slips.entries())if(o.visible){
-      o.quaternion.copy(camera.quaternion);
-      o.position.y=1.23+(still?0:Math.sin(now*.002+i)*.069);
-    }
+    props.tick(now,still);
   }
   return {paint,guide,tick};
 }

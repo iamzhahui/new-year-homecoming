@@ -44,18 +44,9 @@
 }
 .gz-station .gz-bloom {height:auto;max-width:100%;flex-shrink:0}
 .gz-station .gz-tools .gz-seal svg {width:26px;height:26px}
-.gz-view,.gz-shade,.gz-loading {position:absolute;inset:0;width:100%;height:100%;display:block}
+.gz-view,.gz-shade {position:absolute;inset:0;width:100%;height:100%;display:block}
 .gz-view {touch-action:none;cursor:grab}
 .gz-view:active {cursor:grabbing}
-.gz-loading {
-  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;
-  color:#fff0cb;background:radial-gradient(ellipse at top,#37665d,#112e28);
-}
-.gz-loading h1 {font:700 clamp(22px,4vw,42px)/1.32 var(--serif);letter-spacing:.085em}
-.gz-loading progress {appearance:none;height:5px;width:min(280px,75vw);border:none;border-radius:5px;overflow:hidden}
-.gz-loading progress::-webkit-progress-bar {background:#182d2499}
-.gz-loading progress::-webkit-progress-value {background:#e6b968}
-.gz-loading span {font-size:13px;color:#ecd9b4}
 .gz-shade {pointer-events:none;background:linear-gradient(#11221865,transparent 18%,transparent 73%,#1a100a68)}
 .gz-tools {position:absolute;top:var(--y);left:var(--x);right:var(--x);display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:none}
 .gz-tools button {pointer-events:auto}
@@ -118,7 +109,10 @@
 .gz-map-paper .gz-map {cursor:crosshair}
 .gz-map-key i {width:11px;height:11px;background:#e96639;border:1px solid #fff;border-radius:50%}
 .gz-map-pin {cursor:pointer}
-.gz-map-pin:hover circle:last-of-type {fill:var(--ruby)}
+.gz-map-pin:hover circle:last-of-type:not([fill="transparent"]) {fill:var(--ruby)}
+/* The SVG uses metres. A pixel outline on the group would cover a whole stall. */
+.gz-station .gz-map-pin:focus-visible {outline:none}
+.gz-station .gz-map-pin:focus-visible circle[fill="transparent"] {r:3.62;stroke:#8e2b15;stroke-width:.5;stroke-dasharray:1 .42}
 .gz-map-list b.gz-done {color:#fff2c9;background:var(--jade)}
 .gz-map-list button[aria-pressed="true"] b {background:#ffdfa2;color:#632916}
 .gz-station[lang="en"] .gz-map-list button {line-height:1.22;padding:5px;font-size:13px}

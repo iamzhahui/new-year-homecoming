@@ -46,11 +46,7 @@
 .gz-station .gz-glyphs button:disabled {opacity:.26}
 .gz-paper-display canvas {width:auto;height:100%;max-height:345px;box-shadow:0 7px 19px #85230636}
 .gz-paper-display {padding:15px 0;background:radial-gradient(ellipse at top,#b5592f,#6e3422);border-radius:19px}
-.gz-result {text-align:center;justify-items:stretch;gap:12px}
-.gz-result-medal {margin:auto;display:grid;place-items:center;width:96px;height:96px;border-radius:50%;border:4px double var(--ruby);
-  box-shadow:inset 0 0 0 6px #b1481d0c;animation:gz-seal .24s ease-out}
 @keyframes gz-seal {from {opacity:0;scale:1.36} to {opacity:1;scale:1}}
-.gz-result h3 {font:800 26px var(--serif);color:var(--ruby)}
 .gz-tea {width:100%;max-height:217px;border-radius:18px;background:#f5e3bb}
 .gz-station .gz-pour {background:var(--jade);color:#ffefc9;touch-action:none;-webkit-touch-callout:none}
 .gz-rub {width:min(71vw,282px);aspect-ratio:1;margin:9px auto;display:grid;grid-template-columns:repeat(3,1fr);

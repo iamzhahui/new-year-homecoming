@@ -1,3 +1,4 @@
+import { aimPitch } from "./sights.mjs";
 import { drawScroll } from "./paper.mjs";
 import { createNavigator, distance, bearing, headingStep, lengthOf, turn, TRAIL } from "./navigation.mjs";
 
@@ -6,16 +7,51 @@ const dir = degrees => degrees*Math.PI/180;
 const travelKeys = ["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowRight","ArrowLeft","ShiftLeft","ShiftRight"];
 const clamp = (v,l,h) => Math.max(l,Math.min(h,v));
 
+// A transient gateway error at the door should leave the illustration
+// on screen. Retry only before streaming starts, never for missing files.
+async function download(file,signal,request){
+  const url=root+file;
+  for(let attempt=0;attempt<2;attempt++){
+    if(attempt)await new Promise(resolve=>setTimeout(resolve,420));
+    signal.throwIfAborted();
+    let response;
+    try {
+      response=await request(url,{signal});
+    } catch(error) {
+      if(attempt||signal.aborted||!(error instanceof TypeError))throw error;
+      continue;
+    }
+    if(response.ok)return response;
+    await response.body?.cancel();
+    if(![408,502,503,504].includes(response.status)||attempt){
+      throw new Error("Guangzhou "+file+" "+response.status);
+    }
+  }
+}
+
+// Keep fetch and stream failures distinct from WebGL initialization or loss.
+export class MarketAssetError extends Error {}
+async function readAsset(promise,signal){
+  try {return await promise;}
+  catch(error){
+    signal.throwIfAborted();
+    throw new MarketAssetError(error.message,{cause:error});
+  }
+}
+export function requestMarket(file,signal,{request=fetch,read=response=>response}={}){
+  return readAsset(download(file,signal,request).then(read),signal);
+}
+
 export async function startMarket({canvas,signal,api,progress,onReady,onPose,onInteract,onPick,onFail,low=false}) {
-  const response = await fetch(root+"walk.json",{signal});
-  if(!response.ok) throw new Error("Missing market map");
-  const zone=(await response.json()).zones[0];
+  const data=await requestMarket("walk.json",signal,{read:r=>r.json()});
+  const zone=data.zones[0];
   const nav=createNavigator(zone);
-  const { makeScenery } = await import("./scenery.mjs");
+  const { makeScenery } = await readAsset(import("./scenery.mjs"),signal);
   signal.throwIfAborted();
   let clockOffset=0,followed=null,role=null;
   const clock=()=>new Date(Date.now()+clockOffset);
-  const world=await makeScenery({canvas,zone,signal,progress,low,clock});
+  const loadModel=read=>requestMarket(zone.model,signal,{read});
+  const world=await makeScenery({canvas,zone,nav,signal,progress,low,clock,loadModel});
   if(signal.aborted) return;
   const state={
     pos:zone.spawn.slice(0,2),yaw:dir(zone.spawn[2]),pitch:.17,
@@ -30,7 +66,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
     needsReport=false;
     poseTime=time;
     const near=nav.nearest(state.pos,state.yaw);
-    onPose({pos:state.pos,yaw:state.yaw,near:near?.id??null,
+    onPose({pos:state.pos,yaw:state.yaw,pitch:state.pitch,near:near?.id??null,
       destination:goal?.id,remaining:goal?lengthOf([state.pos,...path]):0,arrived,
       route:goal?[state.pos,...path]:[]});
     arrived=null;
@@ -62,7 +98,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
   }
   function interact() {
     const p=nav.nearest(state.pos,state.yaw);
-    if (p) onInteract(p.id);
+    onInteract(p?.id??null,true);
   }
   function refresh() {
     dirty=true;
@@ -74,7 +110,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
     turntable:world.turntable,drawScroll,
     isPortrait:()=>canvas.clientWidth<canvas.clientHeight,
     roomShot:(view,room,game,phase)=>{
-      world.paint(game,room);
+      world.paint({...game,home:room},room);
       const pic=world.stillShot({...state,phase:phase??state.phase,view:{...view,interior:true},still:true});
       world.paint(game);dirty=true;return pic;
     },
@@ -211,7 +247,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
         const reached=goal;
         stop();
         if(reached.yaw!=null) {
-          aim=[dir(reached.yaw),reached.id==="westgate"?.17:reached.id==="crossing"?.068:["flower","kumquat","scroll","blessing","bouquet"].includes(reached.id)?.028:-.074];
+          aim=[dir(reached.yaw),aimPitch(reached.id)];
           arrived=reached.id;
         }
       }

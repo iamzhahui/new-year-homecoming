@@ -12,10 +12,12 @@ export function headingStep(yaw, forward, right, metres) {
   return [(s * forward + c * right) * scale, (c * forward - s * right) * scale];
 }
 
+// Sui holds the paper knot just outside the extent of her sleeves.
+export const tasselPos=[26.33,-.85,1.06];
 export const TRAIL = [
-  { id: "south", pos: [-18, -6.33], yaw: 0, name: "灯南·桃花|South · Peach" },
-  { id: "west", pos: [-24.24, 0], yaw: 90, name: "灯西·金桔|West · Citrus" },
-  { id: "north", pos: [-18, 6.33], yaw: 180, name: "灯北·木棉|North · Kapok" },
+  { id: "south", pos: [-18, -6.33], yaw: 0, face:"南面|South", name: "灯南·桃花|South · Peach" },
+  { id: "west", pos: [-24.24, 0], yaw: 90, face:"西面|West", name: "灯西·年桔|West · Citrus" },
+  { id: "north", pos: [-18, 6.33], yaw: 180, face:"北面|North", name: "灯北·木棉|North · Kapok" },
 ];
 
 // The icon belongs on the stall itself. The walker stops one aisle away,
@@ -27,11 +29,28 @@ const fronts={
 };
 export const mapAnchor=spot=>fronts[spot.id]??spot.pos;
 
-export function createNavigator(zone) {
+// The stand positions also keep walking paths out of the shopkeepers.
+// A fixed lens can be tested with the street actors removed for a portrait.
+export const locals=[
+  ["westgate",25.87,-1.56,0,1.04],["kumquat",4.92,3.21,1,1.02],["flower",1.45,-3.21,2,1.01],
+  ["scroll",7.96,-3.23,3,1.04],["tea",1.83,13.56,4,.99],["portrait",-7.66,-9.1,5,1.01],
+  ["crossing",-14.31,1.94,6,.91],["bouquet",-20.99,-17.69,7,1.03],["blessing",-20.99,14.31,8,.98],
+  ["print",-5.06,22.34,9,1.04],["orchid",-5.06,-22.34,10,.98],["home",-44.27,-2.59,11,.98],
+];
+
+export function createNavigator(zone,{staff=true}={}) {
   const [left, bottom, right, top] = zone.bounds;
-  const margin = .255;
+  const margin = .31;
   const blocks = zone.blocks.map(([x0, y0, x1, y1]) =>
     [x0 - margin, y0 - margin, x1 + margin, y1 + margin]);
+  if(staff){
+    for(const [,x,y,,size] of locals){
+      const r=.67*size;
+      blocks.push([x-r,y-r,x+r,y+r]);
+    }
+    const [x,y]=tasselPos;
+    blocks.push([x-.33,y-.37,x+.33,y+.37]);
+  }
   const inside = ([x, y]) => x > left && x < right && y > bottom && y < top;
   const free = (p) => inside(p) && !blocks.some(([x0, y0, x1, y1]) =>
     p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1);

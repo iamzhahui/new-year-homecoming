@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, Download, Flower2, Home as House, Images, MapPinned, Send, Stamp, TreeDeciduous, X } from "lucide-react";
+import { QuestLog } from "./quest";
+import { active } from "./lamp.mjs";
 import { Line, Choices } from "./crafts";
 import { Blossom, locations } from "./map";
 import { arrange,itemName,nextStop,options,stamps } from "./story.mjs";
@@ -143,7 +145,7 @@ export function Postcard({game,pose,api,tr,dismiss,store,from,open,team,visiting
   </div>;
 }
 
-export function Journal({game,zone,apply,go,tr,cards,open}) {
+export function Journal({game,zone,apply,go,tr,cards,open,visiting}) {
   const [view,choose]=useState(null);
   const goal=zone.spots.find(p=>p.id===nextStop(game));
   const sorted=cards.slice().sort((a,b)=>b.time-a.time);
@@ -157,16 +159,17 @@ export function Journal({game,zone,apply,go,tr,cards,open}) {
   </div>;
   return <div className="gz-controls">
     <div className="gz-book-top"><span>{tr("丁未 · 广州|Guangzhou · Year of the Goat")}</span><b>{game.seals.length} / 12</b></div>
+    <QuestLog {...{game,apply,go,tr,visiting}}/>
     <div className="gz-seals">{zone.spots.map(p=>{
       const done=game.seals.includes(p.id);
       return <button key={p.id} aria-label={tr(p.name)+(done?tr(" 已盖印| collected"):"")} onClick={()=>go(p.id)}
         className={done?"gz-stamped":""}><Blossom/>{tr(locations[p.id].join("|"))}</button>;
     })}</div>
-    {game.seals.length<12?<button className="gz-solid" onClick={()=>go(goal.id)}>
+    {!active(game.lamp)&&(game.seals.length<12?<button className="gz-solid" onClick={()=>go(goal.id)}>
       <MapPinned/>{tr("下一站 · |Next · ")}{tr(goal.name)}</button>:
       <button className="gz-solid" onClick={()=>go("home")}><Blossom/>
         {tr(game.home.glass?"十二花印 · 回家换彩窗|12 seals · Change the glass":"十二花印齐了，回家装彩窗|12 seals · Fit stained glass at home")}
-      </button>}
+      </button>)}
     {!!assets.length&&<>
       <h3>{tr("随身年礼|My gifts")}</h3>
       <div className="gz-items">{assets.map(k=>{

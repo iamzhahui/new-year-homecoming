@@ -3,8 +3,8 @@ import {
   ArrowRight, Camera, Check, ChevronRight, Flower2, Home, MapPinned, RotateCcw,
   Stamp, TreeDeciduous, UsersRound,
 } from "lucide-react";
-import { defaultItem, nextStop, options, recipes, stamps } from "./story.mjs";
-import { Blossom,locations } from "./map";
+import { defaultItem, options, recipes } from "./story.mjs";
+import { Blossom } from "./map";
 
 export function Line({name,children}) {
   return <div className="gz-line"><b>{name}</b><span>{children}</span></div>;
@@ -192,29 +192,6 @@ export function Scroll({api,tr,finish,game,team,open}) {
           if(sealed)finish({type:"craft",item},"挥春已落印|Your scroll is sealed");
           else{press(true);api.sound?.("stamp");}
         }}><Stamp/>{tr(sealed?"收好挥春|Keep scroll":"按下羊印|Press ram seal")}</button></div>
-    </div>
-  </div>;
-}
-
-export function Result({result,tr,go,open,dismiss,replay,game}) {
-  const [title,id]=result;
-  const complete=game.seals.length===stamps.length;
-  const decorate=["kumquat","flower","scroll","bouquet","print","orchid"].includes(id);
-  const route=id==="orchid"&&!game.flowers?"flower":decorate?"home":nextStop(game);
-  const photo=id==="home"&&complete;
-  const caption=photo?"在客厅留影|Take a room photo":complete&&!game.home.glass?
-    "回家装十二花印彩窗|Fit stained glass at home":route==="home"?"去客厅布置|Decorate home":null;
-  return <div className="gz-result gz-controls">
-    <div className="gz-result-medal"><Blossom ink="#ba3629" size={62}/></div>
-    <h3>{tr(title)}</h3>
-    <p>{tr("花街手账|Journal")} · {game.seals.length}/12 {tr("枚花印|seals")}</p>
-    <button className="gz-solid" onClick={()=>photo?open("photo"):go(route)}>
-      {caption?tr(caption):tr("下一站 · |Next · ")+tr(locations[route].join("|"))}<ArrowRight/>
-    </button>
-    <div className="gz-choices">
-      <button onClick={replay}><RotateCcw/>{tr("再玩一次|Again")}</button>
-      <button onClick={()=>open("book")}>{tr("看手账|Journal")}</button>
-      <button onClick={dismiss}>{tr("逛逛|Walk")}</button>
     </div>
   </div>;
 }

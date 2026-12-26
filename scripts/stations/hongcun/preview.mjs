@@ -17,8 +17,13 @@ const html=`<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173733">
 <title>年到万家 · 黄山宏村</title>
+<link rel="preload" as="image" href="/places/hongcun/moon-letter.webp" fetchpriority="high">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/hongcun.css">
-</head><body style="margin:0;background:#183832"><div id="root"></div>
+</head><body style="margin:0;background:#183832"><div id="root"><div class="hc"><section class="hc-opening" aria-busy="true">
+<img src="/places/hongcun/moon-letter.webp" alt="" fetchpriority="high">
+<div class="hc-inscription"><div class="hc-place">年到万家<i></i>安徽 · 黄山</div>
+<h1>宏村<i>黄山</i></h1><h2>鱼灯寻月</h2><p>画桥下漂来一封信，红梅印里藏着鱼灯的秘密。</p>
+<div class="hc-gate-foot" role="status"><i></i>正在铺开宏村画卷…</div></div></section></div></div>
 <script type="module" src="/hongcun.js"></script></body></html>`;
 async function bundle() {
   const out=await build({
@@ -61,10 +66,10 @@ const server=createServer(async(req,res)=>{
   }else if(files.has(pathname)){
     res.writeHead(200,{"Content-Type":pathname.endsWith(".css")?"text/css":"text/javascript"});
     res.end(files.get(pathname));
-  }else if(pathname===scene){
-    const path=join(root,"public",scene);
+  }else if(pathname===scene||pathname==="/places/hongcun/moon-letter.webp"){
+    const path=join(root,"public",pathname);
     try{
-      res.writeHead(200,{"Content-Type":"application/octet-stream","Content-Length":statSync(path).size});
+      res.writeHead(200,{"Content-Type":pathname===scene?"application/octet-stream":"image/webp","Content-Length":statSync(path).size});
       const source=createReadStream(path);
       source.on("error",()=>res.destroy());
       source.pipe(res);

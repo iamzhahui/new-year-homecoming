@@ -3,25 +3,24 @@ import {ArrowRight, Camera, CloudRain, Fish, Footprints, RotateCcw} from "lucide
 import {byId} from "./village.mjs";
 import {lampId,mark} from "./journal.mjs";
 import {couplets,coffeeNames} from "./pigments.mjs";
-import {LanternStudio} from "./Lantern";
 import {CoffeeWindow, Breakfast, FoodList} from "./TeaTable";
-import {Gathering, Drum, FollowWater, Observation} from "./Observe";
+import {Gathering, Observation} from "./Observe";
 import {Skywell} from "./Skywell";
 
 const replays={
   shore:["academy","湖岸识景笺|Lake silhouette"],
   hall:["carving","门楼小记|Gate sketch"],
   trees:["market","古树同行牌|Meeting sign"],
-  corner:["lantern","听鼓笺|Drum note"],
   breakfast:["lantern","年早点已放入行囊|Breakfast packed"],
   window:["tea","窗边风味卡|Window tasting card"],
 };
 
-function Inn({t,book,setup,show,visit,photo,room}) {
+function Inn({t,book,setup,show,visit,photo,room,quest,guide}) {
   const [moved,choose]=useState(false);
   const home=room?.home||book.home;
   const sameLamp=home.lamp&&book.lamp&&lampId(home.lamp)===lampId(book.lamp);
   const sameBasket=book.market.length>0&&book.market.every(item=>home.basket.includes(item));
+  const arrange=id=>guide(quest.paths.find(c=>c.id===id).steps[2]);
   const place=async choice=>choose(await setup(choice)?"done":"failed");
   return <>
     <div className="hc-room-list">
@@ -31,10 +30,10 @@ function Inn({t,book,setup,show,visit,photo,room}) {
           <button onClick={()=>visit("lantern")}>{t("去扎灯|Make one")}<ArrowRight/></button>}
       </div>
       <div><b>{t("春联|Couplets")}</b>{couplets[book.couplet]?
-        <button aria-pressed={home.couplet===book.couplet} onClick={()=>place("couplet")}>{t("贴上|Put up")} · {couplets[book.couplet][2]}</button>:
+        <button aria-pressed={home.couplet===book.couplet} onClick={()=>arrange("ink")}>{t("贴上|Put up")} · {couplets[book.couplet][2]}</button>:
         <button onClick={()=>visit("paper")}>{t("去写春联|Write a pair")}<ArrowRight/></button>}</div>
       <div><b>{t("年货|Hamper")}</b>{book.market.length?
-        <button aria-pressed={sameBasket} onClick={()=>place("basket")}>{t("摆上年货|Set out treats")}</button>:
+        <button aria-pressed={sameBasket} onClick={()=>arrange("table")}>{t("摆上年货|Set out treats")}</button>:
         <button onClick={()=>visit("market")}>{t("去赶集|Go shopping")}<ArrowRight/></button>}</div>
     </div>
     {(room||home.lamp||home.couplet!==null||home.basket.length>0)&&<p className="hc-dim">
@@ -56,12 +55,11 @@ function Inn({t,book,setup,show,visit,photo,room}) {
 const games={
   shore:Observation,hall:Observation,
   window:CoffeeWindow,breakfast:Breakfast,
-  trees:Gathering,corner:Drum,canal:FollowWater,lantern:LanternStudio,inn:Inn,rain:Skywell,
+  trees:Gathering,inn:Inn,rain:Skywell,
 };
 export function Activity(props) {
-  const {panel,t,book,save,sound,photo,walk,visit,close,show}=props;
-  const water=panel.startsWith("water-");
-  const id=water?"canal":panel;
+  const {panel,t,book,save,sound,photo,visit,walk,close,show}=props;
+  const id=panel;
   const place=byId[id]||byId.inn;
   const [ok,complete]=useState(false),[round,rerun]=useState(0);
   const Component=games[id];
@@ -79,14 +77,13 @@ export function Activity(props) {
       {id==="window"&&<p>{t(coffeeNames[book.coffee])}</p>}
       <div className="hc-row">
         {id==="window"&&<button className="hc-primary" onClick={()=>photo("window")}><Camera/>{t("推窗看月沼|Open the window")}</button>}
-        {id==="corner"&&book.lamp&&<button className="hc-primary" onClick={()=>walk("parade")}>{t("领鱼灯巡游|Lead the parade")}</button>}
         <button className={id==="window"?"":"hc-primary"} onClick={()=>visit(ready[0])}>
           <Footprints/>{t("去|Visit ")}{t(byId[ready[0]].name)}
         </button>
         <button onClick={()=>{complete(false);rerun(round+1);}}><RotateCcw/>{t("再玩一次|Replay")}</button>
         <button onClick={close}>{t("自由走走|Explore")}</button>
       </div>
-    </div>:Component?<Component key={round} {...props} id={id} finish={finish} done={id==="trees"?finish:done} leg={water?Number(panel.at(-1)):0}/>:
+    </div>:Component?<Component key={round} {...props} id={id} finish={finish} done={id==="trees"?finish:done}/>:
     <div className="hc-row">
       {id==="moon"&&!book.lamp&&<button className="hc-primary" onClick={()=>visit("lantern")}><Fish/>{t("先去扎鱼灯|Make a lantern")}</button>}
       <button className={id==="moon"&&!book.lamp?"":"hc-primary"} onClick={()=>{if(id==="moon"&&book.lamp)save({...book,carry:true});photo(id);}}>

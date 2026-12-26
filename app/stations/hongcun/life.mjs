@@ -5,7 +5,8 @@ import * as T from "three";
 import { rooms, world, inside, room, homes, channels, heightAt, stands, byId } from "./village.mjs";
 import { batch, canvasMap, randomStream, vec } from "./matter.mjs";
 import { sculpt, fish, person, disposeGroup } from "./models.mjs";
-import { couplets, sampleLamp } from "./pigments.mjs";
+import {decorate,writing} from "./courtyard.mjs";
+import { sampleLamp } from "./pigments.mjs";
 import { clear, distance } from "./walk.mjs";
 
 const residents = [
@@ -87,25 +88,6 @@ function lamps(scene){
   }));
   scene.add(haze);
   return {red,haze,sources};
-}
-
-function writing(scene,content,x,y,z,w,h,horizontal=false) {
-  const map=canvasMap(horizontal?512:96,(ctx,n,d)=>{
-    ctx.fillStyle="#a71f16";
-    ctx.fillRect(0,0,n,d);
-    ctx.lineWidth=4;
-    ctx.strokeStyle="#ffbe59";
-    ctx.strokeRect(5,5,n-10,d-10);
-    ctx.fillStyle="#ffe093";
-    ctx.font=`bold ${horizontal?76:68}px "STKaiti","KaiTi",serif`;
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    [...content].forEach((c,i)=>ctx.fillText(c,horizontal?n*(i+.5)/content.length:n/2,
-      horizontal?d/2:d*(i+.5)/content.length));
-  },horizontal?96:768);
-  const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
-  sign.position.copy(vec(x,y,z));
-  scene.add(sign);
-  return sign;
 }
 
 function floatingPlum(scene) {
@@ -217,9 +199,9 @@ export function villageLife(scene,low) {
   const decor=new T.Group();
   scene.add(decor);
   let previous, indoors;
-  function dress(save,photo) {
+  function dress(save,photo,arranging) {
     player.carry(save.carry&&!(photo==="home"&&save.home.lamp)?save.lamp:null);
-    const key=JSON.stringify([save.home,save.meet]);
+    const key=JSON.stringify([save.home,save.meet,arranging]);
     if(previous===key)return;
     previous=key;
     for(const child of [...decor.children]) disposeGroup(child);
@@ -233,21 +215,8 @@ export function villageLife(scene,low) {
       indoors.rotation.y=side>0?Math.PI:0;
       decor.add(indoors);
     }
-    if(couplets[couplet]) {
-      const [upper,lower,across]=couplets[couplet];
-      writing(decor,upper,inn.x+1.52,inn.y-.305,1.53,.32,2.55);
-      writing(decor,lower,inn.x-1.52,inn.y-.305,1.53,.32,2.55);
-      writing(decor,across,inn.x,inn.y-.378,2.87,2.54,.408,true);
-    }
-    if(basket?.length){
-      const bowl=sculpt(({rod,orb})=>{
-        rod(0xc69658,0,.12,0,.49,.24,.49);
-        basket.forEach((kind,i)=>orb([0xf2e2c2,0xff7821,0xe04a32,0xc28545,0x9f703a][kind],
-          .23*Math.cos(i*2.1),.28,.23*Math.sin(i*2.1),.176,.157,.182));
-      });
-      bowl.position.copy(vec(-12.3,-5.72,1.02));
-      decor.add(bowl);
-    }
+    if(couplet!==null&&arranging!=="post")decorate(decor,"post",couplet);
+    if(basket?.length&&arranging!=="serve")decorate(decor,"serve",basket);
     if(save.meet && byId[save.meet]){
       writing(decor,byId[save.meet].name.split("|")[0],-38.4,27.21,2.68,1.93,.56,true);
     }
@@ -276,7 +245,10 @@ export function villageLife(scene,low) {
       return Math.abs(u)<r.w/2&&v>0&&v<r.d;
     });
     const shop=!photo&&stallAt(pos)>=0;
-    if(shop){
+    if(state.arranging==="serve"){
+      reading.position.set(-12.17,2.42,5.74);
+      reading.intensity=2.95+night*1.45;
+    }else if(shop){
       reading.position.set(x,h+2.72,-y);
       reading.intensity=night*14;
     }else if(shelter){
@@ -286,7 +258,7 @@ export function villageLife(scene,low) {
     }else reading.intensity=0;
     if(lastPos&&moving)gait+=distance(lastPos,pos);
     lastPos=pos;
-    dress(state.room?{...save,home:state.room.home,meet:state.room.meet}:save,photo);
+    dress(state.room?{...save,home:state.room.home,meet:state.room.meet}:save,photo,state.arranging);
     animateFriend(t,state,still);
     player.body.position.set(x,h+.035,-y);
     player.body.visible=!firstPerson && photo!=="rain" && photo!=="window";
@@ -329,12 +301,14 @@ export function villageLife(scene,low) {
     visitor.bow([0,0]);
     const dir=partner?Math.atan2(partner.body.position.x-x,partner.body.position.z+y):onStage?Math.PI/2:Math.PI-(moving?heading:yaw);
     face(player,dir,dt);
-    player.bow(partner?greetingPose(reply?age-.32:age,gap):[0,0],shop,gap);
+    state.salute=partner?greetingPose(reply?age-.32:age,gap):[0,0];
+    player.bow(state.salute,shop,gap);
     if(partner){
       partner.bow(greetingPose(reply?age:age-.32,gap),false,gap);
       if(partner===visitor)face(visitor,dir+Math.PI,dt,22);
       carriedLight.intensity=0;
     }
+    if(firstPerson&&!photo&&!shop&&state.friend&&!moving)carriedLight.intensity=Math.max(carriedLight.intensity,.75+night*1.68);
     if((parading&&state.leg>0)||state.finale)trail.add(pos);
     else trail.reset();
     for (const [i,companion] of team.entries()) {

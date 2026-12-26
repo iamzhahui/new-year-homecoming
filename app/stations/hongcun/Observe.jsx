@@ -1,5 +1,5 @@
-import {useState} from "react";
-import {Ear, Footprints, Navigation, Volume2} from "lucide-react";
+import {useEffect,useLayoutEffect,useState} from "react";
+import {ArrowLeft,ArrowRight,Lightbulb,X} from "lucide-react";
 import {byId} from "./village.mjs";
 
 const motifs=[
@@ -37,49 +37,40 @@ export function Gathering({t,book,save,done,room,client}) {
   </>;
 }
 
-export function Drum({t,sound,finish,quiet}) {
-  const [side]=useState(()=>Math.random()<.5?-1:1);
-  const [heard,listen]=useState(0),[hint,wrong]=useState(false);
-  return <>
-    <div className="hc-row"><button className="hc-primary" onClick={()=>{listen(heard+1);sound("listen",side*.92);}}>
-      {quiet?<Ear/>:<Volume2/>}{t(quiet?"看灯穗|Watch tassels":"听一听|Listen")}</button></div>
-    {heard>0&&<>
-      <div className="hc-soundclue" key={heard}>{t(side<0?"左边灯穗轻摇 · 咚 咚 咚　锵|Left tassel sways · dum dum dum clang":
-        "右边灯穗轻摇 · 咚 咚 咚　锵|Right tassel sways · dum dum dum clang")}</div>
-      <div className="hc-row">{[-1,1].map(s=><button key={s} onClick={()=>{if(side===s)finish();else wrong(true);}}>{t(s===-1?"左巷|Left lane":"右巷|Right lane")}</button>)}</div>
-      {hint&&<p>{t("找灯穗摇动的那边。|Choose the side with the swaying tassel.")}</p>}
-    </>}
-  </>;
-}
-
-const directions = ["北|North","东|East","南|South","西|West"];
-export function FollowWater({t,leg,walk,sound,visit}) {
+const east="东|East",west="西|West",north="北|North",south="南|South";
+export function FollowWater({t,task,api,walk,exit,sound,reduce}){
   const [hint,set]=useState(false);
-  const upstream=[0,1,0][leg];
-  const options=[[2,0],[1,3],[0,2]][leg];
-  return <>
-    <div className="hc-artboard hc-stream">
-      <svg viewBox="0 0 360 142" aria-hidden="true">
-        <defs><g id="hc-flower">{Array.from({length:5},(_,i)=><ellipse key={i} transform={`rotate(${72*i})`} cy="-5" rx="4" ry="6" fill="#e36551"/>)}
-          <circle r="2.5" fill="#ffcf6a"/></g></defs>
-        <path d="M20 24h320v94H20Z" fill="#668c81"/>
-        <path d="M20 31h320M20 110h320" stroke="#a1c9b0" strokeWidth="3"/>
-        {[0,1,2].map(i=><g key={i} transform={`translate(${i*100} 0)`}>
-          <g transform={`translate(64 ${56+i%2*25})`}><use href="#hc-flower" className="hc-petal"/></g>
-          <path d="M104 69h-32m11-9-11 9 11 9" fill="none" stroke="#fff2cf" strokeWidth="3"/>
-        </g>)}
-        <g fontSize="15" fill="#173f33" fontWeight="700"><text x="21" y="139">{t(directions[upstream+2])}</text>
-        <text x="339" y="139" textAnchor="end">{t(directions[upstream])}</text></g>
-      </svg>
+  const leg=task.leg||0;
+  const [left,right]=leg===1?[east,west]:[south,north];
+  const upstream=leg===1?0:1;
+  const clue=t(leg===1?"花瓣漂向西边，逆流要往哪走？|Blossoms drift west. Which way is upstream?":
+    "花瓣漂向南边，逆流该往哪走？|Blossoms drift south. Which way is upstream?");
+  useLayoutEffect(()=>{api.current?.focus({id:"upstream",leg});},[leg,api]);
+  function choose(side){
+    if(side===upstream){
+      sound("ink");exit();walk("water",leg);
+    }else{set(true);sound("tap");}
+  }
+  useEffect(()=>{
+    const key=e=>{
+      if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+      if(e.key==="Escape")exit();
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight")choose(Number(e.key==="ArrowRight"));
+    };
+    window.addEventListener("keydown",key);
+    return ()=>window.removeEventListener("keydown",key);
+  });
+  return <section className="hc-field hc-follow" aria-label={t(task.name)}>
+    <header><div><small>{t("水圳窄巷|Water Lane")}　/　{leg+1} · 3</small>
+      <h2>{t(["认水流|Read the water","绕石板|At the stone slab","找月沼|To Moon Pond"][leg])}</h2>
+      </div><button onClick={exit} aria-label={t("回到村里|Back to village")}><X/></button></header>
+    <div className="hc-field-goal" role="status">
+      <strong>{reduce||hint?clue:t("看水里的梅花，选与花瓣漂流相反的方向。|Follow the petals upstream. Choose the opposite direction to their drift.")}</strong>
     </div>
-    <h3>{t(["第一段 · 认水流|1 · Read the water","第二段 · 石板旁|2 · By the stone slab","第三段 · 找月沼|3 · Find the pond"][leg])}</h3>
-    <p>{t("花瓣正漂向|Petals drift ")}{t(directions[upstream+2])}{t("。要去上游，该往哪里走？|. Which way is upstream?")}</p>
-    <div className="hc-row">
-      {options.map(n=><button key={n} onClick={()=>{if(upstream===n){sound("ink");walk("water",leg);}else{set(true);sound("tap");}}}>
-        <Navigation style={{transform:`rotate(${n*90-45}deg)`}}/>{t(directions[n])}
-      </button>)}
-      <button onClick={()=>visit("moon")}><Footprints/>{t("先自由逛|Explore instead")}</button>
-    </div>
-    {hint&&<p role="status">{t("逆着花瓣漂来的方向走。|Go against the flow of the petals.")}</p>}
-  </>;
+    <footer>
+      <button onClick={()=>choose(0)}><ArrowLeft/>{t(left)}</button>
+      <button onClick={()=>set(!hint)} aria-pressed={hint}><Lightbulb/>{t(hint?"继续观察|Watch":"看水向|Hint")}</button>
+      <button onClick={()=>choose(1)}>{t(right)}<ArrowRight/></button>
+    </footer>
+  </section>;
 }

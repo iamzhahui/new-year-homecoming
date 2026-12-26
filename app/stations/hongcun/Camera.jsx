@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {Aperture, Camera, Columns2, Crosshair, Download, Moon, Plus, Minus, Sun, X} from "lucide-react";
 import {frames,postcard,vantage,savePhoto} from "./postcards.mjs";
+import {progress} from "./quests.mjs";
 import {prize} from "./river.mjs";
 import {phases} from "./daylight.mjs";
 
@@ -17,7 +18,9 @@ export function Print({card,t}) {
 
 export function Viewfinder({id,api,status,t,close,setPhase,phase,sound,earned,visit,show,book,temporary}) {
   const unlocked=book.blossoms>=prize;
-  const [frame,pick]=useState(unlocked?3:1),[card,view]=useState(null),[busy,loading]=useState(false);
+  const gold=progress(book).level>=4;
+  const choices=[0,1,2,...unlocked?[3]:[],...gold?[4]:[]];
+  const [frame,pick]=useState(gold?4:unlocked?3:1),[card,view]=useState(null),[busy,loading]=useState(false);
   const [warning,warn]=useState(null),[paired,compare]=useState(false);
   const guided=["bridge","moon"].includes(id);
   const aligned=!guided||Math.abs(status.pan)<.064&&Math.abs(status.tilt)<.098&&(status.zoom||1)<=1.31;
@@ -70,7 +73,7 @@ export function Viewfinder({id,api,status,t,close,setPhase,phase,sound,earned,vi
         <button aria-label={t("缩小|Zoom out")} onClick={()=>adjust({zoom:Math.max(.75,zoom-.1)})}><Minus/></button>
         <button onClick={()=>adjust({pan:0,tilt:0,zoom:1})}><Crosshair/>{t("自动取景|Auto frame")}</button>
         <button className="hc-shutter" disabled={busy||!aligned} onClick={shoot} aria-label={t("按下快门|Take photo")}><Camera/></button>
-        <button onClick={()=>pick((frame+1)%(unlocked?frames.length:frames.length-1))}><Aperture/>{t(frames[frame])}</button>
+        <button onClick={()=>pick(choices[(choices.indexOf(frame)+1)%choices.length])}><Aperture/>{t(frames[frame])}</button>
         <button aria-label={t("放大|Zoom in")} onClick={()=>adjust({zoom:Math.min(1.6,zoom+.1)})}><Plus/></button>
       </div>
     </div>

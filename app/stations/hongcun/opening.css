@@ -1,0 +1,68 @@
+.hc-opening{position:absolute;inset:0;z-index:40;overflow:hidden;background:radial-gradient(ellipse at 70% 12%,#587892,#133d4b 45%,#0d2b36 88%);color:#ffefd1;display:flex;align-items:center}
+.hc-opening img,.hc-opening:after,.hc-sparks{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:66% 33%;pointer-events:none}
+.hc-opening:after{content:"";background:linear-gradient(90deg,#072834a6,rgba(7,33,44,.48) 27%,transparent 56%),linear-gradient(0deg,#031e2d40,transparent 26%)}
+.hc-sparks i{position:absolute;width:3px;height:3px;background:#ffefa8;border-radius:50%;box-shadow:0 0 5px 1px #ffc26e;animation:hc-ember 7s ease-in-out infinite}
+@keyframes hc-ember{0%,100%{opacity:0}50%{opacity:.9}100%{transform:translate(23px,-105px)}}
+.hc-gate-top{position:absolute;z-index:2;display:flex;justify-content:space-between;inset:var(--top) var(--edge) auto}
+.hc-gate-top button{border-radius:50%;border-color:#ffe3b67a;background:#092836a6;color:#fff2d4;min-width:44px;padding:8px}
+.hc-inscription{position:relative;z-index:1;width:min(39vw,485px);margin-left:9vw;transform:translateY(3%);text-shadow:0 2px 10px #082736}
+.hc-place{font-size:13px;display:flex;align-items:center;gap:14px;letter-spacing:.19em;color:#fce2b2}
+.hc-place i{width:32px;height:1px;background:#ffdfafaa}
+.hc-inscription h1{display:flex;align-items:center;gap:.15em;margin:clamp(10px,2.3vh,26px) 0 .13em -.04em;font:700 clamp(70px,min(11vw,19vh),164px)/1.1 "STKaiti","KaiTi",var(--song);letter-spacing:.07em;color:#fff3d5}
+.hc-inscription h1 i{padding:.3em .15em .15em;border:1px solid #ffdfad;outline:3px solid #a32f1c;border-radius:2px;background:#ad3927;writing-mode:vertical-rl;text-shadow:none;transform:rotate(4deg);font:700 .175em/1.12 var(--song);letter-spacing:.17em}
+.hc-inscription h2{display:flex;align-items:center;gap:.65em;padding:0;font:600 clamp(21px,2.5vw,38px)/1.24 var(--song);letter-spacing:.28em;color:#ffd497}
+.hc-inscription h2 svg{width:1.88em;stroke:currentColor;fill:none;stroke-width:1.25}
+.hc-inscription p{margin:clamp(15px,3.6vh,36px) 0 clamp(21px,4.6vh,46px);font:500 clamp(15px,1.24vw,20px)/1.8 var(--song);text-wrap:pretty;color:#fff7e3}
+.hc-gate-actions{display:flex;gap:12px;align-items:center}
+.hc-gate-actions button{font-size:clamp(15px,1.2vw,18px);font-weight:600;letter-spacing:.06em;padding:10px clamp(12px,1.7vw,30px);min-height:clamp(48px,7.8vh,62px);background:#0d3542cc;color:#fff3d7;border-radius:40px;border-color:#ffdfaa99;box-shadow:0 4px 24px #08273744}
+.hc-gate-actions button:first-child{background:linear-gradient(#c94b2d,#9c2d1f);border:1px solid #ffdd95;box-shadow:0 0 0 2px #9c321c,0 6px 26px #03161e55,inset 0 0 0 3px #ba4127}
+.hc-gate-actions button:disabled{opacity:.83}
+.hc-gate-actions button:hover:not(:disabled),.hc-gate-top button:hover{filter:brightness(1.15)}
+.hc-gate-actions button svg:last-child:not(:only-child){margin-left:6px;width:18px}
+.hc-gate-foot{font-size:13px;color:#ffe4b3;min-height:2.7em;padding-top:16px;letter-spacing:.07em;display:flex;gap:10px;align-items:center}
+.hc-gate-foot progress{appearance:none;width:min(94px,19vw);height:5px;border:0;border-radius:10px;overflow:hidden;background:#ffdf9b44;accent-color:#ffce79}
+.hc-gate-foot progress::-webkit-progress-bar{background:transparent}
+.hc-gate-foot progress::-webkit-progress-value{background:#ffce79}
+.hc-gate-foot progress::-moz-progress-bar{background:#ffce79}
+.hc-gate-foot i{background:#ffcf81;border-radius:50%;height:7px;width:7px;box-shadow:0 0 10px #ffb905;animation:hc-flicker 1s ease alternate infinite}
+@keyframes hc-flicker{to{opacity:.46}}
+.hc[lang=en] .hc-inscription :is(h1,h2,button,.hc-place){letter-spacing:.02em}
+.hc[lang=en] .hc-inscription h1{font-size:clamp(42px,7.9vw,114px)}
+.hc[lang=en] .hc-inscription h1 i{display:none}
+.hc[lang=en] .hc-inscription p{font-family:inherit}
+@media (max-width:960px){
+  .hc-inscription{margin-left:6.5vw;width:46vw}
+  .hc-gate-actions button{letter-spacing:0;padding-inline:14px}
+  .hc-gate-actions button svg:last-child:not(:only-child){display:none}
+}
+@media (max-aspect-ratio:1/1){
+  .hc-opening{align-items:flex-end;background:#0c2f3c}
+  .hc-opening img{height:72%;object-position:77% 23%;mask-image:linear-gradient(black 72%,transparent)}
+  .hc-opening:after{background:linear-gradient(0deg,#092b38 8%,transparent 58%)}
+  .hc-inscription{width:100%;margin:0;transform:none;text-align:center;padding:0 14px max(1.3vh,env(safe-area-inset-bottom))}
+  .hc-opening .hc-inscription :is(h1,h2,.hc-place,.hc-gate-actions,.hc-gate-foot){justify-content:center}
+  .hc-opening .hc-inscription h1,.hc[lang=en] .hc-inscription h1{font-size:clamp(44px,min(18vw,9.2vh),96px);margin:1.5vh 0 .1em}
+  .hc[lang=en] .hc-inscription h1{font-size:min(13vw,7.8vh)}
+  .hc-inscription h2{font-size:clamp(18px,2.7vh,30px)}
+  .hc-inscription .hc-place{font-size:12px;letter-spacing:.15em}
+  .hc-inscription p{font-size:clamp(14px,1.8vh,19px);margin:1.65vh auto 2.6vh;line-height:1.56;max-width:90%}
+  .hc-gate-actions button{min-height:clamp(45px,6.7vh,60px);padding-inline:clamp(12px,5vw,28px)}
+  .hc-gate-actions{gap:3.5vw}
+  .hc-gate-foot{padding-top:12px}
+}
+@media (max-height:530px) and (min-aspect-ratio:1/1){
+  .hc-inscription{width:46vw;margin-left:8vw;transform:translateY(5%)}
+  .hc-inscription h1,.hc[lang=en] .hc-inscription h1{font-size:min(18vh,8.4vw);margin:2vh 0}
+  .hc-inscription h2{font-size:19px}
+  .hc-inscription p{margin:3vh 0 4vh;line-height:1.4;font-size:14px}
+  .hc-gate-actions button{min-height:44px;padding:8px 12px;font-size:14px;gap:6px}
+  .hc-gate-foot{font-size:12px;min-height:25px;padding-top:8px}
+  .hc-place{font-size:11px}
+}
+@media(max-width:345px),(max-height:530px) and (max-width:705px){
+  .hc-inscription .hc-place,.hc-gate-actions svg{display:none}
+  .hc-gate-actions button{padding:7px 12px}
+}
+@media(min-aspect-ratio:19/10){.hc-opening img{object-position:66% 9%}}
+.hc.is-still .hc-opening *{animation:none}
+@media (prefers-reduced-motion:reduce){.hc-opening *{animation:none!important}}

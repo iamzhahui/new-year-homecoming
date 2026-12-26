@@ -26,12 +26,10 @@
 .hc button svg {width:21px;height:21px;stroke-width:1.75;flex-shrink:0}
 .hc button:focus-visible,.hc [tabindex]:focus-visible{outline:3px solid #efaa38;outline-offset:3px}
 .hc button:active:not(:disabled){transform:scale(.96)}
-.hc-view,.hc-load,.hc-veil{position:absolute;inset:0;width:100%;height:100%}
+.hc-view,.hc-veil{position:absolute;inset:0;width:100%;height:100%}
 .hc-view{touch-action:none;cursor:grab}
 .hc-view:active{cursor:grabbing}
-.hc-load,.hc-veil{display:flex;align-items:center;justify-content:center}
-.hc-load{flex-direction:column;gap:14px;color:#ffedc9;background:radial-gradient(ellipse at 50% 90%,#386859,#193832 70%)}
-.hc-load button{color:var(--ink)}
+.hc-veil{display:flex;align-items:center;justify-content:center}
 .hc-top,.hc-controls{position:absolute;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;padding-inline:var(--edge);pointer-events:none;color:var(--cream)}
 .hc-top{top:0;padding-top:var(--top);padding-bottom:80px;background:linear-gradient(#0c262885,transparent)}
 .hc-title,.hc-tools,.hc-action,.hc-controls>*,.hc-top button{pointer-events:auto}
@@ -193,8 +191,6 @@
 }
 .hc-volume{display:grid;gap:12px;grid-template-columns:116px 1fr;align-items:center}
 .hc .hc-volume input{min-width:0}
-.hc .hc-stream svg{width:100%;max-height:min(25dvh,184px)}
-.hc .hc-stream{background:#e7dbb9}
 .hc-cups{display:flex;gap:10px;justify-content:space-evenly}
 .hc-cups>div,.hc-brew{display:grid;justify-items:center;align-content:center;gap:6px;background:#f2e6c7;padding:20px;border-radius:14px}
 .hc-cup{position:relative;width:102px;height:52px;background:linear-gradient(to right,#d7d6bf,#fffbeb 43%,#d3d7c7);border-radius:8px 8px 44px 44px;box-shadow:0 6px 0 -2px #9c916c,0 15px 17px -9px #44332177;margin:19px 0}
@@ -213,7 +209,6 @@
 .hc .hc-choices{display:grid;gap:9px;grid-template-columns:repeat(3,1fr)}
 .hc .hc-choices button{flex-direction:column;padding:12px 7px}
 .hc .hc-choices button svg{width:100%;height:auto}
-.hc-soundclue{background:#e2e9da;border-radius:8px;border-left:3px solid #6c8f7a;padding:14px}
 .hc .hc-skywell{width:min(314px,100%,45dvh);position:relative;margin:14px auto}
 .hc-skywell>svg{width:100%;display:block}
 .hc .hc-skywell button{position:absolute;width:32.5%;height:32.5%;padding:0;border-radius:9px;background:#6b685d;border:0;overflow:hidden}
@@ -221,9 +216,7 @@
 .hc .hc-skywell button svg:first-child{width:100%;height:100%;transition:transform .25s}
 .hc .hc-skywell button svg:last-child{position:absolute;bottom:5px;right:5px;width:18px;height:18px;color:#ffedcd}
 .hc .hc-sky-flow{animation:hc-eddies 1.5s infinite linear}
-.hc .hc-petal{animation:hc-drift 3.6s infinite ease-in-out}
 @keyframes hc-eddies{to{stroke-dashoffset:-30}}
-@keyframes hc-drift{0%{transform:translateX(38px);opacity:0}30%,70%{opacity:1}100%{transform:translateX(-32px);opacity:0}}
 .hc .hc-room-list>div{display:flex;align-items:center;gap:8px;border-bottom:1px solid #dcd8c5;padding:10px 0}
 .hc-room-list b{margin-right:auto;flex-shrink:0}
 .hc .hc-room-list button{padding-inline:10px}
@@ -366,7 +359,7 @@
   .hc .hc-guide-switch button svg{display:none}
   .hc .hc-guide-title h2{font-size:17px}
 }
-.hc.is-still :is(.hc-ox-flow,.hc-sky-flow,.hc-petal){animation:none}
+.hc.is-still :is(.hc-ox-flow,.hc-sky-flow){animation:none}
 
 .hc-street{position:absolute;top:calc(var(--top) + 72px);left:50%;transform:translateX(-50%);width:max-content;max-width:95%;background:#142e29ed;color:#fff5d5;border:1px solid #d9bb8080;box-shadow:0 6px 21px #1c0b0424;border-radius:16px;padding:9px 12px}
 .hc-street>div,.hc-street nav{display:flex;align-items:center;justify-content:space-between;gap:6px}

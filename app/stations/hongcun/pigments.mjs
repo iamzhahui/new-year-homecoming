@@ -4,9 +4,10 @@ export const pigments = [
   {name:"湖青|Lake jade",color:"#167974",light:"#80deba",dark:"#124e51"},
   {name:"柿黄|Persimmon",color:"#e48821",light:"#ffe384",dark:"#ac3c19"},
   {name:"胭脂|Rose",color:"#bc3153",light:"#ff94a0",dark:"#782437"},
+  {name:"月白|Moon white",color:"#cbe8f2",light:"#fffaf0",dark:"#366488"},
 ];
 export const shapes=["团鲤|Round carp","长尾鲤|Veiltail"];
-export const ribbons=["如意穗|Silk tassel","丁未羊纹结|Ram knot"];
+export const ribbons=["如意穗|Silk tassel","丁未羊纹结|Ram knot","星月流苏|Starlight"];
 export const sampleLamp={tone:0,shape:0,scales:[2,0,0,2],ribbon:0};
 export const couplets = [
   ["一圳清流迎福至","满村灯火映春来","岁岁团圆","Water welcomes blessings · Lanterns greet spring"],

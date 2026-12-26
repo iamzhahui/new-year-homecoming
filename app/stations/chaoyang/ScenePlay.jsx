@@ -9,6 +9,7 @@ const runTime = { square: 5.6, turn: 12, follow: 54 };
 const titles = { ...photoTitles, square: "塔下听头鼓|Opening beats", turn: "中华路转角|Zhonghua bend",
   follow: "跟队观演|Parade walk", camera: "街头随拍|Street photo" };
 const vantage = ["全景|Wide", "侧面|Side"];
+const opening = ["全景|Wide","脸谱近景|Face paint"];
 const directions = ["左侧|Left", "右侧|Right"];
 
 function subtitle(id, fraction, count) {
@@ -20,7 +21,7 @@ function subtitle(id, fraction, count) {
   if (id === "turn") {
     if (fraction < .33) return "看两列人怎样从直行变成转弯。|Watch the two files approach the turn.";
     if (fraction < .7) return "看，前排转向了，后排还在踏步。|The leaders turn while the back rows keep stepping.";
-    return "槌声更快了，留一张巡游剪影吧。|The clacks quicken. Capture the line in motion.";
+    return "槌声更快了，留意前排踏步的变化。|The clacks quicken. Watch the change in footwork.";
   }
   if (fraction < .23) return "中华路 · 一手一槌，循鼓而行|Zhonghua Road · A stave in each hand";
   if (fraction < .39) return "转入新华路 · 留意内外两排的步幅|Xinhua Road · Watch the two lines turn";
@@ -145,13 +146,13 @@ export default function ScenePlay({ id, engine, t, sound, hud, mode, reduced, cl
     <div className="cy-film-top">
       <button className="cy-round" onClick={close} aria-label={t("回到街上|Back to the street")}><ArrowLeft/></button>
       <div><h2>{t(titles[id])}</h2>
-        <span>{onStage ? t("取景自 2026 春节 · 游戏剪影展演|Inspired by 2026 · Paper-cut performance")
+        <span>{onStage ? t("取景自 2026 春节 · 英歌展演|Inspired by 2026 · Yingge performance")
           : night ? t("游戏灯夜 · 观景回放|Lantern night · Replay")
             : t(hud.place) + " · " + (mode ? t("回放|Replay") : hud.clock)}</span>
       </div>
     </div>
     {!picture && id !== "camera" && <div className="cy-film-tools">
-      {(id === "follow" ? directions : vantage).map((s, i) =>
+      {(id === "follow" ? directions : id==="square" ? opening : vantage).map((s, i) =>
         <button key={i} onClick={() => swap(i)} aria-pressed={angle === i}>{t(s)}</button>)}
       {night && <button aria-pressed={blooms} onClick={() => setBlooms(v => !v)}><Sparkles/>{t("光花|Lights")}</button>}
     </div>}

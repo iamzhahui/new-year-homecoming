@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { ORDER, MAIN, district, nearby, distance, location, wrap } from "../../../app/stations/chaoyang/district.mjs";
+import { PerspectiveCamera, Vector3 } from "three";
+import { hosts } from "../../../app/stations/chaoyang/actors.mjs";
+import { ORDER, MAIN, district, gongView, rack, nearby, distance, location, wrap } from "../../../app/stations/chaoyang/district.mjs";
 import { navigatorFor } from "../../../app/stations/chaoyang/navigation.mjs";
 import { frame } from "../../../app/stations/chaoyang/world.mjs";
 import { daylight } from "../../../app/stations/chaoyang/day.mjs";
@@ -16,7 +18,9 @@ test("chaoyang · editable district exports all six legacy spots, two extras and
   assert.deepEqual(zone.spots.map(s => s.id), ["0","1","2","3","4","5"]);
   assert.deepEqual(zone.extra.map(s => s.id), ["finale","terrace"]);
   assert.equal(MAIN.length, 6);
-  assert.equal(ORDER.length, 8);
+  assert.equal(ORDER.length, 9);
+  assert.ok(nav.free(...area.stops.kueh.pos));
+  assert.equal(nav.free(-9,16.8),false);
   const file = publicFile(zone.model);
   assert.ok(file.byteLength <= 25 * 1024 * 1024);
   const glb = gunzipSync(file);
@@ -27,7 +31,7 @@ test("chaoyang · editable district exports all six legacy spots, two extras and
     assert.ok(data.nodes.some(node => node.name === section), section);
 });
 
-test("chaoyang · all 56 ordered walks are clear including diagonal shortcuts and doorway turns", () => {
+test("chaoyang · all 72 ordered walks are clear including diagonal shortcuts and doorway turns", () => {
   let routes = 0;
   for (const id of ORDER) {
     const here = area.stops[id];
@@ -54,12 +58,12 @@ test("chaoyang · all 56 ordered walks are clear including diagonal shortcuts an
       routes++;
     }
   }
-  assert.equal(routes,56);
+  assert.equal(routes,72);
 });
 
 test("chaoyang · cross-canal directions trace the parade bend, bridge, field and doorways both ways", () => {
   const at = id => area.stops[id].pos;
-  for (const west of ["drum","square","tea","gong","terrace","turn"]) {
+  for (const west of ["drum","square","tea","gong","kueh","terrace","turn"]) {
     for (const east of ["finale","card"]) {
       const there = [at(west), ...nav.findStreet(at(west), at(east))];
       const back = [at(east), ...nav.findStreet(at(east), at(west))];
@@ -108,7 +112,7 @@ test("chaoyang · both parade cameras have a clear sight line through every bend
       let previous;
       for (let i = 0; i <= (duration ? 200 : 0); i++) {
         const view = i / 200;
-        const { camera:c, lead, photo } = frame(area, { id, angle, view, elapsed: duration*view }, true);
+        const { camera:c, lead, photo } = frame(area, { id, angle, view, elapsed: duration*view }, 9/16);
         const p = [c.x,c.y], note = [id,angle,view].join(" ");
         assert.ok(nav.free(...p),note);
         if (lead !== null) {
@@ -136,5 +140,80 @@ test("chaoyang · live clock in UTC+8, seasonal daylight, four labelled views an
     assert.equal(replay.phase,i);
     assert.ok(replay.weights.every(w => w >= 0 && w <= 1));
     assert.ok(Math.abs(replay.weights.reduce((a,b)=>a+b,0)-1)<1e-8);
+  }
+});
+
+test("chaoyang · quest cameras stay on the game map and face the performers",()=>{
+  for (const aspect of [320/740, .84, 1, 1.14, 1.15, 4/3, 3/2, 16/9, 2.17]) {
+    for (const id of ["call","square"]) {
+      for (let i=0;i<=50;i++) {
+        const {camera,lead,pose}=frame(area,{id,angle:1,elapsed:i/8},aspect);
+        const [x,y]=area.route.at(lead);
+        assert.ok(nav.free(camera.x,camera.y));
+        assert.ok(nav.clear([camera.x,camera.y],[x,y]));
+        assert.ok(Math.abs(wrap(camera.yaw-area.route.heading(lead)))>Math.PI-.02);
+        assert.ok(Math.hypot(camera.x-x,camera.y-y)<3.25);
+        // Account for lateral dancing, the headband and the depth of the
+        // painted face. At least one complete face must be visible.
+        const halfFrame=(Math.abs(camera.y-y)-.27)*Math.tan(camera.fov*Math.PI/360)*aspect;
+        const spread=1.13+.19*Math.sin(pose);
+        const visible=[-spread,spread].filter(u=>Math.abs(u-camera.x)+.242<=halfFrame);
+        assert.equal(visible.length, aspect<1.15 ? 1 : 2, [id,aspect,i].join(" "));
+      }
+    }
+    for (const id of ["give","homecoming","encore"]) {
+      for (let n=0;n<=20;n++) {
+        const pick=n/10;
+        const {camera}=frame(area,{id,pick,elapsed:n/3},aspect);
+        const p=[camera.x,camera.y];
+        assert.ok(nav.free(...p));
+        assert.ok(nav.clear(p,[93+(1-pick)*1.74,-59.7]));
+        assert.ok(Math.abs(wrap(camera.yaw))>Math.PI-.02);
+      }
+    }
+    let previous;
+    for(let i=0;i<=950;i++) {
+      const road=-3+i/10;
+      const {camera}=frame(area,{id:"lights",road},aspect);
+      assert.ok(nav.free(camera.x,camera.y),"road "+road);
+      if (previous) assert.ok(Math.abs(wrap(camera.yaw-previous.yaw))<.12);
+      previous=camera;
+    }
+  }
+});
+
+test("chaoyang · the brass bosses stay inside their tap zones and the hosts stay above or beside the work surface",()=>{
+  for (const [w,h] of [[320,568],[375,812],[390,844],[768,1024],[844,390],[667,375],[1280,720],[1600,700]]) {
+    const aspect=w/h;
+    function projection(shot) {
+      const {camera:c}=frame(area,shot,aspect);
+      assert.ok(nav.free(c.x,c.y),JSON.stringify(shot));
+      const cam=new PerspectiveCamera(c.fov,aspect,.065,320);
+      cam.position.set(c.x,c.h,-c.y);
+      cam.rotation.set(c.pitch,-c.yaw,0,"YXZ");
+      if (c.anchor) cam.setViewOffset(w,h,w*(.5-c.anchor[0]),h*(.5-c.anchor[1]),w,h);
+      cam.updateMatrixWorld();
+      return (x,y,z)=>new Vector3(x,z,-y).project(cam);
+    }
+    const project=projection({id:"echo"});
+    const {targets}=gongView(aspect);
+    let right=0;
+    rack.forEach(({x,y,h:z,radius},i)=>{
+      const point=project(x,y,z), hit=targets[i];
+      assert.ok(Math.abs((1+point.x)/2-hit.left)<1e-6);
+      assert.ok(Math.abs((1-point.y)/2-hit.top)<1e-6);
+      assert.ok(Math.abs((project(x,y,z+radius).y-point.y)-hit.diameter)<1e-6);
+      const r=Math.max(61,hit.diameter*h)/2;
+      assert.ok(hit.left*w-r>right && hit.left*w+r<w);
+      right=hit.left*w+r;
+    });
+    for(const shop of ["tea","drum","kueh"]) {
+      const [x,y]=hosts[shop], p=projection({id:"counter",shop});
+      for (const dx of [-.23,.23]) for (const z of [1.39,2.05]) {
+        const q=p(x,y+dx,z);
+        assert.ok(Math.abs(q.x)<1 && Math.abs(q.y)<1);
+        assert.ok(aspect>=1.1 ? q.x<-.13 : q.y>.48);
+      }
+    }
   }
 });

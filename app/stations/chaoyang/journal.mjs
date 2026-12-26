@@ -1,3 +1,5 @@
+import { restoreAward } from "./encore.mjs";
+import { restoreErrand } from "./errand.mjs";
 import { ORDER } from "./district.mjs";
 import { YEAR, validRecording } from "./score.mjs";
 
@@ -30,7 +32,9 @@ export function restoreBook(store) {
           /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(image)) photos[id] = image;
     }
     const selected = gifts.some(g => g.id === saved.selected) ? saved.selected : gifts[0]?.id || null;
-    return { done, gifts, photos, selected };
+    const errand = restoreErrand(saved.errand);
+    const encore = restoreAward(saved.encore);
+    return { done, gifts, photos, selected, ...(errand && { errand }), ...(encore && { encore }) };
   } catch { return emptyBook; }
 }
 
@@ -53,7 +57,7 @@ export function collect(book, id, reward = {}) {
     selected = key;
     gifts = [{ ...reward.gift, id: key }, ...gifts.filter(g => g.id !== key)];
   }
-  return { done, gifts, photos, selected };
+  return { ...book, done, gifts, photos, selected };
 }
 
 export function chosenGift(book) {

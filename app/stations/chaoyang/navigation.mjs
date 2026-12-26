@@ -104,6 +104,7 @@ export function navigatorFor({ bounds: [left, bottom, right, top], blocks, parad
         const door = [-4, -17, -30].find(y => Math.abs(west[1] - y) < 4.93);
         if (door !== undefined) via.push([0, door]);
       }
+      if (west[0] < -4 && west[1] > 14 && west[1] < 21) via.push([0,16.8]);
       if (west[0] > 12 && west[1] > -21) via.push([6, -19]);
       via.push(...parade.slice(2, 5));
     }

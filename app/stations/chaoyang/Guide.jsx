@@ -41,7 +41,7 @@ function Plan({ area, t, small }) {
       })}
       <circle cy="-16.45" r=".86" fill="#ae3020"/>
     </g>
-    {[[-15,-17],[-15,-4],[-15,-30],[57,-31],[19,-24]].map(([x,y],i) =>
+    {[[-15,-17],[-15,-4],[-15,-30],[57,-31],[19,-24],[-12,16.8]].map(([x,y],i) =>
       <g key={i} transform={`translate(${x} ${-y})`}>
         <rect x="-5" y="-3.9" width="10" height="7.8" fill="#bfa172"/>
         <path d="M-6 -1L-4 -4H4L6 -1L5 1H-5Z" fill="#586e5f" stroke="#43594d" strokeWidth=".43"/>
@@ -84,21 +84,22 @@ function You({ hud, small, companion, path = hud.path }) {
   </g>;
 }
 
-export function MiniMap({ area, hud, t, open, companion }) {
+export function MiniMap({ area, hud, t, open, companion, task }) {
   const background = useMemo(() => <Plan area={area} small t={t}/>, [area, t]);
   return <button className="cy-mini" aria-label={t("街区导览|Open street map")} onClick={open}>
     <svg viewBox={`${hud.pos[0] - 25} ${-hud.pos[1] - 25} 50 50`} aria-hidden="true">
       {background}
       {ORDER.map(id => <circle key={id} cx={area.stops[id].pos[0]} cy={-area.stops[id].pos[1]}
-        r="1.52" fill="#a13320" stroke="#fff1c9" strokeWidth=".62"/>)}
+        r={task?.place===id?2.98:1.52} fill={task?.place===id?"#ce2c18":"#8d5441"} stroke={task?.place===id?"#ffcc55":"#fff1c9"} strokeWidth={task?.place===id?1.1:.62}/>)}
       <You hud={hud} companion={companion} small/>
     </svg><i>N</i>
   </button>;
 }
 
-export function Guide({ area, hud, t, visit, done, next, companion, meet, findPath }) {
+export function Guide({ area, hud, t, visit, done, next, companion, meet, findPath, task }) {
   const [chosen, select] = useState(hud.guiding && hud.guiding !== "point" ? hud.guiding : next);
   const stop = area.stops[chosen];
+  const quest = chosen===task?.place;
   const path = useMemo(() => {
     if (hud.near === chosen) return [];
     const steps = findPath(hud.pos, stop.pos);
@@ -119,6 +120,7 @@ export function Guide({ area, hud, t, visit, done, next, companion, meet, findPa
             onKeyDown={e => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); select(id); } }}
             transform={`translate(${x} ${-y - 5.54})`}>
             <circle r="6.35" fill="transparent"/>
+            {id===task?.place && <circle r="6.04" cy="-.66" fill="#ffcd5c" stroke="#a6301b" strokeWidth=".65"/>}
             <path d="M0 5.43Q-4.21 2 -4.21 -.8A4.21 4.21 0 1 1 4.21 -.8Q4.21 2 0 5.43Z"
               stroke={picked ? "#fadc87" : "#faf0d0"} strokeWidth={picked ? 1.12 : .5}
               fill={picked ? "#a12e1d" : done.includes(id) ? "#27696a" : "#614335"}/>
@@ -134,17 +136,17 @@ export function Guide({ area, hud, t, visit, done, next, companion, meet, findPa
     <div className="cy-itinerary">
       <div className="cy-options">
         {ORDER.map((id, i) => <button type="button" key={id} onClick={() => select(id)}
-          aria-pressed={chosen === id}>
+          aria-pressed={chosen === id} data-task={task?.place===id}>
           <span>{done.includes(id) ? <Check/> : i + 1}</span>{t(area.stops[id].label)}
         </button>)}
       </div>
       <div className="cy-stop">
-        <small>{t(MAIN.includes(chosen) ? (["square","turn","finale"].includes(chosen)
+        <small>{t(quest ? "年篮线索|Basket clue" : MAIN.includes(chosen) ? (["square","turn","finale"].includes(chosen)
           ? "往年展演取景|2026 setting" : "游戏布景|Game scenery") : "街坊支线|Side trip")}
           {metres > 0 && <span className="cy-length">{t("步行|Walk")} {metres} m</span>}
         </small>
-        <h3>{t(stop.action)}</h3>
-        <div>{t(stop.host)}　{t(stop.line)}</div>
+        <h3>{t(quest ? task.title : stop.action)}</h3>
+        <div>{t(stop.host)}　{t(quest ? task.line : stop.line)}</div>
       </div>
       <div className="cy-actions">
         {hud.near === chosen ? <span><LocateFixed/>{t("已在附近|Here")}</span>

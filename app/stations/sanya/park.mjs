@@ -3,6 +3,7 @@ import { TAU, random } from './atlas.mjs';
 import { mesh, group } from './props.mjs';
 import { hills, flock } from './bay.mjs';
 import { umbrella } from './village.mjs';
+import { buildCapsule } from './capsule.mjs';
 import { ride } from './rides.mjs';
 
 const WARM = 0xffcb67,
@@ -40,6 +41,22 @@ function tower(art, x, z, h, w, title) {
     box(STONE, x, (h * i) / 6, z, w + 0.85, 0.41, 6.51);
     box(WARM, x, (h * i) / 6 + 0.31, z, w + 0.93, 0.14, 6.79);
   }
+  // Recessed turquoise bays, stepped cornices and a wraparound guardrail.
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 6; j++) {
+      const level = ((j + 0.52) * h) / 6;
+      for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+        const xx = x + w * k * 0.18;
+        box(0x174456, xx, level, z + s * 3.04, w * 0.12, h * 0.1, 0.12);
+        box(0x2a888e, xx, level, z + s * 3.12, w * 0.092, h * 0.078, 0.055);
+        box(WARM, xx, level - h * 0.05, z + s * 3.18, w * 0.135, 0.102, 0.28);
+      }
+    }
+    const rail = x + s * (w / 2 + 0.57);
+    for (let j = -3; j <= 3; j++)
+      beam(0x86b5ae, [rail, h + 0.65, z + j * 1.16], [rail, h + 1.73, z + j * 1.16], 0.04);
+    for (const dy of [1.13, 1.73]) beam(WARM, [rail, h + dy, z - 3.48], [rail, h + dy, z + 3.48], 0.055);
+  }
   box(0x5b4134, x, h + 0.18, z, w + 1.45, 0.75, 7.37);
   box(WARM, x, h + 0.57, z, w + 1.47, 0.16, 7.44);
   sign(title, x, h - 0.63, z + 3.74, 3.51, 0.96, 0, '#204557');
@@ -51,9 +68,10 @@ function tower(art, x, z, h, w, title) {
 function slide(art, path, color, r, braces = true) {
   const positions = [],
     indices = [],
+    canopy = [],
     paint = [];
   const N = 72,
-    S = 12;
+    S = 24;
   const light = new T.Color(color),
     water = new T.Color(0x70def0),
     rim = new T.Color(0xffedb5);
@@ -63,18 +81,21 @@ function slide(art, path, color, r, braces = true) {
       dir = path.getTangentAt(t);
     const right = new T.Vector3(dir.z, 0, -dir.x).normalize();
     const vertical = new T.Vector3().crossVectors(dir, right).normalize();
+    // Extend the rim into a half canopy over the first descent.
+    const cover = i < 29 && i % 7 !== 6;
     for (let j = 0; j <= S; j++) {
-      const a = (j / S - 0.5) * Math.PI;
+      const a = (j / S - 0.5) * Math.PI * 2;
       const p = axis
         .clone()
         .addScaledVector(right, r * Math.sin(a))
         .addScaledVector(vertical, r * (1 - Math.cos(a)));
       positions.push(...p.toArray());
-      const tint = j === 0 || j === S ? rim : Math.abs(j - S / 2) < 2 ? water : light;
+      const tint =
+        j === 6 || j === 18 || (i % 7 === 0 && i < 29) ? rim : Math.abs(j - S / 2) < 2 ? water : light;
       paint.push(...tint.toArray());
-      if (i && j) {
+      if (i && j && ((j > 6 && j <= 18) || (cover && i % 7 !== 0))) {
         const k = i * (S + 1) + j;
-        indices.push(k - S - 2, k - 1, k, k - S - 2, k, k - S - 1);
+        (j > 6 && j <= 18 ? indices : canopy).push(k - S - 2, k - 1, k, k - S - 2, k, k - S - 1);
       }
     }
     if (i % 12 === 6 && braces && axis.y > 1.7 && dir.z > 0.59) {
@@ -86,9 +107,10 @@ function slide(art, path, color, r, braces = true) {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(paint, 3));
-  geo.setIndex(indices);
+  geo.setIndex([...indices, ...canopy]);
   geo.computeVertexNormals();
   mesh(art.root, geo, new T.MeshPhongMaterial({ side: T.DoubleSide, vertexColors: true, shininess: 63 }));
+  return (visible) => geo.setDrawRange(0, indices.length + (visible ? canopy.length : 0));
 }
 // The runout is a shallow tiled catch pool. All lanes finish in water,
 // with small wavelets travelling into the spillway below the last bend.
@@ -213,6 +235,34 @@ function pool(art) {
 }
 
 function funnel(art) {
+  const a = Math.cos((1.63 * Math.PI) / 2.65) * 1.21;
+  const entry = track([
+    [10.2, 14, -11],
+    [7, 13, -11.6],
+    [4.36, 8.8, -12.8],
+    [4.2, 4.5, -15.7],
+    [8 + 6.37 * Math.sin(a), 8.76 - 6.37 * Math.cos(a), -18.09],
+  ]);
+  const flume = new T.TubeGeometry(entry, 64, 1.36, 32, false);
+  flume.setDrawRange(0, 54 * 32 * 6);
+  const chute = mesh(
+    art.root,
+    flume,
+    new T.MeshPhongMaterial({ color: 0x148fab, side: T.DoubleSide, shininess: 92 })
+  );
+  const trim = new T.TorusGeometry(1.35, 0.078, 8, 40);
+  const band = new T.MeshPhongMaterial({ color: WARM, emissive: 0x6b3218 });
+  for (let i = 0; i < 10; i++) {
+    const p = entry.getPointAt(i * 0.093);
+    const hoop = mesh(art.root, trim, band);
+    hoop.position.copy(p);
+    hoop.lookAt(p.clone().add(entry.getTangentAt(i * 0.093)));
+    if (i % 4 === 0) {
+      art.beam(0x2b8798, [p.x, 0.32, p.z], [p.x, p.y - 1.31, p.z], 0.15);
+      art.block(p.x, p.z, 0.34, 0.34, p.y);
+    }
+  }
+
   const root = group(art.root, 8, 8.76, -23);
   // Axis points towards +Z. The raft swings inside the tapered shell.
   const shell = new T.CylinderGeometry(7.5, 2.3, 11, 56, 16, true).rotateX(Math.PI / 2);
@@ -236,6 +286,7 @@ function funnel(art) {
   }
   for (let i = 0; i < 4; i++) art.beam(0x2b8798, [4.5 + 2.5 * i, 0.3, -22], [6 + 1.44 * i, 5, -22], 0.243);
   art.block(8, -23, 14.8, 11.3, 16);
+  return { entry, chute };
 }
 
 function tunnel(art) {
@@ -304,6 +355,8 @@ function splash(art) {
     const x = 24.3 + j * 0.86;
     art.beam(colors[j], [x, 0.42, 14.6], [x, 4.64, 14.6], 0.16);
     art.beam(colors[j], [x, 4.64, 14.6], [x, 4.64, 15.4], 0.17);
+    for (const y of [0.65, 3.93, 4.33]) art.instance('pole', 0xfaf7e4, x, y, 14.6, 0.193, 0.085, 0.193);
+    art.instance('pole', 0x23516a, x, 4.4, 15.4, 0.244, 0.08, 0.244);
     art.instance('pole', colors[j], x, 4.51, 15.4, 0.29, 0.2, 0.29);
   }
   art.block(26.4, 14.7, 5.1, 0.4, 4.2);
@@ -315,22 +368,13 @@ export function buildPark(art) {
   const rng = random(176),
     birds = flock(art.root);
   hills(art, 6);
-  tower(art, -23, -19, 19.5, 6.4, '公主塔');
+  tower(art, -23, -19, 23.69, 6.4, '公主塔');
   tower(art, 20, -22, 13.1, 10.3, '海神塔');
-  const drop = track([
-    [-23, 20.2, -15.48],
-    [-23, 20.1, -14],
-    [-23, 19.3, -12.8],
-    [-23, 5.9, -10.6],
-    [-23, 2.46, -9.3],
-    [-23, 1.06, -6.7],
-    [-23, 0.81, -2],
-    [-23, 0.71, 4],
-  ]);
-  slide(art, drop, 0xf04e27, 1.14);
+  const capsule = buildCapsule(art);
   const splashdown = runout(art, -23, 3.35, 5.64);
   const finishLine = runout(art, 20, 11.94, 4.71);
   art.block(-23, -5.4, 2.43, 19.57);
+  const roofs = [];
   const races = colors.map((color, i) => {
     const x = raceX(i);
     const path = track([
@@ -344,12 +388,12 @@ export function buildPark(art) {
       [x, 1.16, 1.6],
       [x, 0.76, 3.6],
     ]);
-    slide(art, path, color, 0.878, i % 2 === 0);
+    roofs.push(slide(art, path, color, 0.878, i % 2 === 0));
     return path;
   });
   art.block(20, -7.37, 11.36, 22.25);
   const tank = tunnel(art);
-  funnel(art);
+  const horn = funnel(art);
   splash(art);
   river(art);
   const waves = pool(art);
@@ -388,12 +432,16 @@ export function buildPark(art) {
     [25.52, 20.26, '嬉水童趣'],
   ]) {
     art.sign(name, x, 2.38, z + 0.084, 2.73, 0.76);
-    art.beam(BRICK, [x, 0.36, z], [x, 2.42, z], 0.068);
+    art.beam(BRICK, [x, 0.36, z], [x, 2, z], 0.068);
     art.block(x, z, 0.21, 0.16);
   }
   return {
-    drop,
+    capsule,
+    horn,
     races,
+    coverLanes(visible) {
+      roofs.forEach((show) => show(visible));
+    },
     riverAt,
     update(t) {
       waves(t);

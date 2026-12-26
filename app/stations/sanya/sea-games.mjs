@@ -237,9 +237,15 @@ function run({ root, start, actor, kit, options, cam, focus, audio, update }) {
       focus.copy(spot);
       focus.y += 0.84;
       const camDir = courseFrame(flow, 0, inner).tangent;
-      cam.position.copy(spot).addScaledVector(camDir, cam.aspect < 1 ? -6.27 : -5.66);
-      cam.position.y = options.steady ? 4.5 : 3.17 + spot.y * 0.34;
-      cam.lookAt(focus.clone().addScaledVector(tangent, 2.65));
+      if (!options.steady) {
+        actor.body.visible = false;
+        cam.position.copy(spot).addScaledVector(camDir, -0.37).y += jet ? 1.31 : 1.43;
+        cam.lookAt(focus.clone().addScaledVector(tangent, 5.25));
+      } else {
+        cam.position.copy(spot).addScaledVector(camDir, cam.aspect < 1 ? -6.27 : -5.66);
+        cam.position.y = 4.5;
+        cam.lookAt(focus.clone().addScaledVector(tangent, 2.65));
+      }
       const next =
         Math.abs(side - target) < 0.91 ? '保持|Hold' : side > target ? '→ 右|→ Right' : '← 左|← Left';
       publish(waveAhead ? '红浪 · 减速！|Brake now!' : encore > 0 ? toast : next);

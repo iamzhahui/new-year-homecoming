@@ -50,10 +50,16 @@ void main(){
   vec2 uv=ray.xz/(height+.036);
   vec2 a=uv*2.35+vec2(uTime*.024,0.);
   float billow = fbm(a+vec2(2.*n(a*.62),.3*n(a*1.4)));
+  float detail=fbm(a*3.4+vec2(billow,-billow)*4.3);
+  billow+=.22*(detail-.5);
   float softness=smoothstep(.43,.75,billow);
   float cloud=smoothstep(.514,.636,billow)*smoothstep(.016,.146,height);
   vec3 puff=mix(uAir*.82,uCloud,softness);
+  float rim=smoothstep(.53,.67,billow)*(1.-smoothstep(.67,.76,billow));
+  puff*=.81+.28*detail+.18*softness;
+  puff+=vec3(1.,.72,.48)*rim*pow(az,6.)*(1.-uDark)*.7;
   base=mix(base,puff,cloud*.93);
+  base+=vec3(.32,.49,.85)*uDark*pow(max(0.,dot(ray,normalize(vec3(-.38,.47,-.82)))),23.)*.39;
   base=mix(base,uCloud,smoothstep(.64,.85,fbm(uv*vec2(.93,4.)-uTime*.005))*.34*smoothstep(.02,.19,height));
   float angular=length(ray-uSun);
   vec3 disc=vec3(1.2,1.,.68);

@@ -194,9 +194,13 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
       duo,
     };
   }
+  world.set.coverLanes(!duo && !steady);
   riders.forEach((r) => (r.shade.visible = false));
   publish();
   return {
+    dispose() {
+      world.set.coverLanes(true);
+    },
     key: pair?.key,
     action(side) {
       if (pair) pair.tap(side);
@@ -240,7 +244,14 @@ export function race({ actor, art, world, root, cam, focus, start, options, audi
       motion.copy(riders[0].body.position).lerp(riders[1].body.position, 0.5);
       focus.copy(motion);
       const gap = Math.abs(a.progress - b.progress);
-      if (steady) {
+      if (!steady && !duo) {
+        actor.body.visible = false;
+        const path = paths[0],
+          p = a.progress;
+        cam.position.copy(path.getPointAt(p)).y += 0.53;
+        aim.copy(path.getPointAt(Math.min(1, p + 0.091))).y += 0.36;
+        if (p > 0.91) aim.z += (p - 0.91) * 32;
+      } else if (steady) {
         cam.position.set(20, 21, cam.aspect < 1 ? 17 : 14);
         aim.set(20, 6.9, -8);
       } else {

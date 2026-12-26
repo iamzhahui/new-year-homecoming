@@ -1,7 +1,9 @@
 import { board } from "./scenery.mjs";
 import { texture } from "./surface.mjs";
-import { buildings, lane, local, distance, homes } from "./plan.mjs";
+import { buildings, lane, local, distance, homes, potAt, snowAt, snowAngle, rad, teaAt, table as seats } from "./plan.mjs";
 import { sculpt } from "./people.mjs";
+import { snowBody,pot,shuttle } from "./playprops.mjs";
+import { stoolHeight } from "./neighbours.mjs";
 import { paperArt,yearPrint,pigment,emblem } from "./art.mjs";
 import { stock, wallPicture } from "./stalls.mjs";
 import { stagePicture } from "./playhouse.mjs";
@@ -9,7 +11,7 @@ import { wishes } from "./festival.mjs";
 import { tracks } from "./listening.mjs";
 
 export function buildDisplays(scene,cast) {
-  const props=[];
+  const props=[],stocks=new Map();
   const {mat}=cast;
   // Bronze bell in the west window of the teahouse. Use the actual listening coordinates.
   const {source:[cx,cz]}=tracks.find(s=>s.site==="tea");
@@ -43,10 +45,29 @@ export function buildDisplays(scene,cast) {
   });
   for(const b of buildings.filter(b=>!b.through)) {
     const obj=sculpt(mat,a=>stock(a,b.id));
+    const benches=b.id==="hall"?seats:[{id:b.id,at:local(b.at,b.angle,.29,-2.355*b.depth/6)}];
+    for(const {id,at:floor} of benches){
+      const h=stoolHeight(id), stool=sculpt(mat,a=>a("box",0x783f26,0,.054+h/2,0,benches.length>1?.8:.94,h,.58));
+      stool.rotation.y=b.angle*Math.PI/180;stool.position.set(floor[0],0,floor[1]);scene.add(stool);props.push(stool);
+    }
     const at=local(b.at,b.angle,0,-b.depth*.248);
     obj.position.set(at[0],.007,at[1]);obj.rotation.y=b.angle*Math.PI/180;
     scene.add(obj);props.push(obj);
+    stocks.set(obj,({east:"paper",west:"home",hall:"dinner"})[b.id]||b.id);
   }
+  const target=sculpt(mat,pot);
+  target.position.set(potAt[0],.014,potAt[1]);scene.add(target);props.push(target);stocks.set(target,"pitch");
+  const child=cast.locals.find(p=>p.id==="jian");
+  const feather=sculpt(mat,shuttle);feather.position.set(60.65,.075,13.43);
+  scene.add(feather);props.push(feather);stocks.set(feather,"jian");
+  const table=sculpt(mat,a=>{
+    a("tube",0x732e20,0,.452,0,.089,.78,.089);
+    for(const s of [-1,1])a("box",0x833d17,0,.103,0,.635,.121,.101,0,0,s*.78);
+    a("tube",0xaa6332,0,.838,0,.414,.084,.414);
+    a("tube",0xe5ba70,0,.814,0,.419,.015,.419);
+    a("tube",0x753c1d,0,.882,0,.359,.012,.359);
+  });
+  table.position.set(teaAt[0],0,teaAt[1]);scene.add(table);props.push(table);
   const decorations=new Map();
   function replace(id,value,make) {
     const before=decorations.get(id);
@@ -69,6 +90,11 @@ export function buildDisplays(scene,cast) {
   const wing=buildings.find(b=>b.id==="east");
   const displayKeys={east:"paper",hall:"dinner",ink:"ink",sweet:"sweet",rabbit:"rabbit"};
   function decorate(book) {
+    replace("snow",book.snow||true,data=>{
+      const figure=sculpt(mat,a=>snowBody(a,data.color??0,data===true?1:4));
+      if(data===true)figure.scale.setScalar(.47);
+      figure.position.set(snowAt[0],.014,snowAt[1]);figure.rotation.y=snowAngle*rad;scene.add(figure);return [figure];
+    });
     replace("stage",book.stage||true,data=>[-1,1].map(s=>
       picture(c=>stagePicture(c,data===true?{scene:1,tint:1}:data),[29+s*2.68,-11.6],1.974,2.38,2.37,0)));
     replace("tea",book.tea||true,data=>[picture(c=>stagePicture(c,{scene:data.story?2:1,tint:2}),
@@ -122,10 +148,19 @@ export function buildDisplays(scene,cast) {
     });
   }
   let previous;
-  return (pos,book,time)=>{
+  return (pos,book,time,active)=>{
     if(previous!==book){previous=book;decorate(book);}
     chime.rotation.x=Math.sin(time*3.02)*.053+Math.cos(time*2.4)*.031;
-    for(const {objects} of decorations.values())for(const obj of objects)obj.visible=distance(pos,[obj.position.x,obj.position.z])<28;
-    props.forEach(p=>{p.visible=distance(pos,[p.position.x,p.position.z])<24;});
+    if(active!=="jian"&&child.actor.model.visible){
+      if(child.practice==null)child.actor.palms[0].getWorldPosition(feather.position);
+      else{
+        child.actor.model.localToWorld(feather.position.set(-.129,.564,.427));
+        feather.position.y+=(1-child.practice)*1.16;
+      }
+      feather.rotation.z=.26*Math.sin(time*4);
+    }
+    for(const [id,{objects}] of decorations)for(const obj of objects)
+      obj.visible=!(active===id&&["snow","stage"].includes(id))&&distance(pos,[obj.position.x,obj.position.z])<28;
+    props.forEach(p=>{p.visible=!(p===feather&&child.treat)&&(!active||stocks.get(p)!==active)&&distance(pos,[p.position.x,p.position.z])<24;});
   };
 }

@@ -1,9 +1,11 @@
 import { distance, bearing, turn,clamp } from "./plan.mjs";
 import { randomStream } from "./season.mjs";
 
-export function soundscape(ownMusic=true) {
+export const beijingScore="/places/beijing/hutong-spring.mp3";
+
+export function soundscape(standalone=true) {
   let audio,noise,master,fx,music,wind,config={},paused=false;
-  let lastChirp=-8,voice=null,score=null,listening=false;
+  let lastChirp=-8,voice=null,score=null,listening=false,soft=false;
   function unlock(settings) {
     config=settings;
     if(settings.mute || paused)return;
@@ -14,11 +16,9 @@ export function soundscape(ownMusic=true) {
       master=audio.createGain();master.connect(audio.destination);
       fx=audio.createGain();fx.connect(master);
       music=audio.createGain();music.connect(master);
-      if(ownMusic){
-        score=new Audio("/spring.mp3");
-        score.loop=true;
-        audio.createMediaElementSource(score).connect(music);
-      }
+      score=new Audio(beijingScore);
+      score.loop=true;
+      audio.createMediaElementSource(score).connect(music);
       const rng=randomStream(4928);
       noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
       const data=noise.getChannelData(0);
@@ -39,7 +39,7 @@ export function soundscape(ownMusic=true) {
     const t=audio.currentTime;
     master.gain.setTargetAtTime(c.mute||paused?0:.67,t,.04);
     fx.gain.setTargetAtTime(c.effects??.8,t,.05);
-    music.gain.setTargetAtTime((c.music??.38)*(listening?.21:1),t,.06);
+    music.gain.setTargetAtTime((c.music??.38)*(listening?.15:soft?.37:1),t,.17);
     if(c.mute || paused)stopVoice();
     if(score) {
       if(c.mute || paused || !c.music)score.pause();
@@ -129,10 +129,17 @@ export function soundscape(ownMusic=true) {
     stopVoice();
     voice=new SpeechSynthesisUtterance(words);
     voice.voice=speaker;voice.lang=speaker.lang;voice.rate=.94;voice.volume=config.effects??.8;
-    voice.onend=()=>{voice=null;};
+    const line=voice;
+    line.onend=line.onerror=()=>{if(voice===line)voice=null;};
     synth.speak(voice);return true;
   }
-  return {unlock,update,position,hit,tell,stopVoice,
+  return {unlock,update,position,hit,tell,stopVoice,speaking:()=>!!voice,
+    enter(settings){
+      // A user gesture in the atlas may already have unlocked playback on this page.
+      // Otherwise the first in-town pointer or key will retry under browser policy.
+      if(!standalone && window.navigator?.userActivation?.hasBeenActive && !document.hidden)unlock(settings);
+    },
+    soften(value){soft=value;update(config);},
     listen(value){listening=value;update(config);},
     drum(taps,echo=false){
       taps.forEach((stroke,i)=>hit(stroke?"rim":"drum",(echo?.29:0)+i*.34,echo?-.73:-.16,echo?.54:.9));
@@ -142,7 +149,7 @@ export function soundscape(ownMusic=true) {
     dispose(){
       stopVoice();
       if(score){score.pause();score.removeAttribute("src");score.load();score=null;}
-      audio?.close().catch(()=>{});audio=null;
+      audio?.close().catch(()=>{});audio=null;paused=false;soft=false;listening=false;lastChirp=-8;
     }
   };
 }

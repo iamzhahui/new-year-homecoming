@@ -10,7 +10,23 @@ export async function loadTown(signal) {
   const data=await res.arrayBuffer();
   signal.throwIfAborted();
   const asset=await new GLTFLoader().parseAsync(data,"/places/beijing/");
+  clearWillowTips(asset.scene.getObjectByName("Willow_Base").geometry);
   return asset.scene;
+}
+
+// Lift the lowest hanging shoots above the camera on the small trees. Shorten the
+// strands in the shared kit once, so the camera never snaps forward for a thin twig.
+export function clearWillowTips(geometry){
+  const {position,color}=geometry.attributes;
+  const tint=new T.Color();
+  for(let i=0;i<position.count;i++){
+    const y=position.getY(i);
+    if(y>=4.11)continue;
+    const bark=tint.fromBufferAttribute(color,i).getHex();
+    if(bark===0x998060||bark===0x6a5846)position.setY(i,4.11-(4.11-y)*.153);
+  }
+  position.needsUpdate=true;
+  geometry.computeBoundingBox();geometry.computeBoundingSphere();
 }
 
 function plaque(text,style,w,h) {

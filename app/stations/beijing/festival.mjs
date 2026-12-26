@@ -1,4 +1,4 @@
-import { places,homes } from "./plan.mjs";
+import { places,homes,sites } from "./plan.mjs";
 import { validWalk } from "./listening.mjs";
 export const saveKey="nian.beijing.shichahai.2027.v1";
 export const labels = {
@@ -26,7 +26,8 @@ const index=(v,n)=>Number.isInteger(v) && v>=0 && v<n;
 const list=(v,n,max)=>Array.isArray(v) && v.length===n && v.every(x=>index(x,max));
 const range=(x,min,max)=>Number.isFinite(x) && x>=min && x<=max;
 export function valid(id,v) {
-  if(!Object.hasOwn(places,id) || !v || typeof v!=="object" || Array.isArray(v))return false;
+  if(!Object.hasOwn(sites,id) || !v || typeof v!=="object" || Array.isArray(v))return false;
+  if(!Object.hasOwn(places,id))return v.done===true && index(v.color,5);
   switch(id) {
     case "drum":return v.done===true&&(v.taps===undefined||list(v.taps,3,2));
     case "paper":return index(v.pattern,3)&&index(v.color,5)&&Array.isArray(v.cuts)&&range(v.cuts.length,1,9)&&
@@ -44,7 +45,8 @@ export function valid(id,v) {
     case "bridge":return typeof v.time==="string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time) &&
       (v.birds===undefined || typeof v.birds==="boolean")&&(v.phase===undefined||index(v.phase,5));
     default:return households.includes(id)?v.couplet===households.indexOf(id)&&index(v.gift,3)&&
-      (v.tone===undefined||index(v.tone,2)):v.done===true;
+      (v.tone===undefined||index(v.tone,2)) &&
+      (v.parts===undefined||list(v.parts,id==="lu"?4:1,id==="qiao"?3:5)):v.done===true;
   }
 }
 const paperVersion=({pattern,cuts,color,trim})=>({pattern,cuts,color,trim:trim===true});
@@ -62,7 +64,8 @@ function restore(id,value) {
   }
   if(id==="ice")return {course:value.course,strokes:value.strokes,assisted:value.assisted===true,visits,
     best:[0,1].map(i=>bestScore(value.best?.[i]))};
-  const fields=recordFields[id]||(households.includes(id)?["couplet","gift","tone"]:["done"]);
+  if(!Object.hasOwn(places,id))return {visits,done:true,color:value.color};
+  const fields=recordFields[id]||(households.includes(id)?["couplet","gift","tone","parts"]:["done"]);
   return {...Object.fromEntries(fields.filter(k=>Object.hasOwn(value,k)).map(k=>[k,value[k]])),visits};
 }
 export function readBook() {

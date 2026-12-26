@@ -2,29 +2,26 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, Download } from "lucide-react";
 import Viewport from "./viewport.jsx";
-import { entrance,places } from "./plan.mjs";
-import { archive, bilingual, readBook,writeBook } from "./festival.mjs";
+import { entrance,places,sites } from "./plan.mjs";
+import { archive, bilingual, readBook,writeBook,labels } from "./festival.mjs";
 import { downloadPhoto,getPhoto,savePhoto } from "./album.mjs";
 import { soundscape } from "./sound.mjs";
 import { Guide } from "./guide.jsx";
-import { Reward,Journal } from "./journal.jsx";
+import { Journal } from "./journal.jsx";
 import { Postcard } from "./postcard.jsx";
 import { Listening } from "./listening.jsx";
 import { gather,listenAt,tracks } from "./listening.mjs";
-import { Panel,Top,Walking,RideBar,Settings } from "./controls.jsx";
-import { Rabbit,Paper,Sweets,Dumplings,Print } from "./crafts.jsx";
-import { Dinner,Stones,Visit } from "./courtyard.jsx";
+import { GuidePage,Top,Walking,RideBar,Settings,PlayBar } from "./controls.jsx";
+import { startJob,perform,afterBeat,cueFor,yardGifts } from "./encounters.mjs";
 import { Drum,Signs,Tea,SoundCard,Stage,Bridge,IceIntro,LensBar } from "./culture.jsx";
 import {StationArrival} from "../../station-ui/StationUI.jsx";
 import {nextArrivalQuest} from "./quests.mjs";
 import "./beijing.css";
 import "../../station-ui/station-ui.css";
 
-const activities={drum:Drum,lane:Signs,ink:Print,sweet:Sweets,rabbit:Rabbit,bridge:Bridge,
-  sound:SoundCard,tea:Tea,stage:Stage,stone:Stones,home:Dumplings,paper:Paper,dinner:Dinner,
-  qiao:Visit,lu:Visit,yan:Visit,ice:IceIntro};
+const activities={drum:Drum,lane:Signs,stone:Signs,tea:Tea,sound:SoundCard,stage:Stage,bridge:Bridge,ice:IceIntro};
 const headings={map:"什刹海游图|Shichahai map",book:"年礼手账|My journal",settings:"游玩设置|Settings",
-  reward:"北京年礼|Beijing keepsake",photo:"此刻什刹海|Shichahai moment",clock:"看天色|Time of day",
+  photo:"此刻什刹海|Shichahai moment",clock:"看天色|Time of day",
   card:"什刹海年帖|Shichahai greeting card"};
 const prefsKey="nian.beijing.preferences.v1";
 const initialHud={pos:entrance,yaw:0,near:places.drum,time:"…"};
@@ -51,11 +48,10 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   const [mounted,start]=useState(false);
   const config=useRef({}),events=useRef({}),api=useRef(null),first=useRef({en,mute,low,still});
   const t=useMemo(()=>bilingual(settings.en),[settings.en]),id=page?.id,kind=page?.kind;
-  const spot=places[id];
-  const Game=activities[id];
+  const job=kind==="play"?page.job:null;
   const track=kind==="listen"?page.track:null;
   const signal=track?listenAt(hud,track):null;
-  const overlay=kind && kind!=="lens" && kind!=="ice" && !track;
+  const reading=kind && !job && kind!=="lens" && kind!=="ice" && !track;
   const exit=onClose||close;
   const cue=audio.hit;
 
@@ -81,6 +77,10 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
     return ()=>window.removeEventListener("keydown",unlock);
   },[settings,audio,mounted]);
 
+  useEffect(()=>{
+    audio.soften(kind==="play"&&!!activities[id]?.soften);
+    return ()=>audio.soften(false);
+  },[audio,id,kind]);
   function change(name,value) {
     const s={...settings,[name]:value};
     setSettings(s);
@@ -96,23 +96,24 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   function cancel() {api.current?.stopPath();assign(null);}
   function hide() {
     audio.stopVoice();
-    if(track){cancel();api.current?.resetHeld();}
+    if(track||job){cancel();api.current?.resetHeld();}
     if(kind==="ice")api.current?.leaveIce();
     if(kind==="lens")api.current?.setFocus(null);
     setPage(null);
   }
-  function open(kind,id,firstStroke) {
-    audio.stopVoice();
+  function open(kind,id) {
+    audio.stopVoice();notify("");
     api.current?.resetHeld();cancel();
-    setPage({kind,id,firstStroke});
-    if(firstStroke==null)cue("click");
-    else cue(firstStroke?"rim":"drum",0,-.25);
+    setPage({kind,id});cue("click");
   }
   const showMap=goal=>open("map",goal);
   const openBook=entry=>open("book",entry);
   const openCard=()=>open("card");
   function interact(id,firstStroke) {
-    if(activities[id] && !page)open("game",id,firstStroke);
+    if(!sites[id] || (page && kind!=="map") || mission?.task==="work")return;
+    notify("");hide();cancel();
+    if(activities[id]?.enter){activities[id].enter(gameProps,id);return;}
+    if(api.current?.work(id))assign({task:"work",id,firstStroke});
   }
   function visit(id,instant) {
     hide();cancel();
@@ -120,10 +121,12 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   }
   function win(key,data) {
     const updated=archive(book,key,data);
-    if(updated===book)return;
+    if(updated===book){hide();return;}
     if(!writeBook(updated))warn("本机存档空间不足，这次进度暂留在当前页面。|Progress is available for this session only.");
     if(key==="paper")onGift?.({station:"beijing",kind:"paper",design:data});
-    audio.stopVoice();cue("success");assign(null);remember(updated);setPage({kind:"reward",id:key});
+    audio.stopVoice();cue("success");assign(null);remember(updated);setPage(null);
+    const name=labels[key];
+    notify(name?name.split("|")[0]+" · 已记进手账|"+name.split("|")[1]+" · Saved in journal":yardGifts[key]);
   }
   function saveShot() {
     if(!api.current?.framed())return;
@@ -140,16 +143,48 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   }
   function follow(task,value) {
     setPage(null);assign({task,value});
-    if(task==="drum"){
-      audio.drum(value,true);
-      api.current.visit("lane",false);
-    } else if(!api.current.nextSign(value))assign(null);
+    if(task==="drum")api.current.visit("lane",false);
+    else if(!api.current.nextSign(value,task))assign(null);
+  }
+  function setJob(next) {
+    setPage({kind:"play",id:next.id,job:next});
+  }
+  function act(input,current=job) {
+    if(!current||current.beat)return;
+    const next=perform(current,input,book,undefined,settings.still);
+    if(next===current)return;
+    if(next.beat){
+      next.beat.cue=cueFor(current,book);
+      next.beat.cue.progress??=current.step;
+      activities[current.id]?.playing?.(gameProps,next);
+    }
+    setJob(next);
   }
   function arrived(dest,i) {
     if(mission?.task==="drum" && dest==="lane")win("drum",{done:true,taps:mission.value});
-    else if(mission?.task==="lane" && dest==="clue") {
-      assign(null);setPage({kind:"game",id:"lane",clue:i});
+    else if(dest==="clue" && ["lane","stone"].includes(mission?.task)){
+      assign(null);setJob(startJob(mission.task,book,i));
+    } else if(dest==="work" && mission?.task==="work") {
+      assign(null);
+      const onArrival=activities[mission.id]?.arrive;
+      if(onArrival){onArrival(gameProps);return;}
+      const next=startJob(mission.id,book);
+      if(mission.firstStroke!=null)act({stroke:mission.firstStroke},next);
+      else setJob(next);
     }
+  }
+  function settled(completed) {
+    if(completed!==job || !job?.beat)return;
+    const activity=activities[job.id];
+    if(job.result){
+      activity?.complete?.(gameProps,job.result);
+      gameProps.win(job.result);
+      return;
+    }
+    const next=afterBeat(job);
+    if(!next){activity.depart(gameProps,job);return;}
+    activity?.changed?.(gameProps,next);
+    setJob(next);
   }
   function leave() {
     api.current.leaveIce();setPage(null);
@@ -181,35 +216,34 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   }
   const actions={map:()=>showMap(),book:()=>openBook(),settings:()=>open("settings"),clock:()=>open("clock"),camera:photoMode};
   const handlers={
-    ready:()=>ready(true),manual:()=>assign(null),
+    ready:()=>{ready(true);audio.enter(settings);},manual:()=>assign(null),
     lost:()=>{
       const shore=places.ice;
       config.current.restore=hud.riding?{pos:shore.at,yaw:shore.yaw*Math.PI/180}:{pos:hud.pos,yaw:hud.yaw};
       audio.stopVoice();setPage(null);assign(null);lost(true);
     },
     status:h=>{
-      audio.position({...h,quiet:!!overlay||kind==="lens"});
+      audio.position({...h,quiet:!!reading||!!job||kind==="lens"});
       report(prev=>prev.pos===h.pos && prev.time===h.time && prev.yaw===h.yaw && prev.tilt===h.tilt &&
         prev.target===h.target && prev.travelling===h.travelling && prev.near===h.near &&
-        prev.birds===h.birds && prev.watch===h.watch && !h.riding && !prev.riding?prev:h);
+        prev.partner===h.partner && prev.canShare===h.canShare && prev.birds===h.birds && prev.watch===h.watch && !h.riding && !prev.riding?prev:h);
     },
     shortcut:code=>({KeyB:actions.book,KeyM:actions.map,KeyC:actions.camera})[code]?.(),
     escape:()=>{if(page)hide();else if(hud.travelling)cancel();else actions.settings();},
-    interact,arrive:arrived,shutter:saveShot,collect,cue,visibility:audio.pause,
+    interact,act,settled,speaking:audio.speaking,arrive:arrived,shutter:saveShot,collect,cue,visibility:audio.pause,
     foot:()=>cue("foot",0,0,.32),
     blocked:()=>notify("这儿走不通，换条巷子试试。|That path is blocked. Try another alley."),
     finishIce:data=>{api.current.leaveIce();win("ice",data);}
   };
   useLayoutEffect(()=>{
-    config.current={...settings,clockOffset,progress:book,paused:!!overlay,track,restore:config.current.restore};
+    config.current={...settings,clockOffset,progress:book,play:job,paused:!!reading,track,restore:config.current.restore};
     events.current=handlers;
   });
 
   const nextQuest=nextArrivalQuest(book,mission?.task,hud.target);
   const questCard={...nextQuest,onClick:()=>nextQuest.id?showMap(nextQuest.id):openBook()};
   const gameProps={id,t,book,en:settings.en,cue,audio,frame,follow,launch,listen:()=>listen(tracks[0]),win:data=>win(id,data),
-    firstStroke:page?.firstStroke,
-    clue:page?.clue??null,onMatch:()=>page.clue===2?win("lane",{done:true}):follow("lane",page.clue+1)};
+    settings,change,leave:hide};
   return <div className={"bj"+(settings.still?" bj-still":"")+(settings.en?" bj-en":"")}
     lang={settings.en?"en":"zh-CN"} onPointerDownCapture={()=>audio.unlock(settings)}>
     {mounted && <Viewport key={attempt} api={api} config={config} events={events}/>}
@@ -220,24 +254,22 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
       onRetry={()=>{lost(false);ready(false);setSettings({...settings,low:true});retry(n=>n+1);}}
       onBack={exit}/>:!page?<><Top {...{t,hud,settings,change,actions,exit,book,clockOffset}} task={questCard}/>
       <Walking {...{t,hud,api,settings,change,interact,mission:mission?.task,book,cancel,openMap:showMap}}/></>:
+      job?<PlayBar {...gameProps} job={job} act={act}/>:
       kind==="ice"?<RideBar {...{t,hud,api,leave}}/>:
       kind==="listen"?<Listening {...{t,hud,api,track,signal,audio}} taken={page.taken}
         choose={target=>listen(target,page.taken)} leave={hide} act={collect}/>:
       kind==="lens"?<LensBar {...{t,hud,api}} close={hide} shot={saveShot}/>:
-      <Panel {...{kind,t}} title={t(kind==="game"?spot.activity:headings[kind])}
-        tag={kind==="game"?t(spot.name)+(t(spot.name).includes(t(spot.npc))?"":" · "+t(spot.npc)):null} close={hide}>
-        {kind==="game" && <Game key={id+"-"+page.clue} {...gameProps}/>}
-        {kind==="map" && <Guide {...{t,hud,book,visit,openBook}} play={dest=>open("game",dest)} want={id}/>}
+      <GuidePage {...{kind,t}} title={t(headings[kind])} close={hide}>
+        {kind==="map" && <Guide {...{t,hud,book,visit,openBook}} play={dest=>interact(dest)} want={id}/>}
         {kind==="book" && <Journal {...{t,book,photo,visit,audio,openCard}} selected={id} openMap={showMap}/>}
         {kind==="card" && <Postcard {...{t,book,photo,audio,openBook}}/>}
-        {kind==="reward" && <Reward {...{t,id,book,photo,audio,visit,openBook,openCard}} close={hide} again={()=>open("game",id)}/>}
         {["settings","clock"].includes(kind) && <Settings {...{t,settings,change}} timeOnly={kind==="clock"} camera={photoMode} reset={()=>visit("drum",true)}/>}
         {kind==="photo" && <div className="bj-photo">
           <div role="img" aria-label={t("照片|Snapshot")} style={{backgroundImage:"url("+page.image+")"}}/>
           <button className="bj-primary" onClick={()=>downloadPhoto(page.image)}><Download/>{t("保存照片|Save photo")}</button>
           <button className="bj-sub" onClick={hide}><Camera/>{t("继续取景|Continue")}</button>
         </div>}
-      </Panel>}
+      </GuidePage>}
     {notice && <div className="bj-toast" role="status">{t(notice)}</div>}
     {warning && <button className="bj-warn" onClick={()=>warn("")}><AlertCircle/>{t(warning)}</button>}
   </div>;

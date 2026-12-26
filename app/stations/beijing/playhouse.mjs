@@ -77,7 +77,7 @@ function puppet(c,x,y,angle,kind=0) {
   c.restore();
 }
 
-export function stagePicture(c,{scene=0,tint=2,spots=3,player=212,lean=0}={}) {
+export function stagePicture(c,{scene=0,tint=2,spots=3,player=212,lean=0,guide=false}={}) {
   c.save();c.lineJoin="round";c.lineCap="round";
   const [edge,mid,sky,hue,accent]=palette[tint??2];
   const fade=c.createRadialGradient(188,193,45,186,209,268);
@@ -126,7 +126,14 @@ export function stagePicture(c,{scene=0,tint=2,spots=3,player=212,lean=0}={}) {
     c.fillStyle=red;c.fillRect(13+j*33,321,11,8);
   }
   puppet(c,player,305,lean,scene);
-  for(const [i,x] of footlights.entries())lamp(c,x,356,18,i<spots);
+  for(const [i,x] of footlights.entries()){
+    if(guide&&i===spots){
+      c.strokeStyle=paper;c.lineWidth=5;
+      c.beginPath();c.arc(x,356,32,0,tau);c.stroke();
+      path(c,`M${x-9} 310l9 -12 9 12Z`,gold);
+    }
+    lamp(c,x,356,18,i<spots);
+  }
   c.fillStyle="#1b3c37";c.fillRect(0,0,400,45);
   c.fillStyle=gold;c.fillRect(0,45,400,3);
   c.font='bold 25px "Songti SC",serif';c.fillStyle=paper;c.textAlign="center";

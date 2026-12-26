@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { beijingScore,soundscape } from "../../../app/stations/beijing/sound.mjs";
 import { advance, startRide, speed, thrust } from "../../../app/stations/beijing/ice.mjs";
 import { sunlight } from "../../../app/stations/beijing/season.mjs";
 import { foldCut } from "../../../app/stations/beijing/art.mjs";
@@ -216,4 +218,70 @@ test("Western Hills photos count visible pigeons in both orientations, including
     flock.update(cam,bridge,21,true,false);
     assert.equal(flock.watching(),false);
   }
+});
+test("Beijing unlocks only its own loop, ducks for storytelling and listening, and stops on exit",t=>{
+  const asset=readFileSync(new URL("../../../public"+beijingScore,import.meta.url));
+  assert.equal(beijingScore,"/places/beijing/hutong-spring.mp3");
+  assert.ok(asset.length>100000&&asset.length<=25*1024*1024);
+  const streams=[],gains=[];
+  let closed=0;
+  const node=()=>({connect:next=>next,start(){},frequency:{},Q:{}});
+  class Context {
+    constructor(){this.sampleRate=8000;this.state="running";this.currentTime=2;}
+    createGain(){
+      const gain={setTargetAtTime(v){this.value=v;}};
+      gains.push(gain);return {...node(),gain};
+    }
+    createMediaElementSource(track){streams.push(track);return node();}
+    createBuffer(){return {getChannelData:()=>new Float32Array(16)};}
+    createBufferSource(){return node();}
+    createBiquadFilter(){return node();}
+    async close(){closed++;}
+  }
+  class Loop {
+    constructor(src){this.src=src;this.paused=true;}
+    async play(){this.paused=false;}
+    pause(){this.paused=true;}
+    removeAttribute(k){delete this[k];}
+    load(){this.removed=true;}
+  }
+  const userActivation={hasBeenActive:false},page={hidden:false};
+  for(const [name,value] of [["window",{AudioContext:Context,navigator:{userActivation}}],["document",page],["Audio",Loop]]){
+    const prev=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{if(prev)Object.defineProperty(globalThis,name,prev);else delete globalThis[name];});
+  }
+  const audio=soundscape(),cfg={music:.4,effects:.82,mute:false};
+  userActivation.hasBeenActive=true;
+  audio.enter(cfg);audio.update(cfg);audio.unlock({...cfg,mute:true});
+  assert.equal(streams.length,0);
+  audio.unlock(cfg);audio.unlock(cfg);
+  assert.equal(streams.length,1);
+  const [loop]=streams,music=gains[2];
+  assert.equal(loop.src,beijingScore);assert.ok(loop.loop&&!loop.paused);
+  audio.soften(true);assert.ok(music.value<.4);
+  const story=music.value;
+  audio.listen(true);assert.ok(music.value>0&&music.value<story);
+  audio.listen(false);audio.soften(false);assert.equal(music.value,.4);
+  audio.pause(true);assert.ok(loop.paused);
+  audio.pause(false);assert.equal(loop.paused,false);
+  audio.update({...cfg,mute:true});assert.ok(loop.paused);
+  audio.update({...cfg,music:0});assert.ok(loop.paused);
+  audio.update(cfg);assert.equal(loop.paused,false);
+  audio.dispose();assert.ok(loop.paused&&loop.removed&&!loop.src);assert.equal(closed,1);
+
+  const hosted=soundscape(false);
+  userActivation.hasBeenActive=false;
+  hosted.enter(cfg);
+  userActivation.hasBeenActive=true;
+  page.hidden=true;
+  hosted.enter(cfg);
+  page.hidden=false;
+  hosted.enter({...cfg,mute:true});
+  assert.equal(streams.length,1);
+  hosted.enter(cfg);hosted.unlock(cfg);
+  assert.equal(streams.length,2);
+  assert.equal(streams[1].src,beijingScore);
+  assert.ok(streams[1].loop&&!streams[1].paused);
+  hosted.dispose();assert.ok(streams[1].removed);assert.equal(closed,2);
 });

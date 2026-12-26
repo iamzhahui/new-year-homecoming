@@ -309,3 +309,41 @@ export function emblem(c,index,size,ink="#fff3c3") {
   }
   c.restore();
 }
+
+// Neighbours' gifts use the same choices as the objects on the walk. Old saves get the house colours.
+export function keepsake(c,{couplet,parts}){
+  const colors=parts||[0,3,1,2];
+  c.save();c.translate(200,192);
+  oval(c,"#ede0ba",0,15,167,167);
+  rosette(c,-121,-106,32,5,red);rosette(c,131,98,27,5,red);
+  if(couplet===0){
+    oval(c,"#9b6328",1,91,123,29);
+    for(let i=-2;i<=2;i++){
+      oval(c,"#b8722d",i*42,8,44,103-6*Math.abs(i));
+      oval(c,i%2?"#eeab41":"#ffce66",i*42,6,41,100-6*Math.abs(i));
+    }
+    oval(c,red,0,-82,33,19);rosette(c,0,-83,17,6,white);
+    for(let i=0;i<32;i++){
+      oval(c,["#804829","#ff9120","#ffe7ab"][colors[0]],Math.cos(i*29)*93,Math.sin(i*17)*63,3,6,i*.14);
+    }
+  }else if(couplet===1){
+    path(c,"M0 -34L0 154",null,"#965420",12);
+    c.translate(0,-24);
+    for(let i=0;i<4;i++){
+      c.rotate(-tau/4);
+      path(c,"M0 0Q-64 -9 -74 -129L68 -128Q99 -68 0 0Z",pigment[colors[i]],white,3);
+      path(c,"M0 0L68 -128Q109 -57 0 0Z",gold);
+      rosette(c,-25,-97,18,5,white);
+    }
+    oval(c,red,0,0,23);oval(c,gold,0,0,13);
+  }else{
+    path(c,"M-65 -88Q0 -235 65 -88M0 94L0 147",null,red,7);
+    for(let i=-3;i<=3;i++)oval(c,pigment[colors[0]],i*31,0,45,97-i*i*4.8);
+    for(let i=-3;i<=3;i++)path(c,"M"+i*19+" -89Q"+i*57+" 0 "+i*19+" 89",null,gold,4);
+    for(const y of [-93,79]){c.fillStyle="#813920";c.fillRect(-68,y,136,18);c.fillStyle=gold;c.fillRect(-68,y+4,136,6);}
+    for(let i=-2;i<=2;i++)path(c,"M0 119L"+i*8+" 161",null,i%2?red:gold,7);
+    c.rotate(Math.PI/4);c.fillStyle=gold;c.fillRect(-39,-39,78,78);c.rotate(-Math.PI/4);
+    c.font="bold 49px STKaiti, serif";c.textAlign="center";c.fillStyle=red;c.fillText("福",0,17);
+  }
+  c.restore();
+}

@@ -5,6 +5,7 @@ import {TeaRitual} from "./TeaRitual";
 import {PlumScreen} from "./PlumScreen";
 import {byId} from "./village.mjs";
 import {mark} from "./journal.mjs";
+import {complete} from "./quests.mjs";
 import "./workshop.css";
 
 const destinations={
@@ -13,13 +14,17 @@ const destinations={
 };
 export const crafts=Object.keys(destinations);
 
-export function Workshop({id,t,sound,save,close,visit,reduce}){
+export function Workshop({id,t,sound,save,close,visit,reduce,guide,quest,guided}){
+  const [tracked]=useState(guided&&quest.goal?.place===id);
   const [done,set]=useState(false),[round,replay]=useState(0);
   const [next,title]=destinations[id];
   const Play=id==="tea"?TeaRitual:id==="carving"?PlumScreen:InkDesk;
   function finish(data){
     if(done)return;
-    save(b=>mark(b,id,data));
+    save(b=>{
+      const made=mark(b,id,data);
+      return id==="carving"?complete(made,"wood"):made;
+    });
     sound("seal");set(true);
   }
   return <section className={"hc-craft hc-craft-"+id} aria-label={t(byId[id].name)}>
@@ -29,9 +34,11 @@ export function Workshop({id,t,sound,save,close,visit,reduce}){
     </header>
     <Play key={round} {...{t,id,sound,done,finish,reduce}}/>
     {done&&<footer>
-      <p role="status">{t(title)} · {t("已收入手账|In your journal")}</p>
+      <p role="status">{tracked&&quest.goal?t((id==="carving"?"梅花鳞 · |Plum scale · ":""))+t(quest.goal.hint):
+        t(title)+" · "+t("已收入手账|In your journal")}</p>
       <div><button onClick={()=>{set(false);replay(round+1);}}><RotateCcw/>{t("再来一次|Again")}</button>
-        <button className="hc-primary" onClick={()=>visit(next)}><Footprints/>{t("去|Visit ")}{t(byId[next].name)}</button>
+        {tracked&&quest.goal?<button className="hc-primary" onClick={()=>guide(quest.goal)}><Footprints/>{t("去|To ")}{t(byId[quest.goal.place].name)}</button>:
+          <button className="hc-primary" onClick={()=>visit(next)}><Footprints/>{t("去|Visit ")}{t(byId[next].name)}</button>}
         <button onClick={close}>{t("自由走走|Explore")}</button></div>
     </footer>}
   </section>;

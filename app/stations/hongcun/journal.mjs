@@ -1,3 +1,4 @@
+import {freshJourney,readJourney} from "./quests.mjs";
 import {canBuy} from "./street.mjs";
 import { byId } from "./village.mjs";
 import { couplets, hamper, menu, pigments, shapes, ribbons, teaNames, coffeeNames } from "./pigments.mjs";
@@ -6,7 +7,7 @@ export const BOOK_KEY="nian.hongcun.2027.v1";
 export const PHOTO_KEY="nian.hongcun.album.v1";
 export function newBook() {
   return {
-    done:[],lamp:null,collection:[],carry:false,reflected:false,blossoms:0,ox:0,couplet:null,market:[],shopping:[],tea:null,coffee:null,
+    journey:freshJourney(),done:[],lamp:null,collection:[],carry:false,reflected:false,blossoms:0,ox:0,couplet:null,market:[],shopping:[],tea:null,coffee:null,
     coins:18,food:menu.map(()=>0),orders:0,meet:null,bookplate:null,
     parade:false,water:false,rain:false,home:{lamp:null,side:1,couplet:null,basket:[]},
   };
@@ -58,6 +59,7 @@ export function readBook(raw) {
     base.rain=s.rain===true;
     base.water=s.water===true;
     base.parade=s.parade===true;
+    base.journey=readJourney(base,s.journey);
   }catch{/* An unreadable browser entry must not block the walk. */}
   return base;
 }
@@ -105,7 +107,7 @@ export function furnish(book,choice) {
     home.lamp=book.lamp;
     return mark(book,"inn",{home,carry:false});
   }else return book;
-  return mark(book,"inn",{home});
+  return mark(book,"inn",{home,journey:{...book.journey,[choice==="basket"?"served":"posted"]:true}});
 }
 
 export function recordPhoto(book,id) {

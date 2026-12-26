@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Footprints, List, Map as Foldout, MapPin, Navigation } from "lucide-react";
 import { byId, places, rooms, homes, trees, lake, pond, channels, slabs, stands } from "./village.mjs";
+import { destination } from "./quests.mjs";
 import { OxStudy } from "./OxStudy";
 import { route, distance } from "./walk.mjs";
 
@@ -64,7 +65,7 @@ function Grounds(){
   </g>;
 }
 
-export function VillageMap({t,status,book,chosen,onChoose,path,peers=[]}) {
+export function VillageMap({t,status,book,chosen,onChoose,path,peers=[],target}) {
   const [x,y]=point(status.pos);
   return <svg className="hc-plan" viewBox="0 0 560 560" role="group" aria-label={t("宏村游览图，北上南下|Hongcun map, north up")}>
     <Grounds/>
@@ -81,7 +82,10 @@ export function VillageMap({t,status,book,chosen,onChoose,path,peers=[]}) {
         <circle cx={a} cy={b} r="4.8" stroke="#fff3d4" strokeWidth="1.4" fill={p.indoor?"#b7412f":"#284e43"}/>
         <rect x={u-w/2} y={v-16.5} width={w} height="33" rx="6" fill={picked?"#ab3927":"#fff9e9"} stroke={picked?"#8f291a":"#afa184"} strokeWidth={picked?2.5:1.3}/>
         <text x={u} y={v+.5} textAnchor="middle" dominantBaseline="central" fontSize="17" fontWeight="650" fill={picked?"#fff9e5":"#243f37"}>{text}</text>
-        {done&&<g transform={`translate(${u+w/2} ${v-14})`}><circle r="9.4" fill="#236c53"/><path d="M-4 0l3 3 6-7" fill="none" stroke="#fff5d2" strokeWidth="2.4"/></g>}
+        {target?.place===p.id?<g transform={`translate(${u+w/2} ${v-15})`} pointerEvents="none">
+          <circle r="12" stroke="#fff6d6" strokeWidth="2" fill="#b5311b"/>
+          <path d="M0 -8L2 -2 7 0 2 2 0 8-2 2-7 0-2-2Z" fill="#ffdf83"/>
+        </g>:done&&<g transform={`translate(${u+w/2} ${v-14})`}><circle r="9.4" fill="#236c53"/><path d="M-4 0l3 3 6-7" fill="none" stroke="#fff5d2" strokeWidth="2.4"/></g>}
       </g>;
     })}
     {peers.map(p=><g key={p.id} transform={`translate(${point(p.pos).join(" ")})`} pointerEvents="none">
@@ -95,10 +99,12 @@ export function VillageMap({t,status,book,chosen,onChoose,path,peers=[]}) {
   </svg>;
 }
 
-export function Guide({t,book,status,visit,peers,show,save,walk,sound}) {
-  const [chosen,choose]=useState(status.goal||status.near||(book.lamp?"moon":"lantern"));
-  const [list,setList]=useState(false),[ox,study]=useState(false);
-  const selected=byId[chosen];
+export function Guide({t,book,startOx=false,status,visit,peers,show,save,walk,sound,quest,guided,guide}) {
+  const target=guided?destination(quest.goal,book):null;
+  const [chosen,choose]=useState(target?.place||status.goal||status.near||(book.lamp?"moon":"lantern"));
+  const [list,setList]=useState(false),[ox,study]=useState(startOx);
+  const selected=byId[chosen],tracked=chosen===target?.place;
+  const depart=instant=>tracked?guide(quest.goal,instant):visit(chosen,instant);
   const path=useMemo(()=>route(status.pos,[selected.x,selected.y]),[selected,status.pos]);
   const metres=path?.reduce((s,p,i)=>s+distance(path[i-1]||status.pos,p),0);
   return <>
@@ -114,15 +120,15 @@ export function Guide({t,book,status,visit,peers,show,save,walk,sound}) {
         {places.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={chosen===p.id}>
           {book.done.includes(p.id)?<Check/>:<span>{String(p.number).padStart(2,"0")}</span>}{t(p.name)}
         </button>)}
-      </div>:<VillageMap {...{t,status,book,chosen,path,peers}} onChoose={choose}/>}
+      </div>:<VillageMap {...{t,status,book,chosen,path,peers,target}} onChoose={choose}/>}
       <div className="hc-map-detail">
         <div className="hc-dim">{t(selected.real?"实景取材|Village landmark":"游戏布景|Story location")} · {t(selected.indoor?"可入内|Indoors":"户外|Outdoors")}</div>
         <h3>{t(selected.name)}</h3>
-        <b>{t(selected.action)}</b>
-        <p>{t(selected.line)}</p>
+        <b>{tracked?t("任务|Quest")+" · "+t(target.name):t(selected.action)}</b>
+        <p>{t(tracked?target.hint:selected.line)}</p>
         <div className="hc-route-options">
-          <button className="hc-primary" onClick={()=>visit(chosen)}><Footprints/>{t("带我走|Guide me")}{metres>0&&<small> · {Math.ceil(metres)} m</small>}</button>
-          <button onClick={()=>visit(chosen,true)}><MapPin/>{t("直接到|Go now")}</button>
+          <button className="hc-primary" onClick={()=>depart(false)}><Footprints/>{t(tracked?"追线索|Follow clue":"带我走|Guide me")}{metres>0&&<small> · {Math.ceil(metres)} m</small>}</button>
+          <button onClick={()=>depart(true)}><MapPin/>{t("直接到|Go now")}</button>
         </div>
         {["lantern","moon","canal","bridge"].includes(chosen)&&<button className="hc-stream-link" onClick={()=>show("river")}>
           {t("鱼灯游水圳|River lights")} · {t("月沼至南湖|Pond to lake")}

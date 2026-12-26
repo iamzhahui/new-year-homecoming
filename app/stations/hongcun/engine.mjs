@@ -11,6 +11,8 @@ import { oxWalk } from "./ox.mjs";
 import { newTrip, flow, scoreboard, steer } from "./river.mjs";
 import { riverView } from "./river-view.mjs";
 import { villageLife } from "./life.mjs";
+import {hand} from "./props.mjs";
+import {encounterView,fieldCamera} from "./encounter-view.mjs";
 import { disposeGroup, fish } from "./models.mjs";
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -19,11 +21,33 @@ const rad=Math.PI/180;
 const portraitBearing=(camera,subject)=>Math.atan2(camera.x-subject.x,camera.z-subject.z);
 const bearing=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]);
 
-async function buildings(signal) {
-  const request=await fetch("/places/hongcun/waterside.bin",{signal});
-  if(!request.ok) throw Error("Cannot load waterside.bin ("+request.status+")");
-  const bytes=await new Response(request.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+// Count the bytes before inflating the GLB. Don't guess a percentage if
+// the host streams without a length, or applies its own transport encoding.
+export async function readVillage(request,signal,report){
   signal.throwIfAborted();
+  if(!request.ok) throw Error("Cannot load waterside.bin ("+request.status+")");
+  const total=request.headers.get("Content-Encoding")?0:Number(request.headers.get("Content-Length"))||0;
+  let received=0,last=-1;
+  const meter=new TransformStream({
+    transform(chunk,controller){
+      signal.throwIfAborted();
+      received+=chunk.byteLength;
+      const mark=total?Math.floor(received/total*20):Math.floor(received/524288);
+      if(mark!==last){
+        last=mark;
+        report({received,total:received>total?0:total});
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  const bytes=await new Response(request.body.pipeThrough(meter).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  signal.throwIfAborted();
+  report({preparing:true});
+  return bytes;
+}
+async function buildings(signal,emit){
+  const response=await fetch("/places/hongcun/waterside.bin",{signal});
+  const bytes=await readVillage(response,signal,progress=>emit("loading",progress));
   const model=await new GLTFLoader().parseAsync(bytes,"/places/hongcun/");
   return model.scene;
 }
@@ -33,16 +57,26 @@ function routeMarks(scene){
     new T.MeshBasicMaterial({color:0xffcd65,transparent:true,opacity:.86}),18);
   marks.frustumCulled=false;
   marks.count=0;
+  const outline=new T.Shape();
+  outline.moveTo(.19,0);
+  outline.bezierCurveTo(.13,.1,0,.115,-.084,.024);
+  outline.lineTo(-.178,.088);outline.lineTo(-.15,0);outline.lineTo(-.178,-.088);
+  outline.lineTo(-.084,-.024);outline.bezierCurveTo(0,-.115,.13,-.1,.19,0);
+  const smallFish=new T.ShapeGeometry(outline,5).rotateX(-Math.PI/2);
+  const circle=marks.geometry;
   scene.add(marks);
   const dot=new T.Matrix4();
-  return (pos,path)=>{
+  marks.addEventListener("dispose",()=>{(marks.geometry===circle?smallFish:circle).dispose();});
+  return (pos,path,level)=>{
+    marks.geometry=level>=2?smallFish:circle;
     marks.count=0;
     let p=pos;
     for(const q of path){
       const d=distance(p,q);
       for(let i=.85;i<d;i+=.91) {
         const x=p[0]+(q[0]-p[0])*i/d, y=p[1]+(q[1]-p[1])*i/d;
-        dot.makeTranslation(x,heightAt(x,y)+.126,-y);
+        dot.makeRotationY(Math.atan2(q[1]-p[1],q[0]-p[0]));
+        dot.setPosition(x,heightAt(x,y)+.126,-y);
         marks.setMatrixAt(marks.count++,dot);
         if(marks.count===18) break;
       }
@@ -50,6 +84,30 @@ function routeMarks(scene){
       if(marks.count===18) break;
     }
     marks.instanceMatrix.needsUpdate=true;
+  };
+}
+
+function fireflies(scene){
+  const dots=new T.BufferAttribute(new Float32Array(54),3);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",dots);
+  const map=canvasMap(32,(ctx,n)=>{
+    const g=ctx.createRadialGradient(16,16,0,16,16,16);
+    g.addColorStop(0,"#fffffc");g.addColorStop(.22,"#ffed8e");g.addColorStop(.3,"#ffc85499");g.addColorStop(1,"#ffe26800");
+    ctx.fillStyle=g;ctx.fillRect(0,0,n,n);
+  });
+  const motes=new T.Points(geometry,new T.PointsMaterial({map,size:.116,transparent:true,depthWrite:false}));
+  motes.frustumCulled=false;
+  scene.add(motes);
+  return (visible,pos,t)=>{
+    motes.visible=visible;
+    if(!visible)return;
+    for(let i=0;i<dots.count;i++){
+      const a=2.4*i+t*.23,r=1.15+.63*Math.sin(i*3.2+t*.45);
+      dots.setXYZ(i,r*Math.cos(a),.95+.76*Math.sin(i+t*.82),r*Math.sin(a));
+    }
+    dots.needsUpdate=true;
+    motes.position.copy(vec(...pos,heightAt(...pos)));
   };
 }
 
@@ -86,7 +144,7 @@ function footShadows(scene,actors){
 }
 
 export async function enter(canvas,signal,options,emit) {
-  const model=await buildings(signal);
+  const model=await buildings(signal,emit);
   if(signal.aborted){disposeGroup(model);return;}
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(60,1,.045,240);
@@ -94,11 +152,12 @@ export async function enter(canvas,signal,options,emit) {
   const renderer=new T.WebGLRenderer({
     canvas,antialias:!low,alpha:false,powerPreference:low?"low-power":"high-performance",
   });
-  let outdoors, closed=false;
+  let outdoors, closed=false, closeup=null, encounter=null;
   function dispose(){
     if(closed) return;
     closed=true;
     renderer.setAnimationLoop(null);
+    closeup?.dispose();
     outdoors?.dispose();
     disposeGroup(scene);
     renderer.dispose();
@@ -124,7 +183,7 @@ export async function enter(canvas,signal,options,emit) {
   scene.add(model);
   outdoors=landscape(scene,renderer,grain,low);
   patina(outdoors.ground.material,grain,field);
-  const trail=routeMarks(scene);
+  const trail=routeMarks(scene),motes=fireflies(scene);
   const keys=new Set();
   const lensTarget=new T.Vector3();
   let waveStart=-100,trip=null,river=null,previousRiver="",waterClock=0;
@@ -163,6 +222,8 @@ export async function enter(canvas,signal,options,emit) {
     state.pos=[p.x,p.y];
     state.yaw=state.heading=p.yaw*rad;
     state.pitch=-.16;
+    state.needsView=true;
+    lastRender=-Infinity;
     outdoors.water.forceUpdate=true;
     lastStatus="";
   }
@@ -196,11 +257,32 @@ export async function enter(canvas,signal,options,emit) {
     view=id?{pan:id==="bridge"||id==="moon"?.15:0,tilt:0,zoom:1}:null;
     outdoors.water.forceUpdate=true;
   }
+  function faceFriend(id){
+    const npc=id==="peer"?life.visitor:life.people.find(n=>n.id===id);
+    if(!npc)return;
+    const {x,z}=npc.body.position;
+    state.yaw=state.heading=bearing(state.pos,[x,-z]);
+    state.pitch=-.27;
+  }
   const ctl={
-    go,jump,stop,compose,
+    go,jump,stop,compose,faceFriend,
+    inReach(id){return nearby(...state.pos)?.id===id;},
+    focus(task){
+      if(closed)return;
+      if(task?.id!==encounter?.id){
+        stop();
+        closeup?.dispose();
+        closeup=null;
+        try{if(task)closeup=encounterView(task,options.save.lamp,elapsed,scene);}
+        catch(error){encounter=null;emit("error",error);return;}
+        outdoors.water.forceUpdate=true;
+        lastRender=-Infinity;
+      }
+      encounter=task;
+    },
     greet(id){
       if(!id||id!==state.friend)return false;
-      stop();life.greet(id,elapsed);waveStart=-100;
+      stop();faceFriend(id);life.greet(id,elapsed);waveStart=-100;
       state.greetingUntil=elapsed+2.6;
       return true;
     },
@@ -277,7 +359,7 @@ export async function enter(canvas,signal,options,emit) {
   };
   const bindings=["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"];
   on(window,"keydown",e=>{
-    if(options.paused||state.photo||e.altKey||e.ctrlKey||e.metaKey||!bindings.includes(e.code))return;
+    if(options.paused||encounter||state.photo||e.altKey||e.ctrlKey||e.metaKey||!bindings.includes(e.code))return;
     e.preventDefault();
     if(trip){
       if(e.code==="KeyA"||e.code==="ArrowLeft")steer(trip,-1);
@@ -298,7 +380,7 @@ export async function enter(canvas,signal,options,emit) {
     emit("lost");
   });
   on(canvas,"pointerdown",e=>{
-    if(options.paused||drag||e.button!==0)return;
+    if(options.paused||encounter||drag||e.button!==0)return;
     if(trip){
       const rect=canvas.getBoundingClientRect();
       steer(trip,e.clientX-rect.left<rect.width/2?-1:1);
@@ -375,7 +457,7 @@ export async function enter(canvas,signal,options,emit) {
       state.pos=move(state.pos,dx,dy);
     }else if(state.path.length){
       const goal=state.path[0],d=distance(state.pos,goal);
-      const step=dt*(state.parading?3.18:tracking?3.56:5.15);
+      const step=dt*(state.parading?3.18:tracking&&!tracking.startsWith("quest:")?3.56:5.15);
       if(d<.001||d<=step) {
         state.pos=goal;
         state.path.shift();
@@ -389,7 +471,7 @@ export async function enter(canvas,signal,options,emit) {
           stop();
           if(id){
             state.finale=kind==="parade";
-            state.yaw=state.heading=(stallYaw??(kind==="water-0"?90:byId[id].yaw))*rad;
+            state.yaw=state.heading=(stallYaw??(kind==="water-0"?90:kind==="parade"?180:byId[id].yaw))*rad;
             state.pitch=-.15;
             emit("arrive",{id,kind});
           }
@@ -476,17 +558,33 @@ export async function enter(canvas,signal,options,emit) {
       if(range<1.52||options.firstPerson||framing==="free") {range=0;first=true;}
       const shift=first?0:shoulder*(portrait?1.25:2.08);
       const backX=x-sin*range+cos*shift,backY=y-cos*range-sin*shift;
-      const lift=first?1.59:1.52+range*(pageant?.287:.218);
+      const bow=first&&!framing&&!options.still?(state.salute?.[1]||0):0;
+      const lift=first?1.59-bow*.085:1.52+range*(pageant?.287:.218);
       const at=Math.max(h+lift,heightAt(backX,backY)+1.05);
       camera.position.copy(vec(backX,backY,at));
-      camera.rotation.set((first?pitch+.086:pageant?-.225:pitch+shoulder*(portrait?.005:.078))+(view?.tilt||0),-yaw+Math.atan2(shift,range+2.25)-(view?.pan||0),0,"YXZ");
+      camera.rotation.set((first?pitch+.086-bow*.069:pageant?-.225:pitch+shoulder*(portrait?.005:.078))+(view?.tilt||0),-yaw+Math.atan2(shift,range+2.25)-(view?.pan||0),0,"YXZ");
       camera.fov=(portrait?67:59)/(view?.zoom||1);
     }
     camera.updateProjectionMatrix();
     state.firstPerson=first;
   }
+  const palms=[hand(),hand()],grip=hand();
+  scene.add(...palms,grip);
   function foreground(save) {
-    const enabled=state.firstPerson&&!state.photo&&save.carry&&save.lamp&&stallAt(state.pos)<0&&!(elapsed<state.greetingUntil);
+    const pov=!encounter&&!trip&&state.firstPerson&&!state.photo;
+    const [clasp,bow]=state.salute;
+    for(const [i,wrist] of palms.entries()){
+      wrist.visible=pov&&clasp>.001;
+      if(!wrist.visible)continue;
+      const sign=i?1:-1;
+      const a=options.still?1:clasp,size=Math.min(.37,camera.aspect*.58);
+      wrist.scale.set(sign*size,size,size);
+      wrist.position.set(sign*(.034+.17*(1-a))*size/.37,-.54+.37*a-.025*bow,-.7+i*.025);
+      wrist.position.applyQuaternion(camera.quaternion).add(camera.position);
+      wrist.quaternion.copy(camera.quaternion);
+      wrist.rotateZ(sign*(.23+.52*a));
+    }
+    const enabled=pov&&save.carry&&save.lamp&&stallAt(state.pos)<0&&!(elapsed<state.greetingUntil);
     const key=JSON.stringify(save.lamp);
     if(priorLamp!==key) {
       priorLamp=key;
@@ -494,21 +592,32 @@ export async function enter(canvas,signal,options,emit) {
       overrideLamp=save.lamp?fish(save.lamp,true):null;
       if(overrideLamp)scene.add(overrideLamp);
     }
+    grip.visible=!!enabled;
     if(!overrideLamp)return;
     overrideLamp.visible=!!enabled;
     if(!enabled)return;
-    const size=camera.aspect<.8?.124:.18;
+    const size=camera.aspect<.8?Math.min(.124,.263*camera.aspect):.18;
+    const up=state.waveTime>1.55?0:options.still?1:Math.sin(state.waveTime*Math.PI/1.55);
+    const bob=options.still?0:Math.sin(elapsed*2.2)*.005;
+    const x=.26*Math.min(camera.aspect,1.82)-up*size*.3;
+    const y=-.191-size+bob+up*.244;
     overrideLamp.scale.setScalar(size);
     overrideLamp.quaternion.copy(camera.quaternion);
-    overrideLamp.position.set(.26*Math.min(camera.aspect,1.82),-.215-size,-.78);
+    overrideLamp.position.set(x,y,-.78);
     overrideLamp.position.applyQuaternion(camera.quaternion).add(camera.position);
+    grip.scale.setScalar(size*1.52);
+    grip.position.set(x+.018,y+.016,-.778);
+    grip.position.applyQuaternion(camera.quaternion).add(camera.position);
+    grip.quaternion.copy(camera.quaternion);
+    grip.rotateZ(.34);
   }
 
   let width=0,height=0;
   function draw(time,force=false) {
     if(closed||signal.aborted)return;
-    if(!force&&(document.hidden||options.paused))return;
-    const live=drag||state.path.length||state.moving||keys.size||stick[0]||stick[1]||
+    if(!force&&(document.hidden||options.paused&&!state.needsView))return;
+    state.needsView=false;
+    const live=!!encounter&&!options.still||drag||state.path.length||state.moving||keys.size||stick[0]||stick[1]||
       adjusting||elapsed<state.greetingUntil||options.room?.partner?.walking||state.waveTime<3||(trip&&!trip.waiting&&!trip.paused);
     const delay=live?(low?32:15):options.still?125:low?75:50;
     if(!force&&time-lastRender<delay-.6)return;
@@ -538,7 +647,10 @@ export async function enter(canvas,signal,options,emit) {
         state.firstPerson=false;
       }
     }
-    if(!trip){
+    if(encounter){
+      state.firstPerson=true;
+      fieldCamera(camera,encounter.id,encounter.leg);
+    }else if(!trip){
       if(!options.paused&&!state.photo&&!force)advance(dt);
       placeCamera();
     }
@@ -546,12 +658,14 @@ export async function enter(canvas,signal,options,emit) {
     state.room=options.room;
     state.waveTime=elapsed-waveStart;
     state.serverTime=Date.now()+(options.offset||0);
-    const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),trip?4:options.phase,options.still,state.serverTime);
+    const night=trip||encounter?.id==="moon"||encounter?.id==="stars";
+    const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),night?4:options.phase,options.still,state.serverTime);
     field.glow.value=.03+light.night*.96;
     for(const m of windows){
       m.emissive.setHex(0xff912b);
       m.emissiveIntensity=light.night*.89;
     }
+    state.arranging=["post","serve"].includes(encounter?.id)?encounter.id:null;
     life.tick(elapsed,state,light.night,options.still);
     if(state.parading||state.finale){
       for(const companion of life.team){
@@ -587,12 +701,19 @@ export async function enter(canvas,signal,options,emit) {
         life.visitor.pose(elapsed,false,options.still,true);
       }
     }
-    if(trip){life.player.body.visible=life.visitor.body.visible=false;}
+    if(encounter){
+      // Do not let a bystander's coat fill the lens while kneeling at the water.
+      for(const {body} of life.people)if(body.position.distanceTo(camera.position)<3.5)body.visible=false;
+    }
+    if(trip||encounter){life.player.body.visible=life.visitor.body.visible=false;}
     life.positionLight();
     contacts();
     foreground(state.save);
-    trail(state.pos,options.paused||state.photo||!options.marks?[]:state.path);
+    trail(state.pos,options.paused||state.photo||!options.marks?[]:state.path,options.level);
+    motes(options.level>=6&&!trip&&!encounter,state.pos,options.still?0:elapsed);
+    closeup?.update?.(elapsed,options.still,encounter,camera);
     renderer.render(scene,camera);
+    closeup?.draw?.(renderer,camera.aspect);
     if(time-lastUi>125||!lastStatus||force){
       const [x,y]=state.pos;
       const place=nearby(x,y);

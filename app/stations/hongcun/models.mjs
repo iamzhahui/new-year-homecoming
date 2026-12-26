@@ -254,7 +254,18 @@ export function fish(lamp=sampleLamp,withPole=false) {
       rod(0x885332,0,-.881,0,.019,1.24,.019);
       rod(gold,0,-.437,0,.033,.06,.033);
     }
-    if(lamp.ribbon){
+    rod(gold,-.24,-h-.047,0,.008,.232,.008);
+    if(lamp.ribbon===2){
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        orb(gold,-.24+.053*Math.sin(a),-h-.08+.053*Math.cos(a),0,.024,.065,.027,-a);
+        orb(0xffefae,-.24+.04*Math.sin(a),-h-.08+.04*Math.cos(a),0,.013,.053,.029,-a);
+      }
+      for(const sign of [-1,1]){
+        rod(gold,-.24+sign*.046,-h-.256,0,.012,.185,.012,sign*.19);
+        orb(0xffe698,-.24+sign*.065,-h-.35,0,.023,.032,.021);
+      }
+    }else if(lamp.ribbon){
       for(const s of [-1,1]){
         hoop(0xffdf89,-.24+s*.063,-h-.08,0,.068,.068,.07);
         orb(0xffdf89,-.24+s*.063,-h-.08,0,.015,.015,.02);

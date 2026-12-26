@@ -18,6 +18,7 @@ import "./festival.css";
 import World from "./World";
 import Hangzhou from "./Hangzhou";
 import Roam from "./Roam";
+import HongcunArrival from "./stations/hongcun/loading.jsx";
 import "./hangzhou.css";
 import { createHangzhouRoomCode, HANGZHOU_ROOM_QUERY } from "./hangzhou-room.mjs";
 import { readAtlasEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
@@ -359,11 +360,11 @@ export default function Page() {
     Y(false);
     P("link");
   }
-  function launchStation(index){ if(index===0){setHangzhouTour(true);}else{walkTo(newYearStops[index]);} }
+  function launchStation(index){ if(index===0){setHangzhouTour(true);}else{const next=newYearStops[index]; if(next.id==="hongcun"){const preload=new Image();preload.src="/places/hongcun/moon-letter.webp";}walkTo(next);} }
   if(walking){
     const Station=stations[walking.id];
     const close=()=>walkTo(null);
-    return Station ? <Suspense fallback={walking.id==="harbin"?<div className="harbin-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:walking.id==="chengdu"?<div className="chengdu-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
+    return Station ? <Suspense fallback={walking.id==="hongcun"?<HongcunArrival en={en} onClose={close}/>:walking.id==="harbin"?<div className="harbin-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:walking.id==="chengdu"?<div className="chengdu-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
       <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} pairEnabled={false} clockOffset={offset.current}/>
     </Suspense> : <Roam station={walking} tr={tr} close={close} mute={mute}/>;
   }

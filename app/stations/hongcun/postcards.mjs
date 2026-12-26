@@ -9,8 +9,9 @@ export function innView(aspect) {
   return [lens,[-9.14,-9.86,1.92],angle];
 }
 
-export const frames=["素面|Plain","朱印|Red seal","青墨|Jade ink","梅影|Plum"];
+export const frames=["素面|Plain","朱印|Red seal","青墨|Jade ink","梅影|Plum","金鳞|Gold scales"];
 export const vantage={
+  stars:"星河入湖|River of stars",awaken:"月沼点睛|Lantern awakening",
   trees:"古树相约|Old trees",parade:"鱼灯过画桥|Lantern procession",bridge:"南湖画桥|Painted Bridge",moon:"月沼灯影|Moon Pond",home:"天井人家|Homecoming",
   window:"小楼望月|A view upstairs",rain:"四水归堂|Skywell rain",free:"黄山宏村|Hongcun",
 };
@@ -34,11 +35,24 @@ export async function postcard(source,id,frame,caption,seal=false) {
     else ctx.fillRect(w/2-gap/2,0,gap,h);
   }
   if(frame!==0){
-    const color=frame===1?"#a63321":frame===3?"#772735":"#174f47";
+    const color=frame===1?"#a63321":frame===3?"#772735":frame===4?"#723c15":"#174f47";
     const size=Math.min(w,h), line=size*.007;
     ctx.lineWidth=line*2;
     ctx.strokeStyle="#fff5d8";ctx.strokeRect(0,0,w,h);
     ctx.lineWidth=line*.36;ctx.strokeRect(line*2,line*2,w-4*line,h-4*line);
+    if(frame===4){
+      ctx.strokeStyle="#ffcf6c";ctx.lineWidth=line*1.4;
+      ctx.strokeRect(line*1.5,line*1.5,w-3*line,h-3*line);
+      for(const dx of [-1,1])for(const dy of [-1,1]){
+        ctx.save();ctx.translate(dx===1?0:w,dy===1?0:h);ctx.scale(dx*line,dy*line);
+        ctx.fillStyle="#8e2d18da";ctx.lineWidth=.45;
+        for(let i=3;i>=0;i--)for(let j=0;j<=i;j++){
+          ctx.beginPath();ctx.arc(3+4*j,3+4*(i-j),2.8,-Math.PI/2,Math.PI);
+          ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     if(frame===3){
       for(const direction of [0,1]){
         ctx.save();

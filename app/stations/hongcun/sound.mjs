@@ -77,7 +77,14 @@ export function soundscape(){
   }
   function play(kind,pan=0){
     if(!ctx)return;
-    if(kind==="foot"){
+    if(kind==="bell"){
+      const f=pan<0?531:pan>0?867:692;
+      tone(f,.122,1.15,0,f*.994,effects,pan);
+      tone(2.75*f,.044,.42,0,2.71*f,effects,pan);
+      tone(3.9*f,.016,.14,0,3.8*f,effects,pan);
+    }else if(kind==="pour"){
+      for(let i=0;i<6;i++)tone(447+43*i,.049,.14,.27+i*.044,796+69*i,effects,pan);
+    }else if(kind==="foot"){
       tone(120,.031,.12,0,65);
       tone(330,.014,.065,.018,250);
     }else if(kind==="stepDrum"){

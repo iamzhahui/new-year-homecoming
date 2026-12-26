@@ -2,25 +2,28 @@ export const STOPS = {
   gate: {
     name:"冰帆启航|Ice Sails", verb:"提一盏年灯|Pick a lantern", keepsake:"进园年票|Gate ticket",
     who:"迎宾员 · 朵朵|Duoduo · Host",
-    line:"过年好！提盏红灯进门，冰塔就在前头。|Happy New Year! Take a lantern through the gate to the ice tower.",
-    note:"带上鱼灯或羊灯，穿过冰帆。|Pick a carp or ram lantern and walk through the sails.",
+    line:"大风把月光吹成了三片。帮我提灯找回来吧！|The wind scattered three shards of moonlight. Help me find them!",
+    note:"贴一张剪纸，提灯去找散落的月光。|Dress a lantern and search for lost moonlight.",
   },
   tree: {
     name:"梦想之树|Tree of Dreams",verb:"点亮六瓣冰花|Light the snowflake",keepsake:"六瓣冰花|Snow crystal",
     who:"冰建师 · 梁叔|Liang · Ice builder",
     line:"冰砖里的气泡看见没？顺着亮边，给三座灯找找正。|See those bubbles? Follow the bright edges to line up three lanterns.",
+    after:"冰花亮了！抬头看，塔尖都映着你选的灯色。|Look up. The tower is lit in your colour.",
     note:"转动冰芯，对准三处金色刻线。|Turn each crystal to its gold mark.",
   },
   fish: {
     name:"迎春冰雕园|Ice sculpture garden",verb:"冰里找福|Find the hidden 福",keepsake:"年年有余|Carp print",
     who:"雕冰人 · 阿竹|Zhu · Carver",
     line:"我把半个福藏在鱼肚子里。往旁边挪两步试试？|Half a blessing is hidden in the carp. Try moving sideways.",
+    after:"瞧，福字留在冰里了！从另一边还能拍到小羊。|Your blessing stayed in the ice. The ram is on the other side.",
     note:"变换视角，合上两半福字再按快门。|Line up both halves of 福 in your lens.",
   },
   bells: {
     name:"冰灯长廊|Chime walk",verb:"谱一段冰铃|Compose a tune",keepsake:"七盏风铃|Chime melody",
     who:"调音师 · 小葵|Kui · Musician",
     line:"你来排曲子。我把音符挂进灯笼，走一步，响一声。|Play your tune. I'll hang the notes in the lanterns, one per step.",
+    after:"听，拱门记住了你的曲子。走过去就能听见。|Each arch remembers a note. Walk through to hear your tune.",
     note:"弹七个音，再走过会唱歌的灯廊。|Play seven notes and walk through your song.",
   },
   wheel: {
@@ -45,6 +48,7 @@ export const STOPS = {
     name:"松江暖屋|Songjiang lodge",verb:"缓一碗冻梨|Thaw a pear",keepsake:"冰碗冻梨|Frosted pear",
     who:"暖屋主人 · 兰姨|Lan · Lodge keeper",
     line:"来，进屋暖暖手。冻梨得拿凉水缓，外面会再结一层冰。|Come warm up. Cold water coaxes a new shell of ice around a frozen pear.",
+    after:"这碗梨是你亲手缓的，尝尝脆不脆。|You thawed that pear. How does it taste?",
     note:"冻梨入水，敲开冰壳，给伙伴留一份。|Crack the ice shell and share a winter treat.",
   },
   waltz: {
@@ -61,6 +65,7 @@ export const STOPS = {
   },
   river: {
     name:"松花江采冰台|Songhua ice wharf",verb:"合力拉头冰|Haul the first ice",keepsake:"江冰灯料|River ice",
+    after:"这块带福字的头冰是咱们一起拉上来的！|There's our first block, still carrying your blessing!",
     who:"冰把头 · 老葛|Ge · Ice foreman",
     line:"这冰透亮，能照得见人。听我喊号子，咱们一块儿拉！|Clear river ice, bright as a mirror. Listen for the call and pull with us!",
     note:"跟号子拉头冰，或去江边拍「泼水成冰」。|Haul the ice or photograph a frozen spray by the river.",
@@ -69,10 +74,6 @@ export const STOPS = {
 export const ids = Object.keys(STOPS);
 export const tones = ["#aeedff","#ffcb73","#ff624e"];
 export const toneNames = ["霜蓝|Frost","蜜金|Honey","朱红|Red"];
-export const follows = {
-  gate:"tree",tree:"fish",fish:"bells",bells:"wheel",wheel:"slide",slide:"house",
-  house:"stage",stage:"waltz",waltz:"top",top:"river",river:"tree"
-};
 export function text(pair, en) {
   if (!pair) return "";
   const [cn,english] = pair.split("|");

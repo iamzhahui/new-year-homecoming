@@ -1,8 +1,10 @@
 import * as T from "three";
+import { printArt } from "./prints.mjs";
+import { threadIds, recovered } from "./quest.mjs";
 import { kit } from "./figures.mjs";
 import { clamp, lerp } from "./paths.mjs";
 import { shelf } from "./cameras.mjs";
-import { padTargets, matched, sledHeight, sledPoint, slideStart, laps, iceWindow, showBeat } from "./play.mjs";
+import { padTargets, matched, sledHeight, sledPoint, slideStart, laps, iceWindow, haulRig, showBeat } from "./play.mjs";
 import { tones } from "./stops.mjs";
 import { seeded } from "./materials.mjs";
 
@@ -38,6 +40,26 @@ function glyph(parent,word,color,width,height,cut=0) {
   return panel;
 }
 
+function sticker(parent,index,width,wrap=false) {
+  const map=new T.CanvasTexture(printArt(index));
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
+  const geo=new T.PlaneGeometry(width,width,wrap?22:1,wrap?18:1);
+  if(wrap){
+    // Bend the paper across the actual ribs. Keep the printed outline out
+    // of the glass instead of placing a rectangular sign in front of it.
+    const pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i);
+      pos.setZ(i,.233*Math.sqrt(Math.max(.03,1-(x/.242)**2-(y/.182)**2)));
+    }
+  }
+  const mesh=shape(parent,geo,new T.MeshBasicMaterial({map,transparent:true,
+    depthWrite:false,side:T.DoubleSide}));
+  mesh.renderOrder=7;
+  return mesh;
+}
+
 function lamp(parent) {
   const body=place(parent,new T.Group());
   const k=kit();
@@ -60,7 +82,7 @@ function lamp(parent) {
   }));
   glass.rotation.y=Math.PI/8;
   const core=shape(body,new T.CylinderGeometry(.181,.233,.7,12),basic(0x84eaff));
-  const prints=["鱼","羊","福"].map((str,i)=>glyph(body,str,["#c7381e","#c4381f","#af1918"][i],.55,.55));
+  const prints=[0,1,2].map(i=>sticker(body,i,.656));
   prints.forEach(o=>o.position.z=.369);
   // The guest's chosen inscription stays on a vertical tag in the lodge.
   const tag=place(body,new T.Group(),.54,-.26,.12);
@@ -74,17 +96,36 @@ function lamp(parent) {
     return letter;
   }));
   const jewel=shape(body,new T.OctahedronGeometry(.12),basic(0xeafcff),0,0,.56);
+  const pads=shelf.map(x=>{
+    const base=shape(parent,new T.TorusGeometry(.544,.026,6,42),basic(gold),x,26.13,1.14);
+    base.rotation.x=Math.PI/2;
+    return base;
+  });
   function show(value,t,still) {
     const {cut,shelf:pos,tone}=value;
     body.position.set(shelf[pos],1.776,-26.13);
     lettering.forEach((letters,i)=>letters.forEach(o=>{o.visible=i===value.wish;}));
-    body.rotation.y=still?-.14:-.14+Math.sin(.78*t)*.22;
-    prints.forEach((o,i)=>{o.visible=i===cut;});
+    const making=value.id==="gift" && !value.done;
+    const choosing=making && value.stage==="shelf";
+    body.rotation.y=making?value.turn:still?-.14:-.14+Math.sin(.78*t)*.18;
+    if(choosing) {
+      body.position.y+=value.carry==null?.16:.29;
+      if(value.carry!=null)body.position.x=lerp(shelf[0],shelf[2],value.carry/2);
+    }
+    pads.forEach((pad,i)=>{
+      pad.visible=choosing;
+      pad.material.color.set(i===Math.round(value.carry??pos)?gold:aqua);
+    });
+    tag.visible=!making || value.tied;
+    prints.forEach((o,i)=>{
+      o.visible=i===cut && (!making || value.affixed);
+      o.scale.setScalar(still||!making?1:1+.09*Math.sin(value.flash*5.5));
+    });
     core.material.color.set(tones[tone]);
     jewel.rotation.y=t;
     glass.material.color.set(tones[tone]);
   }
-  return {body,show};
+  return {body,show,pads};
 }
 
 // Separate depth buffer keeps the grip solid even beside an ice wall.
@@ -115,7 +156,9 @@ export function handLamp(layer) {
   wrist.add(hand.join());
   const k=kit();
   k.cylinder(gold,0,.28,0,.007,.007,.302);
-  k.oval(scarlet,0,0,0,.217,.168,.217);
+  const shade=shape(body,new T.SphereGeometry(1,32,20),
+    new T.MeshLambertMaterial({color:scarlet,emissive:0x681400}));
+  shade.scale.set(.217,.168,.217);
   for (const d of [-1,1]) {
     k.cylinder(gold,0,d*.146,0,.108,.124,.043);
     k.ring(gold,0,d*.112,0,.162,.008,Math.PI/2);
@@ -125,29 +168,66 @@ export function handLamp(layer) {
     k.cord(0xffac48,[.114,.2,.219,.2,.114].map((r,j)=>[r*Math.sin(a),.066*(j-2),r*Math.cos(a)]),.0038);
   }
   k.oval(gold,0,-.195,0,.028);
-  k.cylinder(scarlet,0,-.294,0,.016,.039,.154);
+  const tassel=shape(body,new T.CylinderGeometry(.016,.039,.154,12),
+    new T.MeshLambertMaterial({color:scarlet}),0,0,-.294);
   body.add(k.join(new T.MeshLambertMaterial({vertexColors:true,emissive:0x581504})));
-  const marks=["鱼","羊"].map(str=>glyph(body,str,"#ffe28c",.214,.214));
-  for(const m of marks) m.position.z=.22;
+  const marks=[0,1].map(i=>sticker(body,i,.322,true));
+  const horns=place(body,new T.Group());
+  for(const d of [-1,1]){
+    const horn=shape(horns,new T.TorusGeometry(.046,.016,8,32,5.45),basic(0xffcc58),d*.166,-.021,.103);
+    horn.rotation.z=d===1?1.9:-.92;
+    shape(horns,new T.SphereGeometry(.018,10,10),basic(0xef7140),d*.166,-.021,.103);
+  }
+  const charms=[0xffb950,0x81ffe4,0xffaec9].map((color,i)=>{
+    const x=(i-1)*.073;
+    const jewel=place(body,new T.Group(),x,0,-.176);
+    shape(jewel,new T.CylinderGeometry(.004,.004,.082,5),basic(gold),0,0,-.041);
+    shape(jewel,new T.OctahedronGeometry(.029),basic(color),0,-.026,-.09);
+    return jewel;
+  });
   let handY, lastTime;
-  return (renderer,aspect,which,t,still,stride,moving,panel)=>{
+  return (renderer,aspect,game,t,stride,moving)=>{
+    const {round:s,book,options:{still}}=game;
+    const which=s?.paper ?? book.paper;
+    const panel=s || (game.near && !game.pathActive);
+    const dressing=s?.id==="gate" && s.stage==="choose";
+    const zoom=dressing?1:s?.stage==="walking"&&!still?Math.max(0,1-s.t*1.64):0;
     camera.left=-aspect;camera.right=aspect;
     camera.updateProjectionMatrix();
-    const scale=Math.min(.69,aspect*.64);
+    const scale=lerp(Math.min(.69,aspect*.64),Math.min(1.54,aspect*2.36),zoom);
     const pace=still?0:moving;
     wrist.scale.setScalar(scale);
     // Leave the lower third to the guide dialogue on narrow phones.
-    const target=aspect<.85 ? (panel ? -.04 : -.18) : -.196;
+    const compact=renderer.domElement.clientHeight<705;
+    const resting=panel?(compact?.17:-.04):-.18;
+    const target=aspect<.85 ? (game.burst?-.36:resting) : -.196;
     handY=still || lastTime==null ? target : lerp(handY,target,1-Math.exp(-12*(t-lastTime)));
     lastTime=t;
-    wrist.position.set(aspect-.91*scale,handY+pace*.012*Math.sin(stride*3.82),0);
+    const lift=dressing?s.lift:0;
+    const cast=s || game.burst?0:game.glow;
+    wrist.position.set((aspect-.91*scale)*(1-zoom),lerp(handY+Math.max(game.charge,cast*.72)*.23+pace*.012*Math.sin(stride*3.82),.434*scale+.065+.22*lift,zoom),0);
     pivot.rotation.z=still?0:.013*Math.sin(t*1.4)+pace*.048*Math.sin(stride*1.91-.64);
-    marks[0].visible=which===0;marks[1].visible=which===1;
+    const printed=!dressing || s.affixed;
+    horns.visible=printed && which===1;
+    shade.material.color.set(horns.visible?0x127482:scarlet);
+    shade.material.emissive.set(horns.visible?0x023441:0x761803);
+    shade.material.emissiveIntensity=1+1.65*Math.max(game.charge,cast);
+    marks.forEach((m,i)=>{
+      m.visible=printed && i===which;
+      m.scale.setScalar(still || !dressing?1:1+.04*Math.sin(s.flash*5));
+    });
+    tassel.material.color.set(book.reunited?gold:scarlet);
+    const shards=recovered(book);
+    charms.forEach((gem,i)=>{
+      gem.visible=shards.includes(threadIds[i]);
+      gem.rotation.z=still?0:Math.sin(3.5*t+i)*.13;
+    });
     const auto=renderer.autoClear;
     renderer.autoClear=false;
     renderer.clearDepth();
     renderer.render(layer,camera);
     renderer.autoClear=auto;
+    return {x:.5+body.matrixWorld.elements[12]/(2*aspect),y:.5-body.matrixWorld.elements[13]/2,scale};
   };
 }
 
@@ -191,7 +271,10 @@ function hiddenSeal(parent) {
   const b=glyph(parent,"福","#cb261b",1.55,1.55,2);
   a.position.set(27.57,2.56,-13.27);
   b.position.set(27.57,2.56,-14.04);
-  return (s,aspect)=>{
+  const resolved=sticker(parent,2,1.4);
+  resolved.position.copy(b.position);
+  return (s,aspect,book)=>{
+    resolved.visible=s?.id!=="fish" && book.done.includes("fish");
     a.visible=b.visible=s?.id==="fish" && !s.ram;
     if (!a.visible) return;
     const range=aspect<.85?13.2:7.62;
@@ -317,20 +400,56 @@ function iceDance(parent,cast) {
 
 
 function drums(parent) {
-  const shine=place(parent,new T.Group(),-82,24.35,1.89);
-  const halo=shape(shine,new T.TorusGeometry(.62,.049,7,36),basic(gold));
+  // Add brass studs and lacing directly to the three barrels on the stage.
+  const rack=place(parent,new T.Group(),-82,24.35);
+  const detail=kit();
+  for(let i=0;i<3;i++) {
+    const x=(i-1)*2;
+    for(const [r,y] of [[.53,1.68],[.46,1.16]]) {
+      detail.ring(ink,x,y,0,r,.038,Math.PI/2);
+      for(let j=0;j<20;j++) {
+        const a=j*tau/20;
+        detail.oval(gold,x+r*Math.sin(a),y,r*Math.cos(a),.04);
+      }
+    }
+    const paper=sticker(rack,[0,1,3][i],.385);
+    paper.position.set(x,1.43,.555);
+  }
+  rack.add(detail.join(new T.MeshBasicMaterial({vertexColors:true})));
+  const shine=place(rack,new T.Group(),0,0,1.866);
+  const halo=shape(shine,new T.TorusGeometry(.601,.044,7,44),basic(gold));
   halo.rotation.x=Math.PI/2;
-  const mark=shape(shine,new T.OctahedronGeometry(.215),basic(ivory));
+  const ringGold=new T.MeshBasicMaterial({color:ivory,transparent:true,depthWrite:false});
+  const wave=shape(shine,new T.TorusGeometry(.54,.026,6,40),ringGold);
+  wave.rotation.x=Math.PI/2;
+  const mark=shape(shine,new T.OctahedronGeometry(.15),basic(ivory));
+  const wood=kit();
+  wood.cylinder(0x622518,0,.5,0,.044,.058,1.03);
+  for(const y of [.19,.23,.75,.88,.92])wood.cylinder(gold,0,y,0,.061,.061,.032);
+  wood.oval(0xe43b25,0,0,0,.136);
+  wood.ring(gold,0,0,0,.135,.014);
+  const stick=wood.join();
+  shine.add(stick);
   return (s,still)=>{
     const hint=s?.stage==="answer" && (s.feedback || s.assist);
-    shine.visible=s?.id==="stage" && !s.done && (hint || s.flash>.01);
+    shine.visible=s?.id==="stage" && (hint || s.flash>.01);
     if(!shine.visible)return;
     const index=hint?s.pattern[s.step]:s.pad;
-    shine.position.x=-82+(index-1)*2;
-    const v=still?0:clamp(s.flash*2,0,1);
-    halo.scale.setScalar(1+.38*v);
-    mark.position.y=.58+.39*v;
+    shine.position.x=(index-1)*2;
+    const age=clamp((s.t-s.strike)/.44,0,1);
+    halo.material.color.set(hint?gold:aqua);
+    mark.visible=!!hint;
+    mark.position.y=.52;
     mark.rotation.y=still?0:s.t*2.1;
+    const hit=!still && age<1 && s.pad===index;
+    wave.visible=stick.visible=hit;
+    if(!hit)return;
+    wave.scale.setScalar(.14+age*1.22);
+    wave.position.y=.025+.34*age;
+    ringGold.opacity=1-age;
+    stick.position.y=.11+.46*Math.sin(age*Math.PI/2);
+    stick.position.z=.09;
+    stick.rotation.set(.48,0,(index===2?.86:-.86)+.35*age);
   };
 }
 
@@ -395,37 +514,50 @@ function iceHaul(parent,cast) {
   const ice=shape(group,new T.BoxGeometry(2.6,.82,1.79),new T.MeshPhongMaterial({
     color:0x79d4ed,emissive:0x164575,specular:0xfffaff,shininess:110,transparent:true,opacity:.88
   }));
+  const up=new T.Vector3(0,1,0), start=new T.Vector3(), end=new T.Vector3();
   const crew=[-1,1].map((d,i)=>{
-    const rope=shape(group,new T.CylinderGeometry(.043,.043,1,7),
-      new T.MeshStandardMaterial({color:0x8c4c23}));
+    const rope=shape(group,new T.CylinderGeometry(.049,.049,1,7),
+      new T.MeshStandardMaterial({color:0xb97435}));
     rope.rotation.x=Math.PI/2;
     const ring=shape(ice,new T.TorusGeometry(.199,.044,6,16),basic(ink));
     ring.position.set(d*.86,.29,-.91);
     const player=cast(i+2);
     group.add(player.group);
     player.group.rotation.y=-d*.53;
-    return {rope,player,d};
+    const braid=shape(group,new T.CylinderGeometry(.081,.081,.34,8),basic(gold));
+    return {rope,player,d,i,braid};
   });
+  const landed={line:1,tension:0,t:0};
   const pulse=shape(group,new T.TorusGeometry(1.18,.038,6,48),basic(gold));
   pulse.rotation.x=Math.PI/2;
   const stamp=glyph(ice,"福","#a62921",.69,.69);
   stamp.rotation.y=Math.PI;
   stamp.position.z=-.903;
-  return (s,t)=>{
-    group.visible=s?.id==="river";
+  return (s,t,book)=>{
+    const hauling=s?.id==="river";
+    group.visible=hauling || (!s && book.done.includes("river"));
     if (!group.visible) return;
-    ice.position.y=.376+s.line*.24;
-    ice.position.z=3.07-s.line*5.25;
-    pulse.material.color.set(Math.abs(iceWindow(s)-.61)<.19?gold:aqua);
+    pulse.visible=hauling;
+    for(const {player,rope,braid} of crew)player.group.visible=rope.visible=braid.visible=hauling;
+    const {ice:point,ropes}=haulRig(hauling?s:landed);
+    ice.position.set(0,point[2]-.18,-29-point[1]);
+    if(!hauling)return;
+    const together=Math.abs(iceWindow(s)-.61)<.19;
+    pulse.material.color.set(together?gold:aqua);
     pulse.position.z=ice.position.z;
     pulse.position.y=.083;
     pulse.scale.setScalar(1.13+.57*iceWindow(s));
-    for (const {rope,player,d} of crew) {
-      const start=new T.Vector3(.86*d,ice.position.y+.29,ice.position.z-.91);
-      const end=new T.Vector3(1.62*d,.84,-4.1-.59*s.line);
+    for (const {rope,player,d,i,braid} of crew) {
+      const [a,b]=ropes[i];
+      start.set(a[0]+26,a[2]-.18,-29-a[1]);
+      end.set(b[0]+26,b[2]-.18,-29-b[1]);
       rope.position.lerpVectors(start,end,.5);
+      braid.position.lerpVectors(start,end,.24+.52*(s.tension || (t?iceWindow(s):.5)));
       rope.scale.y=start.distanceTo(end);
-      rope.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize());
+      rope.quaternion.setFromUnitVectors(up,end.sub(start).normalize());
+      braid.quaternion.copy(rope.quaternion);
+      rope.material.emissive.set(together?0xbe711b:0x361c08);
+      braid.material.color.set(together?0xfff1a2:0xffb43e);
       player.group.position.set(1.95*d,0,-4.58-.59*s.line);
       player.pose(t,0,0,"pull");
     }
@@ -459,7 +591,7 @@ function pearBowl(parent) {
   return s=>{
     group.visible=s?.id==="house";
     if (!group.visible) return;
-    fruit.position.set(0,.424+.38*(1-s.soak),0);
+    fruit.position.set(0,.424+.38*(1-s.dip),0);
     for(const [i,p] of shells.entries()) {
       p.material.opacity=s.soak*.77;
       p.visible=s.soak>.02 && !s.cracks.includes(i);
@@ -467,7 +599,7 @@ function pearBowl(parent) {
       p.position.set(-Math.cos((i+.5)*tau/5)*r,.037,Math.sin((i+.5)*tau/5)*r);
       p.scale.y=1.1;
     }
-    tea.forEach((o,i)=>{ o.visible=s.done && s.drink===i; });
+    tea.forEach((o,i)=>{ o.visible=s.stage==="serve" || (s.done && s.drink===i); });
   };
 }
 
@@ -513,8 +645,8 @@ function crown(parent) {
     return o;
   });
   const centre=shape(star,new T.OctahedronGeometry(.49),basic(ivory));
-  const prints=["鱼","羊","福"].map(letter=>{
-    const form=glyph(star,letter,"#af261e",1.87,1.87);
+  const prints=[0,1,2].map(i=>{
+    const form=sticker(star,i,2.15);
     form.position.z=.91;
     return form;
   });
@@ -644,9 +776,10 @@ export function props(scene,camera,plan,cast) {
     const gift=s?.id==="gift"?s:game.book.gift;
     table.body.visible=!!gift && s?.id!=="house";
     if (gift) table.show(gift,time,still);
+    else for(const pad of table.pads)pad.visible=false;
     align(time,s,game.book);
-    fish(s,camera.aspect);
-    slid(s,time);dance(s,time);top(s,still);river(s,time);pear(s);stage(s,still);
+    fish(s,camera.aspect,game.book);
+    slid(s,time);dance(s,time);top(s,still);river(s,time,game.book);pear(s);stage(s,still);
     portrait(s,time,camera.aspect,clean);fire(s,still);
     bloom(s,game.book,time,still);
   };

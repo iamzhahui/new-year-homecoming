@@ -1,8 +1,9 @@
+import { threadIds, ready } from "./quest.mjs";
 import { ids } from "./stops.mjs";
 
 export const BOOK_KEY = "nian.harbin.journal.2027.v1";
 export const PHOTO_KEY = "nian.harbin.picture.";
-export const PHOTO_IDS = ["spire","corridor","slope","fish","ram","walk","portrait","gift","finale","frost"];
+export const PHOTO_IDS = ["spire","corridor","slope","fish","ram","walk","portrait","gift","finale","frost","moon"];
 export const wishes = ["岁岁平安|Peace every year","年年有余|Abundance","喜乐团圆|Together in joy"];
 const valid = (n,len) => Number.isInteger(n) && n>=0 && n<len;
 const choice = (n,len) => valid(n,len) ? n : 0;
@@ -21,8 +22,10 @@ export function readBook(value={}) {
     lamps:list(v.lamps,[0,1,2]), notes:notes(v.notes), bellTone:choice(v.bellTone,2),
     bestSpin:choice(v.bestSpin,1e6), tracks:Array.from({length:2},(_,k)=>
       Number.isFinite(v.tracks?.[k]) && v.tracks[k]>=0 && v.tracks[k]<15 ? v.tracks[k] : null),
-    gift:null,
+    found:list(v.found,threadIds), track:threadIds.includes(v.track)?v.track:"", gift:null,
   };
+  if(!data.done.includes("gate"))data.found=[];
+  data.reunited=ready(data) && v.reunited===true;
   if (canMake(data) && valid(gift?.shelf,3)) {
     data.gift={shelf:gift.shelf,tone:choice(gift.tone,3),wish:choice(gift.wish,3),cut:choice(gift.cut,3)};
   }

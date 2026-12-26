@@ -273,7 +273,7 @@ test("night fireworks loop in the park and yield to stage shows and reduced moti
   assert.notDeepEqual(g.attributes.position.array.slice(0,count*3),first);
   update(4,{low:true});
   assert.ok(g.drawRange.count>0 && g.drawRange.count<count);
-  for(const id of ["stage","finale","house","gift"]) {
+  for(const id of ["stage","finale","moon","house","gift"]) {
     update(4,{},id);
     assert.equal(sky.visible,false);
   }

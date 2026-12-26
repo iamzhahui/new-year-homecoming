@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
-import { Icon, Seal } from "./Art.jsx";
+import { Icon, Seal, Print } from "./Art.jsx";
 import { times } from "./light.mjs";
 import { canMake } from "./journal.mjs";
-import { follows, ids, STOPS } from "./stops.mjs";
+import { nearbySpirit, threads, objective, ready } from "./quest.mjs";
+import { STOPS } from "./stops.mjs";
 import { distance, bearing, turn } from "./paths.mjs";
 
 export const skies=["time","dawn","sun","dusk","moon"];
 export const headings={
   clock:"冰城光影|Light over Harbin", map:"冰城游园图|Park map",
-  settings:"游园设置|Preferences", book:"冰城手账|Harbin journal"
+  book:"冰城手账|Harbin journal"
 };
 export function Sheet({panel,tr,close,children}) {
   const box=useRef(null);
@@ -37,31 +38,16 @@ export function Clock({tr,mode,set,time}) {
         <Icon name={skies[i]}/>{tr(item)}</button>)}</div>
   </div>;
 }
-export function Settings({tr,options,set}) {
-  const {effects,music,mute,low,still,en}=options;
-  return <div className="hb-options">
-    <div className="hb-row">
-      <button aria-pressed={!en} onClick={()=>set("en",false)}>中文</button>
-      <button aria-pressed={en} onClick={()=>set("en",true)}>English</button>
-    </div>
-    <div className="hb-pref">
-      <button onClick={()=>set("mute",!mute)} aria-pressed={mute}><Icon name={mute?"mute":"audio"}/>
-        {tr(mute?"已静音|Muted":"声音开|Sound on")}</button>
-      <button onClick={()=>set("still",!still)} aria-pressed={still}>{tr("减少动态|Less motion")}</button>
-      <button onClick={()=>set("low",!low)} aria-pressed={low}>{tr("省电模式|Save power")}</button>
-    </div>
-    {[["effects","音效|Effects",effects],["music","乐曲|Music",music]].map(([key,label,value])=>
-      <label key={key} className="hb-volume">{tr(label)}<input type="range" min="0" max="1" step=".02" value={value}
-        onChange={e=>set(key,Number(e.target.value))}/><span>{Math.round(value*100)}%</span></label>
-    )}
-    <div className="hb-help">
-      <h3>{tr("游园小抄|Controls")}</h3>
-      <p>{tr("点雪地走过去，拖动画面转身。靠近向导后点一下就能玩。也可以用左下摇杆或 WASD 走路，按住 Shift 快走。|Tap to walk and drag to look. Tap a nearby guide to play. Use the stick or WASD to move, Shift to run.")}</p>
-      <p>{tr("M 地图　F 互动　P 拍照　Esc 返回|M map · F interact · P photo · Esc back")}</p>
-      <p>{tr("双人同屏可同时触屏，或分别用 A、L。冰铃用 1–7，冰鼓用 1–3，采冰和冰尜可用空格。|Share the screen with two fingers or keys A and L. Use 1–7 for bells, 1–3 for drums, Space for ice and tops.")}</p>
-      <p>{tr("游园进度和照片保存在本机浏览器。|Progress and photos stay in this browser.")}</p>
-    </div>
-  </div>;
+export function Help({tr}) {
+  return <details className="hb-help">
+    <summary>{tr("游园小抄|Controls")}</summary>
+    <p>{tr("点雪地行走，拖动画面转身。靠近后，点向导或按 F。遇到发光的贴画，长按它或按住 F。也能用摇杆、WASD 和 Shift 快走。|Tap snow to walk, drag to look. Tap guides or press F. Hold a charm or F to wake it. Use the stick, WASD, Shift to run.")}</p>
+    <p>{tr("点手里的年灯或按 L 指路。集齐月光后再点，就能放出灯上的图案。|Tap your lantern or press L to find your way. After moonrise, launch a firework.")}</p>
+    <p>{tr("M 地图　J 手账　F 互动　P 拍照　Esc 返回|M map · J journal · F interact · P photo · Esc back")}</p>
+    <p>{tr("数字键选剪纸和祝签，↑ 提灯。← → 转冰芯或冰鱼，F 点亮冰芯或连星，空格拍福。|Number keys choose prints and wishes. ↑ lifts your lantern. ← → turn a crystal or carp. F lights crystals or connects stars. Space photographs 福.")}</p>
+    <p>{tr("双人同屏可同时触摸，或分别用 A、L。冰铃用 1–7 拨响，↑ 送出。冰鼓按 F 听，1–3 敲。采冰和冰尜可用空格。|For two players use two fingers or A and L. Play chimes with 1–7 and ↑. F hears the drums, 1–3 strikes. Press Space to pull or spin.")}</p>
+    <p>{tr("进度和照片保存在本机浏览器。|Progress and photos stay in this browser.")}</p>
+  </details>;
 }
 
 function Stick({game,tr}) {
@@ -92,53 +78,79 @@ function Stick({game,tr}) {
   </div>;
 }
 
-function Way({tr,data,plan,id,go}) {
-  const dest=plan.stops[id][0], pos=[data.x,data.y];
-  const dir=turn(data.yaw,bearing(pos,dest));
-  return <button className="hb-way" onClick={()=>go(id)}>
-    <Icon name="direction" size={23} style={{transform:"rotate("+(dir*180/Math.PI-45)+"deg)"}}/>
-    <span>{tr("带我去|Walk to ")}{tr(STOPS[id].name)}</span>
-    <small>{Math.round(distance(pos,dest))} m</small>
+function Tracking({data,plan,tr,open}) {
+  const {book}=data;
+  const id=objective(book);
+  const detour=data.destination && data.destination!=="ground" && data.destination!==id;
+  if(!id || detour || (data.near===id && !data.destination))return null;
+  const pos=[data.x,data.y], dest=plan.stops[id][0];
+  const item=threads.find(m=>m.id===id);
+  const dir=turn(data.yaw,bearing(pos,data.guide || (data.destination===id && data.path[0]) || dest));
+  const goal=id==="gate"?"提灯找回三片月光|Light a lantern to find the moon":
+    id==="tree"?"回主塔，送月光上天|Return to the tower":
+    book.found.includes(id)?item.task:item.riddle;
+  return <button className="hb-seek" onClick={()=>open("book")} aria-label={tr("查看寻月线索|Read clues")}>
+    {item?<Print index={item.print}/>:<Icon name="moon" size={26}/>}
+    <span>{tr(goal)}</span>
+    {distance(pos,dest)>4 && <small>
+      <Icon name="direction" size={17} style={{transform:"rotate("+(dir*180/Math.PI-45)+"deg)"}}/>
+      {Math.round(distance(pos,dest))} m
+    </small>}
   </button>;
 }
-export function Walk({data,game,tr,plan,go,start,open,make}) {
-  const {destination,near,book}=data;
+function Focus({tr,game,item,charge}){
+  return <button className="hb-shine" style={{"--charge":charge*100+"%"}} onPointerDown={e=>{
+    e.currentTarget.setPointerCapture(e.pointerId);game.focus(item.id);
+  }} onLostPointerCapture={game.unlight} onKeyDown={e=>{
+    if(e.code==="Space" || e.code==="Enter"){e.preventDefault();if(!e.repeat)game.focus(item.id);}
+  }} onKeyUp={game.unlight} onBlur={game.unlight}>
+    <Icon name="fire"/>{tr("按住照亮|Hold to light")} · {tr(item.name)}
+  </button>;
+}
+export function Walk({data,game,tr,plan,start,open,make}) {
+  const {destination,near,book,charge}=data;
   const info=STOPS[near], done=book.done;
-  const id=done.length ? follows[done.at(-1)] : "gate";
-  const next=!done.includes(id)?id:ids.find(k=>!done.includes(k));
+  const item=nearbySpirit(book,[data.x,data.y]);
+  const target=threads.find(m=>m.id===near);
+  const moon=near==="tree" && ready(book);
   const walking=!!destination;
+  const greeting=near==="gate" && done.includes("gate") ?
+    (book.reunited?"看见金灯穗了？点一下年灯，给冰城放朵烟花吧。|Tap your golden lantern to launch a firework.":
+    "点一下你提的灯，它会照出路。也可以换一张剪纸。|Tap your lantern to light the way, or change its paper cut.") :
+    near==="waltz" && book.reunited && done.includes("waltz")?"按住年灯往上一划，瞧瞧刚才的福飞多高！|Swipe up on the lantern to launch the blessing!":done.includes(near) && info?.after ? info.after : info?.line;
   return <>
     <div className="hb-steer">
       <Stick {...{game,tr}}/>
       <span>{tr("WASD 移动　拖动转身|WASD to walk · Drag to look")}</span>
     </div>
-    {!walking && info ? <div className="hb-talk">
-      <div className="hb-speech">
-        <span className="hb-who">{tr(info.who)}<i/> {tr(info.name)}</span>
-        <p>{tr(info.line)}</p>
-      </div>
-      <div className="hb-actions">
-        <button className="hb-primary" onClick={()=>start(near)}>{tr(info.verb)}<Icon name="right" size={17}/></button>
-        {near==="river" && <button onClick={()=>start("frost")}><Icon name="camera" size={16}/>{tr("泼水成冰|Frozen spray")}</button>}
-      </div>
-    </div> :
-      <div className="hb-walkbar">
-        {walking?<button onClick={game.stop}><Icon name="pause"/>{STOPS[destination]?tr(STOPS[destination].name):tr("走过去|Walking")}
-          <span>{tr("停一下|Stop")}</span></button> :
-          next ? <Way {...{tr,plan,data,go}} id={next}/> :
-            <button onClick={()=>open("map")}><Icon name="map"/>{tr("再逛逛|More places")}</button>}
+    {!item && <Tracking {...{data,plan,tr,open}}/>}
+    {walking ? <div className="hb-walkbar"><button onClick={game.stop}><Icon name="pause"/>
+      {STOPS[destination]?tr(STOPS[destination].name):tr("走过去|Walking")} · {tr("停一下|Stop")}</button></div> :
+      !data.casting && (info || item) && <div className="hb-encounter">
+        {item ? <>
+          <p>{tr("长按发光的贴画，唤醒它。|Hold the glowing paper cut to wake it.")}</p>
+          <Focus {...{tr,game,item,charge}}/>
+        </> : <>
+          <p><b>{tr(info.who)}</b>　{tr(moon && !book.reunited?"看，三片光都在。把它们送回月亮吧！|Three shards! Send them back to the moon.":
+            target && book.found.includes(near) && !done.includes(near)?target.task:greeting)}</p>
+          <div className="hb-row">
+            {moon && <button className="hb-primary" onClick={()=>start("moon")}><Icon name="moon"/>{tr(book.reunited?"再拼一次|Trace again":"拼月|Restore moon")}</button>}
+            <button className={moon?"":"hb-primary"} onClick={()=>start(near)}><Icon name={near}/>{tr(near==="gate" && done.includes("gate")?"换张剪纸|Change print":info.verb)}</button>
+            {near==="river" && <button onClick={()=>start("frost")}><Icon name="camera"/>{tr("泼水成冰|Frozen spray")}</button>}
+          </div>
+        </>}
       </div>}
     <div className="hb-keepsake">
       {canMake(book) ?
         <button onClick={make}><Icon name="gift" size={22}/>{tr(book.gift?"我的冰灯|My lamp":"做冰灯|Make a lamp")}</button> :
-        <button onClick={()=>open("book")}><Icon name="snow" size={22}/>{done.length} / {ids.length}</button>}
+        <button onClick={()=>open("book")}><Icon name="snow" size={22}/>{done.length} / 11</button>}
     </div>
   </>;
 }
 
 export function Header({s,tr,mode,time,open,shot,back,onClose}) {
-  const show=s?.id==="finale";
-  const title=s?.id==="frost"?"泼水成冰|Frozen spray":show?"冰城亮灯礼|Light show":s?.id==="gift"?"松江冰灯|Ice lantern":s?STOPS[s.id].verb:"哈尔滨|Harbin";
+  const show=s?.id==="finale" || s?.id==="moon";
+  const title=s?.id==="moon"?"月光归位|Restore moon":s?.id==="frost"?"泼水成冰|Frozen spray":show?"冰城亮灯礼|Light show":s?.id==="gift"?"松江冰灯|Ice lantern":s?STOPS[s.id].verb:"哈尔滨|Harbin";
   return <div className="hb-header">
     <div className="hb-brand">
       {s || onClose ? <button className="hb-icon" aria-label={tr(s?"返回游园|Back to park":"退出|Exit")}
@@ -148,7 +160,7 @@ export function Header({s,tr,mode,time,open,shot,back,onClose}) {
     {show?<span className="hb-show-time">{tr("灯夜回放|Night preview")}</span>:<button className="hb-clock" onClick={()=>open("clock")} aria-label={tr("切换光影|Change lighting")}>
       <Icon name={skies[time.phase]} size={17}/>{mode?tr("回放|View")+" · "+tr(times[mode]):time.time}
     </button>}
-    <div className="hb-tools">{[["map","地图|Map"],["camera","拍照|Photo"],["book","手账|Journal"],["settings","设置|Settings"]]
+    <div className="hb-tools">{[["map","地图|Map"],["camera","拍照|Photo"],["book","手账|Journal"]]
       .map(([icon,label])=>s && (icon==="map"||icon==="camera")?null:<button key={icon}
         onClick={()=>icon==="camera"?shot():open(icon)} aria-label={tr(label)} title={tr(label)}>
           <Icon name={icon} size={22}/><span>{tr(label)}</span></button>)}</div>

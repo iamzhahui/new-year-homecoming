@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Check, Compass, Footprints, LocateFixed, MapPinned } from "lucide-react";
 import { lengthOf, mapAnchor, TRAIL } from "./navigation.mjs";
+import { active as onQuest, guideTo } from "./lamp.mjs";
+import { hunting } from "./sights.mjs";
+import { wordsFor } from "./clues.mjs";
 import { nextStop } from "./story.mjs";
 import { StationMapSurface } from "../../station-ui/StationUI.jsx";
 
@@ -11,12 +14,7 @@ export const locations = {
   tea:["茶楼","Tea"],portrait:["画社","Studio"],
 };
 
-export function Blossom({size=28,ink="currentColor"}) {
-  return <svg aria-hidden="true" className="gz-bloom" width={size} height={size} viewBox="-20 -20 40 40">
-    {[0,72,144,216,288].map(a=><path key={a} transform={`rotate(${a})`} d="M0-2C-9-7-7-18-2-17L0-15 2-17C8-18 9-7 0-2" fill={ink}/>)}
-    <circle r="3.4" fill="#ebb754"/>{[0,72,144,216,288].map(a=><circle key={a} transform={`rotate(${a})`} cx="0" cy="-6" r="1.05" fill="#ffdd8e"/>)}
-  </svg>;
-}
+export { Blossom } from "./arrival.mjs";
 
 export function You({pose}) {
   return <g pointerEvents="none" transform={`translate(${pose.pos[0]} ${-pose.pos[1]}) rotate(${pose.yaw*180/Math.PI})`}>
@@ -73,7 +71,8 @@ function Ground() {
   </>;
 }
 
-export function StreetMap({zone,pose,game,selected,route=[],pick,custom,partner,tr,small=false}) {
+export function StreetMap({zone,pose,game,selected,route=[],pick,custom,partner,tr,small=false,visiting}) {
+  const mission=!visiting&&onQuest(game.lamp)?guideTo(game.lamp):null;
   const view=small?`${pose.pos[0]-16} ${-pose.pos[1]-16} 32 32`:"-52 -32 94 64";
   const terrain=useMemo(()=><Ground/>,[]);
   const points=route.map(p=>p[0]+","+-p[1]).join(" ");
@@ -108,19 +107,28 @@ export function StreetMap({zone,pose,game,selected,route=[],pick,custom,partner,
         onClick={pick?e=>{e.stopPropagation();pick(p.id);}:undefined}
         transform={`translate(${x} ${-y})`} className={pick?"gz-map-pin":undefined}>
         {!small&&<circle r="3.21" fill="transparent"/>}
+        {mission===p.id&&<circle r={small?1.73:3.02} fill="none" stroke="#f9ba28" strokeWidth=".8"/>}
         <circle r={small?1.12:active?2.61:2.12} fill={active?"#a5271d":done?"#246655":"#83402e"}
           stroke="#fff4d8" strokeWidth=".31"/>
         {!small&&<text textAnchor="middle" y=".81" fill="#fffbea" fontSize="2.31" fontWeight="bold">{i+1}</text>}
       </g>;
     })}
-    {game.trail&&TRAIL.filter(p=>!game.petals.includes(p.id)).map(p=>
-      <circle key={p.id} cx={p.pos[0]} cy={-p.pos[1]} r="1.2" fill="#ffb71f" stroke="#b44c2e" strokeWidth=".38"/>)}
+    {TRAIL.filter(p=>mission?hunting(game.lamp,p.id):game.trail&&!game.petals.includes(p.id)).map(p=>
+      <g key={p.id} transform={`translate(${p.pos[0]} ${-p.pos[1]})`} className={pick?"gz-map-pin":undefined}
+        role={pick?"button":undefined} tabIndex={pick?0:undefined} aria-pressed={pick?p.id===selected:undefined} aria-label={pick?tr(mission?p.face:p.name):undefined}
+        onKeyDown={pick?e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();e.stopPropagation();pick(p.id);}}:undefined}
+        onClick={pick?e=>{e.stopPropagation();pick(p.id);}:undefined}>
+        <circle r={small?1.21:1.84} fill={p.id===selected?"#fd9142":"#ffcb46"} stroke="#9f3221" strokeWidth=".38"/>
+        {!small&&<><circle r="3.1" fill="transparent"/><text y=".76" textAnchor="middle" fontSize="2.1" fontWeight="bold" fill="#872414">✿</text></>}
+      </g>)}
     {partner&&<circle cx={partner.pos[0]} cy={-partner.pos[1]} r="1.39" fill="#e96639" stroke="white" strokeWidth=".34"/>}
     <You pose={pose}/>
   </svg>;
 }
-export function Guide({zone,pose,game,api,go,tr,partner,dismiss}) {
-  const [selected,select]=useState(pose.destination&&pose.route?.length?pose.destination:nextStop(game));
+export function Guide({zone,pose,game:profile,api,go,tr,partner,dismiss,visiting}) {
+  const game=visiting?{...profile,trail:false,lamp:null}:profile;
+  const mission=onQuest(game.lamp)?guideTo(game.lamp):null;
+  const [selected,select]=useState(pose.destination&&pose.route?.length?pose.destination:mission??nextStop(game));
   const [pin,mark]=useState(pose.route?.at(-1));
   const [missed,warn]=useState(false);
   const street=selected==="floor"||selected==="companion";
@@ -150,8 +158,8 @@ export function Guide({zone,pose,game,api,go,tr,partner,dismiss}) {
           <b className={game.seals.includes(p.id)?"gz-done":""}>{i+1}</b>{tr(locations[p.id].join("|"))}
         </button>)}</div>
       <div className="gz-guide-detail">
-        <strong><MapPinned/>{tr(focus.name)}</strong>
-        <p role="status">{tr(missed?"这里走不到，请点街道或选择其他地点。|Choose a path or a listed stop.":focus.hint??(spot?
+        <strong><MapPinned/>{tr(mission&&hunting(game.lamp,selected)?focus.face:focus.name)}</strong>
+        <p role="status">{!missed&&mission&&(selected===mission||hunting(game.lamp,selected))?wordsFor(game.lamp,tr).clue:tr(missed?"这里走不到，请点街道或选择其他地点。|Choose a path or a listed stop.":focus.hint??(spot?
           "走近花笺即可拾取。|Walk up to the blossom.":"点空地插旗，按虚线走过去。|Tap a walkway to plan your own route."))}</p>
         <button className="gz-solid" disabled={!path.length||missed} onClick={walk}>
           {near?<Compass/>:<Footprints/>}

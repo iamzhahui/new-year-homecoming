@@ -24,3 +24,5 @@
 .nyh-hud .nyh-loc-text strong{border:0;padding:0;margin:0;transform:none;border-radius:0;background:none;box-shadow:none;font-family:inherit;font-weight:700;color:#fff1ce}
 .nyh-hud button:hover,.nyh-arrival button:hover{transform:none}
 @media(max-width:720px){.nyh-clock svg:last-child:not(:first-child){display:none}}
+
+@media(max-aspect-ratio:4/5){.nyh-arrival{background-image:var(--nyh-arrival-art-mobile,var(--nyh-arrival-art,none))}}

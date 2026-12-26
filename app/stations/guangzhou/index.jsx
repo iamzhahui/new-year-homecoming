@@ -5,15 +5,17 @@ import {
   ArrowLeft, ArrowRight, BookOpen, Camera, Check, ChevronRight, CircleX, Footprints,
   Hand, Map as MapIcon, Moon, Settings2, Sun, Sunrise, Sunset, UsersRound, Volume2, VolumeX, X,
 } from "lucide-react";
+import { MarketArt } from "./arrival.mjs";
+import { arrivals } from "../../station-ui/arrivals.mjs";
 import { streetAudio } from "./audio.mjs";
-import { startMarket } from "./walk.mjs";
+import { MarketAssetError, startMarket } from "./walk.mjs";
 import { daylight, PHASES } from "./light.mjs";
 import { Blossom, Guide, StreetMap } from "./map";
 import { StationArrival, StationHeader, useStationLanguage } from "../../station-ui/StationUI.jsx";
 import "../../station-ui/station-ui.css";
 import { TRAIL, distance } from "./navigation.mjs";
 import { SAVE_KEY, SETTINGS_KEY, readLocal, saveLocal, play, restore, nextStop } from "./story.mjs";
-import { Welcome, Kumquat, Bouquet, Vase, Scroll, Result } from "./crafts";
+import { Welcome, Kumquat, Bouquet, Vase, Scroll } from "./crafts";
 import { Tea, Rubbing, LuckyPairs, LanternTrail } from "./pastimes";
 import { Home, GuestRoom, Journal, Postcard } from "./keepsakes";
 import { readCards, storeCard } from "./album.mjs";
@@ -21,6 +23,10 @@ import { Gift } from "./gift.jsx";
 import {Party,JointBouquet,JointScroll,useCompanion} from "./party";
 import "./guangzhou.css";
 import "./games.css";
+import { active, finished, guideTo } from "./lamp.mjs";
+import { wordsFor } from "./clues.mjs";
+import { LampMark, Quest } from "./quest";
+import "./quest.css";
 
 const activities={westgate:Welcome,kumquat:Kumquat,flower:Bouquet,bouquet:Bouquet,scroll:Scroll,tea:Tea,
   print:Rubbing,blessing:LuckyPairs,orchid:Vase,crossing:LanternTrail,home:Home,book:Journal,
@@ -86,12 +92,19 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   const canvas=useRef(null), api=useRef({}), timer=useRef(null), profile=useRef(restore(null));
   const [zone,setZone]=useState(null),[pose,setPose]=useState(initialPose);
   const [panel,setPanel]=useState(null),[failed,setFailed]=useState(false);
+  const [entered,setEntered]=useState(false);
+  useEffect(()=>{
+    if(!zone||failed)return;
+    const t=setTimeout(()=>setEntered(true),620);
+    return ()=>clearTimeout(t);
+  },[zone,failed]);
   const [progress,setProgress]=useState(0),[generation,reload]=useState(0);
   const [game,setGame]=useState(()=>restore(null)),[notice,tell]=useState("");
   const [opt,setOpt]=useState({en,mute,still,low}),[phase,choosePhase]=useState(null);
   const [clock,readClock]=useState({phase:1,clock:""});
-  const [runtime,setEngine]=useState(null),[result,setResult]=useState(null),[cards,setCards]=useState([]);
+  const [runtime,setEngine]=useState(null),commandRef=useRef(null),[cards,setCards]=useState([]);
   const returnTo=useRef(null),roomView=useRef(null);
+  const [celebrating,celebrate]=useState(false);
   const [invited,setInvite]=useState(null);
   const [language,setLanguage]=useStationLanguage(en,onLanguage,en);
   const english=onLanguage?language:opt.en;
@@ -105,6 +118,7 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   const apply=useCallback(event=>{
     const next=play(profile.current,event);
     if(next===profile.current)return false;
+    if(event.type==="lantern")celebrate(finished(next.lamp));
     profile.current=next;
     api.current.paint?.(next,roomView.current??next.home);
     setGame(next);
@@ -115,6 +129,7 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   const partner=team.lost?null:team.room?.partner;
   const house=partner&&team.room.house;
   const visiting=invited&&invited.ticket===house?.ticket?invited.layout:null;
+  const playing=!visiting&&active(game.lamp);
   useEffect(()=>{
     roomView.current=visiting;
     runtime?.paint(profile.current,visiting??profile.current.home);
@@ -122,18 +137,18 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   const open=useCallback(id=>{
     api.current.sound?.("open");
     api.current.block?.(true);
-    setResult(null);setPanel(id);
+    setPanel(id);
   },[]);
   function dismiss(){
     api.current.frame?.(null);
     api.current.paint?.(profile.current,roomView.current??profile.current.home);
     api.current.block?.(false);
-    setResult(null);setPanel(null);
+    setPanel(null);
   }
   const go=id=>{
     dismiss();
     const target=zone.spots.find(p=>p.id===id);
-    if(target && distance(api.current.pose().pos,target.pos)<.7){api.current.cancelWalk();open(id);return;}
+    if(target && (!active(profile.current.lamp)||visiting) && distance(api.current.pose().pos,target.pos)<.7){api.current.cancelWalk();open(id);return;}
     if(!api.current.go(id))announce("换个位置，再试一次|Move a step and try again");
   };
   function visit(accept){
@@ -150,7 +165,7 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
     if("still" in change)api.current.still?.(change.still);
     if("low" in change){
       returnTo.current={pose:api.current.pose(),phase};
-      dismiss();setZone(null);setEngine(null);setProgress(0);reload(v=>v+1);
+      dismiss();setEntered(false);setZone(null);setEngine(null);setProgress(0);reload(v=>v+1);
     }
   }
   function replay(next){
@@ -177,7 +192,12 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
     };
     engine.audio=streetAudio(signal,saved);
     engine.sound=engine.audio.sound;
-    const fail=err=>{if(!signal.aborted){console.warn("Guangzhou",err);setFailed(true);}};
+    const fail=err=>{
+      if(signal.aborted)return;
+      console.warn("Guangzhou",err);
+      setEntered(false);setEngine(null);setPanel(null);
+      setFailed(err instanceof MarketAssetError?"asset":"renderer");
+    };
     startMarket({
       canvas:canvas.current,signal,api:engine,progress:setProgress,
       onReady(data){
@@ -189,13 +209,15 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
           returnTo.current=null;
         }
         setEngine(engine);setZone(data);
-        if(visitor&&invitation&&generation===0){engine.block(true);setPanel("party");}
         void readCards(visitor).then(list=>{if(!signal.aborted)setCards(list);});
       },
-      onPose:setPose,onInteract:open,onFail:fail,low:saved.low,
+      onPose:setPose,onFail:fail,low:saved.low,
+      onInteract(id,shortcut){
+        if(!commandRef.current?.(id,shortcut)&&id)open(id);
+      },
       onPick(pos){
         const s=profile.current;
-        if(!s.trail)return;
+        if(!s.trail||active(s.lamp))return;
         const slip=TRAIL.find(p=>!s.petals.includes(p.id)&&distance(p.pos,pos)<1.25);
         if(slip && apply({type:"petal",id:slip.id})){
           engine.sound(profile.current.trail?"slip":"complete");
@@ -207,20 +229,20 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   },[generation,base,apply,announce,open,visitor,invitation,saveKey,optionsKey]);
   useEffect(()=>{
     const listener=e=>{
-      if(!zone||panel||e.repeat ||e.metaKey||e.ctrlKey||e.altKey)return;
+      if(!zone||failed||panel||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
       const shortcut={KeyM:"guide",KeyJ:"book",KeyP:"photo"}[e.code];
       if(shortcut){e.preventDefault();open(shortcut);}
     };
     addEventListener("keydown",listener);
     return ()=>removeEventListener("keydown",listener);
-  },[zone,panel,open]);
+  },[zone,failed,panel,open]);
   const target=id=>zone?.spots.find(p=>p.id===id)??TRAIL.find(p=>p.id===id);
-  const p=target(pose.near),going=pose.destination==="companion"?{name:"会合中|Meeting up"}:pose.destination==="floor"?{name:"步行中|Walking"}:target(pose.destination),suggested=target(nextStop(game));
+  const p=target(pose.near),going=pose.destination==="companion"?{name:"会合中|Meeting up"}:pose.destination==="floor"?{name:"步行中|Walking"}:target(pose.destination),suggested=target(playing?guideTo(game.lamp):nextStop(game));
   const Sky=momentIcon[clock.phase];
   function finish(event,title) {
     if(apply(event)) {
       api.current.sound?.("complete");
-      setResult([title,panel]);
+      dismiss();announce(title);
     }
   }
   async function store(card){
@@ -234,10 +256,8 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
     finish,store,cards,clock,id:panel,from:panel};
   return <div className={"gz-station"+(opt.still?" gz-still":"")} lang={english?"en":"zh-CN"}>
     <canvas key={generation} className="gz-view" ref={canvas} aria-label={tr("越秀花市步行街，方向键或 WASD 行走|Yuexiu market. Walk with arrow keys or WASD")}/>
-    {!zone||failed?<StationArrival city="广州|Guangzhou" region="广东 · 广州|Guangzhou, Guangdong"
-      title="越秀迎春花市|Yuexiu Flower Market" subtitle="行花街，逛年桔，带一枝春回家。|Walk the market and bring home a little spring."
-      art="/places/guangzhou/arrival.webp" tr={tr} onBack={close} progress={Math.floor(progress*100)}
-      error={failed?"花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.":null}
+    {!zone||failed?<StationArrival {...arrivals.guangzhou} tr={tr} onBack={close} progress={Math.floor(progress*100)}
+      error={failed==="asset"?"未能载入，请检查网络。|Couldn’t load the street. Check your connection and retry.":failed?"花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.":null}
       onRetry={()=>{setFailed(false);setZone(null);setProgress(0);reload(v=>v+1);}}/>:<>
       <div className="gz-shade"/>
       {!panel&&<StationHeader city="广州 · 越秀|Guangzhou · Yuexiu" place={p?.name||"迎春花市|Flower Market"}
@@ -259,6 +279,15 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
         {team.room&&!going&&<button className="gz-with gz-glass" onClick={()=>open("party")}>
           <UsersRound/>{team.lost?tr("重连中|Reconnecting"):team.room.incoming?tr("同伴送礼|Gift waiting"):visiting?tr("串门中|Visiting"):house?tr("同伴邀你串门|Home invite"):partner?tr("同伴|Friend")+" · "+Math.ceil(distance(pose.pos,partner.pos))+" m":tr("等同伴|Waiting")}
         </button>}
+        {visitor&&invitation&&!team.room&&!going&&<button className="gz-with gz-glass" onClick={()=>open("party")}><UsersRound/>{tr("查看同游邀请|View invitation")}</button>}
+        {playing?<Quest {...content} commandRef={commandRef} going={going}/>:<>
+        {celebrating&&!visiting&&<button className="gz-celebration" onClick={()=>celebrate(false)}>
+          <LampMark q={game.lamp} tr={tr}/>
+          <span><strong>{tr("木棉灯亮了|Home at last")}</strong>{wordsFor(game.lamp,tr).clue}</span><X/>
+        </button>}
+        {game.lamp.paused&&!visiting&&<button className="gz-glass gz-resume" onClick={()=>apply({type:"lantern",action:"pause",step:game.lamp.stage})}>
+          <LampMark q={game.lamp} tr={tr}/>{tr("继续解灯谜|Resume quest")}
+        </button>}
         <div className="gz-dock">
           {going?<button className="gz-glass gz-walk" onClick={()=>api.current.cancelWalk()}>
             <Footprints/>{tr(going.name)} · {Math.ceil(pose.remaining)} m <CircleX/></button>:
@@ -272,10 +301,11 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
           {TRAIL.map(s=><button key={s.id} disabled={game.petals.includes(s.id)}
             onClick={()=>api.current.go(s.id)}>{game.petals.includes(s.id)?<Check/>:null}{tr(s.name)}</button>)}
         </div>}
+        </>}
       </>}
       {panel&&<Sheet key={panel} kind={panel} title={tr(labels[panel]??target(panel)?.name)} onClose={dismiss} tr={tr}>
         {panel==="guide"&&<Guide {...content}/>}
-        {Activity&&(result?<Result {...content} result={result} replay={()=>setResult(null)}/>:<Activity {...content}/>)}
+        {Activity&&<Activity {...content}/>}
         {panel==="time"&&<div className="gz-controls">
           <button aria-pressed={phase===null} onClick={()=>replay(null)}>{tr("跟随北京时间|Beijing time")} · {clock.clock}</button>
           <div className="gz-choices">{PHASES.map((label,i)=>{
@@ -303,5 +333,6 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
       </Sheet>}
       {notice&&<output role="status" className="gz-toast">{tr(notice)}</output>}
     </>}
+    {(!entered||!zone||failed)&&<MarketArt en={tr("zh|en")==="en"} ready={!!zone&&!failed}/>}
   </div>;
 }

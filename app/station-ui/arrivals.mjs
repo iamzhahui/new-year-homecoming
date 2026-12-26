@@ -9,5 +9,5 @@ export const arrivals=Object.freeze({
  harbin:{city:'哈尔滨|Harbin',region:'黑龙江 · 哈尔滨|Heilongjiang · Harbin',title:'冰城灯语|Ice lantern tales',subtitle:'走进冰雪大世界|Enter the ice and snow park',art:'/places/harbin/arrival.jpg'},
  chaoyang:{city:'汕头潮阳|Chaoyang',region:'广东 · 汕头|Guangdong · Shantou',title:'英歌迎岁|Yingge for the New Year',subtitle:'听锣鼓，走进文光塔下|Follow the drums to Wenguang Tower',art:'/places/chaoyang/arrival.webp'},
  chengdu:{city:'成都|Chengdu',region:'四川 · 成都|Sichuan · Chengdu',title:'锦官城里过年|New Year in Chengdu',subtitle:'逛庙会，寻熊猫|Explore the temple fair and pandas',art:'/places/chengdu/arrival.svg'},
- guangzhou:{city:'广州|Guangzhou',region:'广东 · 广州|Guangdong · Guangzhou',title:'花城迎春|Flower city in spring',subtitle:'逛花街，把年花带回家|Take New Year flowers home',art:'/places/guangzhou/arrival.webp'},
+ guangzhou:{city:'广州|Guangzhou',region:'广东 · 广州|Guangdong · Guangzhou',title:'木棉灯谜|The Kapok Lantern',subtitle:'行花街，替阿嫲点一盏木棉灯。|Find five petals to light Grandma’s lantern.',art:'/places/guangzhou/kapok-lantern.webp',artMobile:'/places/guangzhou/kapok-lantern-tall.webp'},
 });

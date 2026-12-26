@@ -48,5 +48,6 @@ export function drawScroll(canvas,item,count=4,seal=true) {
     c.fillStyle=i<count?"#ffe1a0":"#f8d69844";
     c.fillText(ch,192,154+214*i);
   });
+  if(seal==="guide")c.globalAlpha=.44;
   if(seal)ramSeal(c,item.side?306:78,918,43,item.seal);
 }

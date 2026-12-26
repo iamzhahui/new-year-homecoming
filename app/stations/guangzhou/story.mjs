@@ -1,3 +1,5 @@
+import { newLamp,playLamp,restoreLamp,teaReady } from "./lamp.mjs";
+
 export const SAVE_KEY="nian-guangzhou-2027-v1";
 export const SETTINGS_KEY="nian-guangzhou-options-v1";
 export const ALBUM="nian-guangzhou-photos-v1";
@@ -65,7 +67,8 @@ export function restore(data) {
   const home=homeLayout(data?.home);
   if(seals.length!==stamps.length)home.glass=0;
   if(!seals.includes("print"))home.fu=false;
-  return {
+  const game={
+    lamp:restoreLamp(data?.lamp),
     route:inList(data?.route,["kumquat","flower"]),
     seals,
     tree:data?.tree?.kind==="tree"?cleanItem(data.tree):null,
@@ -80,6 +83,10 @@ export function restore(data) {
     postcard:inList(data?.postcard,[0,1,2]),
     visits:Number.isSafeInteger(data?.visits)&&data.visits>0?data.visits:0,
   };
+  if(game.lamp.stage==="settle"&&(!game.tree||!game.flowers||!game.paper)){
+    game.lamp=newLamp(game.lamp.run,!game.tree?"pot":!game.flowers?"stems":"words");
+  }
+  return game;
 }
 
 // A seal is the consequence of a valid craft or visit, never of travel alone.
@@ -88,6 +95,7 @@ export function play(state,event){
     return {...state,...fields,seals:[...new Set([...state.seals,id])]};
   }
   switch(event.type){
+    case "lantern":return playLamp(state,event);
     case "route":
       return ["kumquat","flower"].includes(event.id)?{...state,route:event.id}:state;
     case "craft": {
@@ -115,7 +123,7 @@ export function play(state,event){
       return ["portrait","westgate"].includes(event.id)&&[0,1,2].includes(event.frame)?
         award(event.id,{postcard:event.frame}):state;
     case "tea":
-      return [0,1,2].includes(event.tea)&&Number.isFinite(event.fill)&&event.fill>=.64&&event.fill<=.84?
+      return [0,1,2].includes(event.tea)&&teaReady(event.fill)?
         award("tea",{tea:event.tea}):state;
     case "rub":
       return event.tiles===511 ? award("print",{}):state;

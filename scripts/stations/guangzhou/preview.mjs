@@ -5,6 +5,8 @@ import { readFile,stat } from "node:fs/promises";
 import {createRooms,serveRoom} from "./rooms.mjs";
 import { fileURLToPath } from "node:url";
 import { context } from "esbuild";
+import { renderToStaticMarkup } from "react-dom/server";
+import Arrival,{ illustration, portrait } from "../../../app/stations/guangzhou/arrival.mjs";
 import { spawn } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -37,8 +39,10 @@ if (process.argv.includes("--check")) {
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#18352e"><title>年到万家 · 广州越秀迎春花市</title>
+<link rel="preload" href="${illustration}" as="image" media="(aspect-ratio > 4/5)" fetchpriority="high">
+<link rel="preload" href="${portrait}" as="image" media="(max-aspect-ratio:4/5)" fetchpriority="high">
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/stdin.css"></head>
-<body><div id="station"></div><script type="module" src="/stdin.js"></script></body></html>`;
+<body style="margin:0;background:#102f37"><div id="station">${renderToStaticMarkup(Arrival())}</div><script type="module" src="/stdin.js"></script></body></html>`;
   const streets=JSON.parse(await readFile(root+"public/places/guangzhou/walk.json","utf8"));
   const rooms=createRooms(streets.zones[0]);
   const cleanup=setInterval(rooms.sweep,60_000);
@@ -51,6 +55,9 @@ if (process.argv.includes("--check")) {
       const path = new URL(req.url, url).pathname;
       if (path==="/stations/guangzhou/room")return await serveRoom(req,res,rooms);
       if (!["GET","HEAD"].includes(req.method)) return res.writeHead(405).end();
+      // Inspect the exact first frame even when the model is already cached.
+      if (process.argv.includes("--dev") && path==="/stations/guangzhou/arrival")
+        return res.writeHead(200, {"Content-Type":"text/html;charset=utf-8"}).end(html.slice(0,html.indexOf("<script"))+"</body></html>");
       if (["/","/stations/guangzhou","/stations/guangzhou/"].includes(path)) {
         if (process.argv.includes("--dev")) await compile();
         return res.writeHead(200, {"Content-Type":"text/html;charset=utf-8"}).end(html);

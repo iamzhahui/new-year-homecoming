@@ -4,7 +4,9 @@ Run from the Guangzhou worktree with Blender in background mode, -- guangzhou.
 The shared kit is imported read-only. No other station or public entry is built.
 """
 import math
+import os
 import pathlib
+from functools import lru_cache
 import sys
 from math import cos, sin, pi, tau
 
@@ -13,7 +15,9 @@ if sys.argv[-1] != "guangzhou" or ROOT != pathlib.Path.cwd().resolve():
     raise SystemExit("Run in 工程/guangzhou with -- guangzhou")
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "art/south"))
+import bpy
 import lingnan as kit
+import studio
 from studio import (
     at, beam, block, box, clear, export, group, label, lantern, lights, mahogany,
     mesh, orb, pick, profile, rng, spot, stroke, u, wall,
@@ -29,15 +33,47 @@ LIME_LEAVES = ["729333", "4b803f", "495e29", "275641", "669650"]
 POLLEN = ["ffd362", "fdb741", "ffe5a6", "ffd498"]
 
 
+@lru_cache(None)
+def market_letters(word):
+    # Only outlines enter the scene. No font file is packed in the model.
+    font = os.environ.get("GZ_LABEL_FONT")
+    if not font or not pathlib.Path(font).is_file():
+        raise RuntimeError("Set GZ_LABEL_FONT to NotoSerifCJKsc-SemiBold.otf")
+    face = bpy.data.curves.new("Market type", "FONT")
+    face.font = bpy.data.fonts.load(font, check_existing=True)
+    face.body = word
+    # Noto CJK outlines span about .33 of Blender's default font unit.
+    # Keep margins on the wooden frame, but let a phone read the clues.
+    face.size = 2.07
+    face.align_x = face.align_y = 'CENTER'
+    face.resolution_u = 3
+    obj = bpy.data.objects.new("Sign proof", face)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    data = obj.to_mesh()
+    mid_y = (min(p.co.y for p in data.vertices)+max(p.co.y for p in data.vertices))*.5
+    vertices = [(p.co.x,p.co.y-mid_y,p.co.z) for p in data.vertices]
+    faces = [tuple(p.vertices) for p in data.polygons]
+    obj.to_mesh_clear()
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.curves.remove(face)
+    return vertices, faces
+
+
 def spray(x, y, z, radius, colors, count=28):
     """A cluster of blossoms, with leaves beneath and folded petals above."""
+    # A solid mound and tapering stems keep even the outermost blossom
+    # attached when viewed from the planter rim or through a low window.
+    orb("Leaf/3d652f",x,y,z-.24*radius,radius*.93,radius*.93,radius*.85,n=9,bands=5)
     kit.foliage(x, y, z, radius * .9, count, LIME_LEAVES)
     for i in range(count // 2):
         a = i * 2.4
         h = u(-.35, 1)
         r = radius * math.sqrt(1 - h*h) * u(.68, 1)
         X, Y, Z = x + cos(a)*r, y + sin(a)*r, z + h*radius
-        size = radius * u(.18, .33)
+        beam("Leaf/4c702a",(x+.33*(X-x),y+.33*(Y-y),z-radius*.42),
+             (X,Y,Z),.022*radius,.012*radius,n=4)
+        size = radius * u(.19, .33)
         c = pick(colors)
         for j in range(5):
             b = a + j * tau/5
@@ -136,7 +172,7 @@ def gateway():
                     x, y = side*(6.41+.62*i), p*1.04
                     kit.pot(x,y,0,.39)
                     spray(x,y,.82,.55,ROSE if i%2 else POLLEN)
-                block(7.03*side,p*1.09,2.01,.85)
+                block(7.03*side,p*1.04,2.56,1.36)
 
 
 def parterre():
@@ -185,7 +221,8 @@ def chair(x,y,a):
         box("Cloth/c94731",0,-.025,.503,.606,.574,.078)
         box(mahogany,0,.28,1.12,.82,.092,.105)
         box(TEAL,0,.28,.88,.25,.067,.46)
-        block(0,0,.73,.69)
+    # Enclose all four rotated corners, including the back rail.
+    block(x,y,abs(cos(a))*.83+abs(sin(a))*.75,abs(sin(a))*.83+abs(cos(a))*.75)
 
 
 def console(x,y,w,h=.72,d=.91):
@@ -225,7 +262,7 @@ def living_room():
                 box(mahogany,s*3.89,-.235,z,2.31,.075,.065)
             lantern(s*2.05,-.243,2.97,.39)
             kit.orange(s*3.13,-.82,0,1.23)
-            block(s*3.13,-.82,1.42,1.31)
+            block(s*3.13,-.82,1.65,1.69)
             # The two open windows frame a peach courtyard beyond.
             wall(LIME,3.25*s,8.57,.43,4.42,.29,.86)
             box(LIME,3.25*s,8.57,3.96,4.42,.29,.76)
@@ -241,6 +278,7 @@ def living_room():
             for i,c in enumerate(["GlowPane/7caa98","GlowSilk/efc36c","GlowPane/ba5832"]):
                 kit.paint(c,s*(4.1+i*.38),8.49,2,.36,2.07)
             box(mahogany,3.18*s,8.13,.869,4.26,.63,.108)
+            block(3.18*s,8.13,4.26,.63)
             console(s*2.88,7.35,2.84,.88,1)
             lantern(s*3.26,6.35,3.16,.368)
             with at(s*4.74,4.13,0,pi*.5*s):
@@ -301,18 +339,22 @@ def roads():
                         stroke("Tile/865541",[(0,.09,0),(s*.28,.47,0),(s*.21,.9,0),(0,1.28,0)],.027,5)
         # A landscaped boundary hides the facades' backs and guides walkers.
         for y in (-28.43,28.43):
-            for i in range(12):
-                spray(-25+i*1.25,y,.69,.79,LIME_LEAVES if i%3 else ROSE,20)
-            for h in [.32,.46]:
-                box(TEAL,-18,y,.5*h,16,.87,h)
+            with group("End_north" if y>0 else "End_south",parent="Streets"):
+                for i in range(12):
+                    spray(-25+i*1.25,y,.69,.79,LIME_LEAVES if i%3 else ROSE,20)
+                for h in [.32,.46]:
+                    box(TEAL,-18,y,.5*h,16,.87,h)
         for i in range(2):
-            kit.tree(-23+i*10,30,.91,i==1)
-            kit.tree(-23+i*10,-30,1.08,i==0)
-        for s in (-1,1):
-            kit.tree(36,6.4*s,1.2,True)
-            kit.tree(39,4.28*s,1.25)
-        for i in range(11):
-            spray(39,-7.5+i*1.5,.62,.93,ROSE if i%3 else POLLEN,18)
+            with group("End_north",parent="Streets"):
+                kit.tree(-23+i*10,30,.91,i==1)
+            with group("End_south",parent="Streets"):
+                kit.tree(-23+i*10,-30,1.08,i==0)
+        with group("End_east",parent="Streets"):
+            for s in (-1,1):
+                kit.tree(36,6.4*s,1.2,True)
+                kit.tree(39,4.28*s,1.25)
+            for i in range(11):
+                spray(39,-7.5+i*1.5,.62,.93,ROSE if i%3 else POLLEN,18)
 
 
 def corner_gallery():
@@ -469,7 +511,7 @@ def shop_detail(name):
                         kit.paint("Paper/b0281f",s*1.536,-.042,2.16-.395*i,.407,.407)
                         label("ffda89",ch,s*1.536,-.088,2.16-.395*i,.3)
                     box(BRASS,s*1.292,-.04,1.42,.049,.08,2.72)
-                    lantern(s*2.19,-.16,2.3,.248)
+                    lantern(s*2.19,-.16,2.56,.248)
 
 
 def arcades():
@@ -512,6 +554,58 @@ def arcades():
         block(-10.12,s*11.78,.2,1.51)
 
 
+def street_tree(x,y,size,pink):
+    # The shared tree is also used for courtyards. Lift only trees above
+    # public footways, including the lowest lantern tassels on their branches.
+    lift = 2.42 - 1.3*size
+    with at(z=lift):
+        kit.tree(x,y,size,pink)
+    beam("Wood/69533c",(x,y,0),(x,y,lift+.04),.257*size,.239*size,9)
+
+
+def counter(x,y,angle,title):
+    """Three clear display positions for the playable props."""
+    with at(x,y,0,angle):
+        block(0,0,4.66,1.9)
+        for side in (-1,1):
+            for back in (-1,1):
+                beam(mahogany,(side*2.16,back*.77,0),(side*2.16,back*.77,2.75),.067)
+            lantern(side*1.91,-.99,2.24,.237)
+            for h in (.16,.75,2.01):
+                beam(BRASS,(side*2.16,-.77,h),(side*2.16,-.77,h+.038),.073)
+        for i in range(12):
+            a=-2.4+i*.4
+            c="af2d22" if i%2 else "cf4932"
+            mesh("Cloth/"+c,[(a,-1.08,2.72),(a+.4,-1.08,2.72),(a+.4,0,3.13),
+                  (a,0,3.13),(a,1.08,2.72),(a+.4,1.08,2.72)],[(0,1,2,3),(3,2,5,4)])
+            kit.paint(c,a+.2,-1.08,2.62,.398,.24)
+        kit.board(title,0,-1.119,2.706,2.857,.56,"Wood/642920")
+        box(mahogany,0,.17,.38,4.3,1.24,.76)
+        box(LACQUER,0,.17,.8,4.36,1.31,.08)
+        box(TEAL,0,.79,1.61,4.31,.15,1.92)
+        for i in range(17):
+            box("Wood/30675b",-2+i*.25,.7,1.675,.028,.03,1.67)
+        for h in (.19,.66):
+            box(BRASS,0,-.46,h,4.2,.03,.03)
+        for j in [-1,0,1]:
+            box("Cloth/c44229",j*1.08,-.017,.844,.93,.86,.008)
+            for dx in [-.411,.411]:
+                box(BRASS,j*1.08+dx,-.017,.854,.016,.86,.007)
+            for k in range(4):
+                a=k*pi/2
+                beam(BRASS,(j*1.08+.189*cos(a),-.47,.432+.189*sin(a)),
+                     (j*1.08-.189*sin(a),-.47,.432+.189*cos(a)),.009,n=5)
+        for s in [-1,1]:
+            kit.vase(s*1.89,.078,.84,.82,"ffb041")
+
+
+def flower_row(x):
+    # Keep each group local so a camera facing a stall can cull the rows
+    # behind it. The shared kit still batches geometry by material.
+    name="Market_west" if x< -20 else "Market_east" if x>11 else "Market_centre"
+    return group(name,parent="Flower_lane")
+
+
 def markets():
     with group("Flower_lane"):
         for x,north,south in [
@@ -520,25 +614,37 @@ def markets():
             (6.61,('fruit','年年大吉'),('paper','新春挥毫')),
             (-29.3,('flower','西湖花档'),('flower','水仙迎春')),
         ]:
-            for s,(kind,title) in [(1,north),(-1,south)]:
-                kit.booth(x,s*4.62,0 if s==1 else pi,kind,title)
-                lights.append([x,2.623*s,2.22])
+            with flower_row(x):
+                for s,(kind,title) in [(1,north),(-1,south)]:
+                    if title in ("年年大吉","桃花灼灼"):
+                        counter(x,s*4.62,0 if s==1 else pi,title)
+                    else:
+                        kit.booth(x,s*4.62,0 if s==1 else pi,kind,title)
+                    lights.append([x,2.623*s,2.22])
         for x in [-10.71,2.99,11.63,23.51,32.12,-35.23]:
-            for s in [-1,1]:
-                kit.tree(x,s*6.77,.94 if x>15 else .81,x<6 or x==23.51)
+            with flower_row(x):
+                for s in [-1,1]:
+                    street_tree(x,s*6.77,.94 if x>15 else .81,x<6 or x==23.51)
         for x in (12,22.7,28.5,35,-36.7):
-            for s in [-1,1]:
-                kit.orange(x,4.02*s,0,1.26 if x in (22.7,28.5) else 1)
-                block(x,4.02*s,1.16,1.16)
-                for k in range(3):
-                    X=x+(k-1)*.56
-                    kit.pot(X,5.01*s,0,.28)
-                    spray(X,5.01*s,.51,.37,ROSE if k!=1 else POLLEN,16)
-                block(x,5.01*s,1.72,.66)
+            with flower_row(x):
+                for s in [-1,1]:
+                    kit.orange(x,4.02*s,0,1.26 if x in (22.7,28.5) else 1)
+                    edge = 1.75 if x in (22.7,28.5) else 1.38
+                    block(x,4.02*s,edge,edge)
+                    for k in range(3):
+                        X=x+(k-1)*.56
+                        kit.pot(X,5.01*s,0,.28)
+                        spray(X,5.01*s,.51,.37,ROSE if k!=1 else POLLEN,16)
+                    block(x,5.01*s,1.72,.66)
         for y in (-23,-16,-9,9,16,23):
-            kit.booth(-22.42,y,pi/2,'flower' if y<0 else 'fruit','花满枝头' if y<0 else '桔庆有余')
-            kit.tree(-13.1,y,.82,y>0)
-            lights.append([-20.53,y,2.22])
+            with group("Market_north" if y>0 else "Market_south",parent="Flower_lane"):
+                title = '花满枝头' if y<0 else '桔庆有余'
+                if abs(y)==16:
+                    counter(-22.42,y,pi/2,title)
+                else:
+                    kit.booth(-22.42,y,pi/2,'flower' if y<0 else 'fruit',title)
+                street_tree(-13.1,y,.82,y>0)
+                lights.append([-20.53,y,2.22])
     with group("Lantern_walk"):
         for x in [-36,-25,-11,-3,4,11,35.35]:
             kit.festoon(x,0,pi/2,16)
@@ -573,7 +679,7 @@ def markets():
 def route():
     # A destination is a free camera position, not the counter or the NPC.
     spot("westgate","西湖路花门|Xihu gateway",31.1,0,-90,
-         "跟阿穗拿花笺，也可以在花门下合照。|Pick a trail with Sui, or pose at the gate.")
+         "向阿穗接过木棉灯穗，沿街寻回五片灯瓣。|Take the tassel from Sui and find five petals.")
     spot("kumquat","年桔摊|Kumquat stall",6.61,1.04,0,
          "挑一树金桔，再配一只合眼缘的盆。|Pick leaves, fruit and a pot.")
     spot("scroll","挥春摊|Calligraphy",6.61,-1.04,180,
@@ -581,24 +687,41 @@ def route():
     spot("flower","西湖路花档|Xihu flowers",-.24,-1.04,180,
          "拿一枝主花，配上两枝衬花。|Choose a centre bloom and pair two stems.")
     spot("tea","花间茶楼|Tea house",.5,10.97,0,
-         "把热茶斟到杯沿的金线。|Pour tea up to the gold band.")
+         "把茶斟到两条金线之间。|Pour between the two gold lines.")
     spot("portrait","迎春画社|Print studio",-6.5,-13.73,0,
-         "借门框取景，印一张花街明信片。|Frame the street through the doorway.")
-    spot("crossing","中心花坛|Lantern garden",-13.24,.04,-90,
-         "绕灯看花，找三枚木棉花笺。|Follow the kapok trail around the lantern.")
+         "门内藏着一副对联。抬头找一找。|Look for a couplet inside the studio doorway.")
+    spot("crossing","中心花坛|Lantern garden",-11.48,.04,-90,
+         "绕灯看花，找三张花笺。|Find the three slips around the lantern.")
     spot("bouquet","教育路配花|Jiaoyu flowers",-18.87,-16,-90,
          "试一套花街配色，动手插花。|Arrange a bouquet in your own colours.")
     spot("orchid","花艺小馆|Vase studio",-7.62,-21,90,
          "选釉色和纹样，给年花换个瓶。|Decorate a vase for your flowers.")
     spot("blessing","桔庆有余|Lucky grove",-18.87,16,-90,
-         "给桔树上的八封利是配对。|Match four pairs of red envelopes.")
+         "翻开八封利是，配出四对祝福。|Match four pairs of red envelopes.")
     spot("print","春联铺|Print shop",-7.62,21,90,
          "把福字拓下来，挂在客厅正墙。|Rub a lucky print for the wall at home.")
-    spot("home","花归家·团圆客厅|Reunion room",-43.25,0,-90,
-         "把年花摆在窗边，挂好挥春。|Arrange your gifts by the window.")
+    spot("home","花归家·团圆客厅|Reunion room",-42.32,0,-90,
+         "把年花摆上窗台，点亮木棉灯。|Set out the flowers and light the lantern.")
+
+
+def keep_source_portable():
+    # Signs have already been converted to geometry. Do not save a
+    # reference to the build machine's font or default browse directory.
+    for font in list(bpy.data.fonts):
+        if font.filepath == os.environ.get("GZ_LABEL_FONT"):
+            bpy.data.fonts.remove(font, do_unlink=True)
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params:
+                    # The file browser stores a fixed buffer, including bytes
+                    # after the terminator. Cover the full previous directory.
+                    space.params.directory = b"/" * len(space.params.directory)
+                    space.params.directory = b"//"
 
 
 clear()
+studio.letters = market_letters
 rng.seed(20270206)
 roads()
 arcades()
@@ -607,6 +730,7 @@ gateway()
 parterre()
 living_room()
 route()
+keep_source_portable()
 export(ROOT/"art/south/guangzhou", "main", ROOT/"public/places/guangzhou", dict(
     id="main", name="越秀迎春花市|Yuexiu flower market",
     bounds=[-48.05,-26.96,36.5,26.96], spawn=[31,0,-90],

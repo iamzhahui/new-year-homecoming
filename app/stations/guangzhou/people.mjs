@@ -1,14 +1,10 @@
 import * as T from "three";
 import { clay, softDisc } from "./clay.mjs";
 import { makePlant } from "./objects.mjs";
-import { bearing, distance, turn } from "./navigation.mjs";
-
-export const locals=[
-  ["westgate",25.87,-1.56,0,1.04],["kumquat",5.89,3.29,1,1.02],["flower",.46,-3.31,2,1.01],
-  ["scroll",7.32,-3.31,3,1.04],["tea",1.19,13.72,4,.99],["portrait",-7.22,-11.54,5,1.01],
-  ["crossing",-14.81,.96,6,.88],["bouquet",-21.1,-16.67,7,1.03],["blessing",-21.1,16.65,8,.98],
-  ["print",-4.91,21.7,9,1.04],["orchid",-4.91,-21.64,10,.98],["home",-44.27,-2.59,11,.98],
-];
+import { tassel } from "./lanterns.mjs";
+import { active } from "./lamp.mjs";
+import { eyeHeight } from "./sights.mjs";
+import { bearing, distance, turn, locals, createNavigator } from "./navigation.mjs";
 const coats=[0xb62522,0x1b6762,0xf07768,0x355577,0xe9a42b,0x215147,0xcd361f,0x9b3145,0x18746e,0x973822,0xb9813c,0xa33b35];
 const hair=0x281d20,gold=0xffc75e,pants=0x25323d,cream=0xffe6ac;
 const topknot=[0,2,4,6,7,10,11];
@@ -145,13 +141,35 @@ export function neighbour(parent,variant=0,size=1) {
   return {body,rig,move,head,hands};
 }
 
-const lanes=[
-  [[-12.2,1.05],[23.8,1.05]],[[22,-1.06],[-10.25,-1.06]],
-  [[-17.51,24.45],[-17.51,4.94]],[[-19.06,-24.3],[-19.06,-4.49]],
-  [[-38,.88],[-22.2,.88]],[[-22.1,-1.09],[-38,-1.09]],
-  [[-16.74,-4.53],[-16.74,-23]],[[1.77,6.08],[9.12,6.08]],
-  [[-18.95,5.46],[-18.95,24.6]],
+export const lanes=[
+  [[-12.45,.88],[23.8,.88]],[[22,-.88],[-10.25,-.88]],
+  [[-16.55,24.45],[-16.55,4.94]],[[-19.18,-24.3],[-19.18,-4.49]],
+  [[-38,.85],[-22.2,.85]],[[-22.1,-1.09],[-38,-1.09]],
+  [[-16.5,-4.53],[-16.5,-23]],[[4.48,7.17],[8.67,7.17]],
+  [[-19.18,5.46],[-19.18,24.6]],
 ];
+// Walk parallel to the kerb. Ease sideways before reaching the visitor,
+// with enough clearance to pass the eye and the opposite lane. Never use
+// a displacement that crosses a stall, rail, tree or standing shopkeeper.
+export function passBy(route,base,viewer,nav,side=0){
+  const axis=route[0][0]===route[1][0]?0:1;
+  const along=Math.abs(viewer[1-axis]-base[1-axis]);
+  const across=base[axis]-viewer[axis];
+  const space=1.02;
+  if(along>=3.4||Math.abs(across)>=space)return {pos:base,side:0};
+  const outward=Math.sign(base[axis]+(axis===0?18:0))||1;
+  const preferred=Math.abs(across)<.38?(side||outward):Math.sign(across);
+  const u=Math.min(1,(3.4-along)/2.38),blend=u*u*(3-2*u);
+  for(const sign of [preferred,-preferred]){
+    const moved=[...base];
+    moved[axis]+=blend*(space*sign-across);
+    if(nav.clear(base,moved))return {pos:moved,side:sign};
+  }
+  return {pos:base,side:0};
+}
+
+const groundAt=p=>eyeHeight(p)-1.59+.005;
+
 function shadow(texture) {
   const o=new T.Mesh(new T.PlaneGeometry(1.14,.72),new T.MeshBasicMaterial({
     map:texture,transparent:true,color:0x391d0c,opacity:.45,depthWrite:false,
@@ -159,16 +177,17 @@ function shadow(texture) {
   o.rotation.x=-Math.PI/2;
   return o;
 }
-export function populate(scene,zone,low) {
+export function populate(scene,zone,low,nav) {
+  const sightLines=createNavigator(zone,{staff:false});
   const group=new T.Group();
   scene.add(group);
   const texture=softDisc(64,1.25);
   const actors=[];
   function add(id,x,y,index,size,route) {
     const npc=neighbour(group,index,size);
-    const floor=x < -40?.092:x>-10&&Math.abs(y)>11?.083:.012;
+    if(id)npc.body.name=id;
     const pos=[x,y],target=zone.spots.find(p=>p.id===id)?.pos??route[1];
-    npc.body.position.set(x,floor,-y);
+    npc.body.position.set(x,groundAt(pos),-y);
     npc.body.rotation.y=Math.PI-bearing(pos,target);
     const shade=shadow(texture);
     shade.position.y=.015;
@@ -185,6 +204,9 @@ export function populate(scene,zone,low) {
     const base=shadow(texture);base.position.y=.016;actor.body.add(base);
   }
   const grandma=actors.find(a=>a.id==="home");
+  const sui=actors.find(a=>a.id==="westgate");
+  const knot=tassel(sui.hands[1]);
+  function paint({lamp}){knot.visible=active(lamp)&&lamp.stage==="gate";}
   const ray=new T.Raycaster();
   function personAt(u,v,camera) {
     ray.setFromCamera({x:u*2-1,y:1-v*2},camera);
@@ -194,7 +216,8 @@ export function populate(scene,zone,low) {
       p.copy(actor.body.position);p.y+=.97;
       ray.ray.closestPointToPoint(p,hit);
       const d=hit.distanceTo(camera.position);
-      if (d<closest&&Math.hypot(hit.x-p.x,hit.z-p.z)<.45&&Math.abs(hit.y-p.y)<.91) {
+      if (d<closest&&Math.hypot(hit.x-p.x,hit.z-p.z)<.45&&Math.abs(hit.y-p.y)<.91&&
+        sightLines.clear([camera.position.x,-camera.position.z],actor.pos)) {
         closest=d;chosen=actor.id;
       }
     }
@@ -214,7 +237,7 @@ export function populate(scene,zone,low) {
   function companion(next,seat) {
     if(next&&(!peer||role!==seat)) {
       const body=seat===0?guest.body:photo.body;
-      body.position.set(next.pos[0],.02,-next.pos[1]);
+      body.position.set(next.pos[0],groundAt(next.pos),-next.pos[1]);
       body.rotation.y=Math.PI-next.yaw;
     }
     peer=next;role=seat;
@@ -233,15 +256,22 @@ export function populate(scene,zone,low) {
       if (route) {
         const [a,b]=route, length=distance(a,b), phase=(t*(.88+index%4*.07)+index*7.74)%(2*length);
         const k=phase<length?phase/length:2-phase/length;
-        actor.pos=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
-        body.position.x=actor.pos[0];body.position.z=-actor.pos[1];
+        const base=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+        const step=passBy(route,base,at,nav,actor.side);
+        actor.side=step.side;
+        actor.pos=step.pos;
+        body.position.set(actor.pos[0],groundAt(actor.pos),-actor.pos[1]);
         body.rotation.y=actor.origin+(phase>length?Math.PI:0);
       }
       const d=distance(at,actor.pos);
-      body.visible=d>.69&&d<(low?22:34)&&!(shooting&&(id==="westgate"||id==="portrait"||route&&d<12));
+      body.visible=d>(route?.69:.37)&&d<(low?22:34)&&!(shooting&&(id==="westgate"||id==="portrait"||route&&d<12));
       if(!body.visible)continue;
       const angle=turn(body.rotation.y,Math.PI-bearing(actor.pos,at));
-      actor.move(t+index*.892,route&&!still?1:0,route?0:T.MathUtils.clamp(angle,-.63,.63),!route&&d<5.52&&!still);
+      actor.move(t+index*.892,route&&!still?1:0,route?0:T.MathUtils.clamp(angle,-.63,.63),!route&&d>1.2&&d<5.52&&!still,actor===sui&&knot.visible);
+      if(actor===sui&&knot.visible){
+        // Keep the hanging threads vertical even when her wrist rotates.
+        knot.quaternion.copy(sui.hands[1].parent.quaternion).invert();
+      }
     }
     const self=role===1?guest:photo;
     const other=role===1?photo:guest;
@@ -265,9 +295,10 @@ export function populate(scene,zone,low) {
     } else if(peer&&!view) {
       const {body}=other,[x,y]=peer.pos,p=body.position;
       const gap=Math.hypot(p.x-x,p.z+y);
-      const k=still||gap>7?1:1-Math.exp(-dt*9);
+      // A room update may skip a doorway. Never tween across its wall.
+      const k=still||gap>7||!nav.clear([p.x,-p.z],peer.pos)?1:1-Math.exp(-dt*9);
       p.x+=(x-p.x)*k;p.z+=(-y-p.z)*k;
-      p.y=x< -40?.092:x>-10&&Math.abs(y)>11?.083:.012;
+      p.y=groundAt([p.x,-p.z]);
       body.rotation.y+=turn(body.rotation.y,Math.PI-peer.yaw)*k;
       const d=Math.hypot(p.x-at[0],-p.z-at[1]);
       body.visible=d>.74&&d<45;
@@ -275,5 +306,5 @@ export function populate(scene,zone,low) {
       other.move(t,walking,0,!still&&gap<.08&&d<4.25);
     }
   }
-  return {personAt,dress,tick,companion};
+  return {personAt,dress,tick,companion,paint};
 }

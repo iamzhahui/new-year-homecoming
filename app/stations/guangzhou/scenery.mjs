@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { furnish,turntable } from "./decor.mjs";
 import { populate } from "./people.mjs";
 import { daylight } from "./light.mjs";
+import { eyeHeight, fieldOfView } from "./sights.mjs";
 
 const root = "/places/guangzhou/";
 const col = hex => new T.Color(hex);
@@ -23,9 +24,7 @@ export function disposeTree(group) {
   for (const resource of resources) resource.dispose();
 }
 
-async function loadStreets(zone, signal, progress) {
-  const response = await fetch(root + zone.model, {signal});
-  if (!response.ok) throw new Error("Guangzhou market " + response.status);
+async function loadStreets(response, signal, progress) {
   const size = Number(response.headers.get("content-length"));
   let loaded = 0;
   const stream = response.body.pipeThrough(new TransformStream({
@@ -189,7 +188,7 @@ function illuminate(scene,zone,renderer,lamps,low,clock) {
   };
 }
 
-export async function makeScenery({canvas,zone,signal,progress,low,clock}) {
+export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loadModel}) {
   const renderer = new T.WebGLRenderer({
     canvas, alpha:false, antialias:!low, powerPreference:"high-performance",
   });
@@ -209,18 +208,20 @@ export async function makeScenery({canvas,zone,signal,progress,low,clock}) {
   }
   signal.addEventListener("abort",dispose,{once:true});
   try {
-    const streets = await loadStreets(zone,signal,progress);
+    const streets = await loadModel(response=>loadStreets(response,signal,progress));
     scene.add(streets);
     const finish = finishStreet(streets);
     noise=finish.noise;
-    const people=populate(scene,zone,low);
+    const people=populate(scene,zone,low,nav);
     const decor=furnish(scene,zone,disposeTree);
     preview=turntable(renderer,disposeTree);
     const lighting=illuminate(scene,zone,renderer,finish.lamps,low,clock);
     let width=0,height=0,ratio=0;
     function resize() {
       const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
-      const r=Math.min(window.devicePixelRatio, low?1:1.65, Math.sqrt((low?850000:2300000)/(w*h)));
+      // Preserve small painted characters on a narrow screen. The same
+      // absolute pixel budget still caps low detail and large displays.
+      const r=Math.min(Math.max(window.devicePixelRatio,w<500?1.5:1),low?1.5:1.65,Math.sqrt((low?850000:2300000)/(w*h)));
       if(width===w && height===h && r===ratio)return;
       width=w; height=h; ratio=r;
       renderer.setPixelRatio(r);
@@ -230,8 +231,8 @@ export async function makeScenery({canvas,zone,signal,progress,low,clock}) {
     }
     function draw({pos,yaw,pitch,view,phase,still},now,fixed=false) {
       if(!fixed)resize();
-      const x=pos[0], y=pos[1], eye=x < -40 ? 1.66:1.59;
-      const fov = view?.fov ?? (camera.aspect<.75 ? Math.min(101,Math.max(78,2*Math.atan(.49/camera.aspect)*180/Math.PI)) : Math.max(55,Math.min(73,88-16*camera.aspect)));
+      const x=pos[0], y=pos[1], eye=eyeHeight(pos);
+      const fov = view?.fov ?? fieldOfView(camera.aspect,pos);
       if (camera.fov!==fov) {
         camera.fov=fov;
         camera.updateProjectionMatrix();
@@ -243,7 +244,7 @@ export async function makeScenery({canvas,zone,signal,progress,low,clock}) {
         camera.position.set(x,eye,-y);
         camera.rotation.set(pitch,-yaw,0,"YXZ");
       }
-      decor.tick(camera,lighting(camera,phase,now),now,still);
+      decor.tick(lighting(camera,phase,now),now,still);
       people.tick(camera,view,now,still);
       renderer.render(scene,camera);
     }
@@ -269,7 +270,7 @@ export async function makeScenery({canvas,zone,signal,progress,low,clock}) {
     return {draw,scene,camera,floor,renderer,dispose,stillShot,companion:people.companion,
       personAt:(u,v)=>people.personAt(u,v,camera),
       dress:item=>people.dress(item,disposeTree),guide:decor.guide,
-      turntable:preview.show,paint:decor.paint,
+      turntable:preview.show,paint(game,room){decor.paint(game,room);people.paint(game);},
     };
   } catch(e) {
     dispose();

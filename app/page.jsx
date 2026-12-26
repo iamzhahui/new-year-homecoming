@@ -362,7 +362,7 @@ export default function Page() {
     Y(false);
     P("link");
   }
-  function launchStation(index){ const next=newYearStops[index];const art=arrivals[next.id]?.art;if(art){const preload=new Image();preload.src=art;}if(index===0){setHangzhouTour(true);}else{walkTo(next);} }
+  function launchStation(index){ const next=newYearStops[index];const arrival=arrivals[next.id];const art=arrival?.artMobile&&matchMedia("(max-aspect-ratio:4/5)").matches?arrival.artMobile:arrival?.art;if(art){const preload=new Image();preload.src=art;}if(index===0){setHangzhouTour(true);}else{walkTo(next);} }
   if(walking){
     const Station=stations[walking.id];
     const close=()=>walkTo(null);

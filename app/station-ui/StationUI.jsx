@@ -31,8 +31,8 @@ export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onL
  </div>;
 }
 // Reuse a real station's existing artwork. No generic stock scene, no fictional route.
-export function StationArrival({city,region,title,subtitle,art,progress,ready=false,error,onRetry,onBack,backLabel="返回九站|Back to China",tr=t=>translateStation(t),children,className=''}){
- return <section className={'nyh-arrival '+className} data-station-arrival="unified" style={art?{'--nyh-arrival-art':`url(${JSON.stringify(art)})`}:undefined} aria-busy={!ready&&!error}>
+export function StationArrival({city,region,title,subtitle,art,artMobile,progress,ready=false,error,onRetry,onBack,backLabel="返回九站|Back to China",tr=t=>translateStation(t),children,className=''}){
+ return <section className={'nyh-arrival '+className} data-station-arrival="unified" style={art?{'--nyh-arrival-art':`url(${JSON.stringify(art)})`,...(artMobile?{'--nyh-arrival-art-mobile':`url(${JSON.stringify(artMobile)})`}:{})}:undefined} aria-busy={!ready&&!error}>
   {onBack&&<button type="button" className="nyh-icon nyh-arrival-back" aria-label={tr(backLabel)} onClick={onBack}><ArrowLeft/></button>}
   <div className="nyh-arrival-copy"><div className="nyh-arrival-region"><Compass size={16}/>{tr(region||city)}</div><h1>{tr(title||city)}</h1>{subtitle&&<p>{tr(subtitle)}</p>}
   {error?<><p role="alert">{tr(error)}</p>{onRetry&&<button type="button" className="nyh-arrival-cta" onClick={onRetry}>{tr('重新进入|Retry')}</button>}</>:<>

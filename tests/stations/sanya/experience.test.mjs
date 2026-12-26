@@ -140,7 +140,8 @@ function startGame(world, id, options = {}) {
   const { scene, actor, art } = world;
   const cam = new T.PerspectiveCamera(65, 390 / 844, 0.04, 390);
   const focus = new T.Vector3();
-  const event = {};
+  const event = {},
+    cues = [];
   const context = {
     world,
     actor,
@@ -154,7 +155,12 @@ function startGame(world, id, options = {}) {
     phase: 'live',
     options: { assist: true, create: seaGame, relax: veranda, ghost: {}, ...options },
     prefs: { low: true },
-    audio: api,
+    audio: {
+      ...api,
+      cue(name) {
+        cues.push(name);
+      },
+    },
     shot: () => photo,
     update: (obj) => Object.assign(event, obj),
   };
@@ -169,7 +175,7 @@ function startGame(world, id, options = {}) {
     release(root, keep);
     actor.body.visible = world.root.visible = true;
   }
-  return { frame, game, event, end };
+  return { frame, game, event, end, cam, cues };
 }
 
 for (const [name, games] of Object.entries({
@@ -530,8 +536,12 @@ test('firework synthesis is gesture gated and respects both mute and ambience', 
     sound.firework('rise');
     sound.firework('boom');
     assert.ok(starts.length > 14 && starts.some((t) => t > 10.1));
+    const beforeRide = starts.length;
+    for (const cue of ['lock', 'tick', 'release', 'splash']) sound.cue(cue);
+    assert.ok(starts.length >= beforeRide + 7);
     const count = starts.length;
     sound.settings(true, 0.8, 0.4);
+    sound.cue('release');
     sound.firework('boom');
     sound.settings(false, 0, 0.4);
     sound.firework('rise');
@@ -539,4 +549,71 @@ test('firework synthesis is gesture gated and respects both mute and ambience', 
   } finally {
     [globalThis.window, globalThis.AudioContext] = before;
   }
+});
+
+test('capsule waits, closes, releases the floor, accelerates and resets for another rider', () => {
+  const world = build('park');
+  const { floor, door, shell } = world.set.capsule;
+  const { game, frame, cam, event, cues, end } = startGame(world, 'drop', { assist: false });
+  const pos = world.actor.body.position;
+  let i = 0;
+  const advance = (n) => {
+    for (let j = 0; j < n; j++) frame(++i, 0.01);
+  };
+  advance(500);
+  const top = pos.y;
+  assert.equal(event.stage, 'ready');
+  assert.equal(world.actor.head.visible, false);
+  game.look(0, 400);
+  advance(1);
+  assert.ok(cam.getWorldDirection(new T.Vector3()).y < -0.98);
+  game.action();
+  game.action();
+  advance(379);
+  assert.equal(door.rotation.y, 0);
+  assert.equal(floor.position.x, 0);
+  assert.equal(pos.y, top);
+  assert.deepEqual(cues, ['lock', 'tick', 'tick', 'tick']);
+  advance(7);
+  assert.ok(floor.position.x > 0.7 && floor.position.x < 1.4);
+  assert.equal(pos.y, top);
+  advance(6);
+  assert.ok(floor.position.x > 1.8);
+  assert.equal(event.stage, 'fall');
+  advance(35);
+  const first = top - pos.y;
+  advance(35);
+  assert.ok(first > 0.55 && top - pos.y > 3 * first);
+  assert.equal(cues.filter((x) => x === 'release').length, 1);
+  while (event.stage !== 'splash' && i < 1500) advance(1);
+  game.action();
+  assert.ok(cues.includes('snap') && cues.includes('splash'));
+  end();
+  assert.equal(world.actor.head.visible, true);
+  assert.equal(world.actor.body.rotation.x, 0);
+  assert.equal(floor.position.x, 0);
+  const steady = startGame(world, 'drop', { steady: true });
+  steady.frame(0);
+  assert.equal(shell.visible, false);
+  assert.ok(steady.cam.position.distanceTo(pos) > 10);
+  steady.end();
+  assert.ok(shell.visible);
+  release(world.root, keep);
+});
+
+test('solo park cameras start within eye distance, including the funnel entry', () => {
+  const world = build('park');
+  for (const id of ['race', 'river', 'wave', 'shark', 'funnel', 'splash']) {
+    const { frame, cam, end } = startGame(world, id);
+    frame(1);
+    const pos = world.actor.body.position;
+    assert.ok(cam.position.distanceTo(pos) < 1.6, id);
+    if (id === 'funnel') {
+      assert.ok(pos.y > 13);
+      for (let i = 2; i < 76; i++) frame(i);
+      assert.ok(pos.y < 4);
+    }
+    end();
+  }
+  release(world.root, keep);
 });

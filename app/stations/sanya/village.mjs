@@ -99,8 +99,7 @@ export function pier(art, x1, x2, z, width, isBridge = false) {
   }
   box(0x86412d, entry, 5.13, z, 0.31, 0.27, width + 1.31);
   box(0xb24c26, entry, 5.46, z, 0.52, 0.18, width + 0.8);
-  for (const s of [-1, 1])
-    sign(x1 < -15 ? '蜈支洲岛' : '海棠湾', entry + s * 0.278, 5.12, z, 2.52, 0.74, (s * Math.PI) / 2);
+  sign(x1 < -15 ? '蜈支洲岛' : '海棠湾', entry - 0.278, 5.12, z, 2.52, 0.74, -Math.PI / 2);
 }
 
 export function kiosk(art, x, z, title, kind = 'fruit', facing = 1) {

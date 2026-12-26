@@ -112,12 +112,13 @@ function Sheet({ wide, heading, tr, close, children }) {
   );
 }
 
-function Guide({ p, tr, launch, book, close, complete, api, open }) {
-  const [choice, select] = useState(0);
+const hasRideView = (id) => ['drop', 'funnel', 'race', 'river', 'wave', 'splash'].includes(id);
+function Guide({ p, tr, prefs, launch, book, close, complete, api, open }) {
+  const [choice, select] = useState(() => (prefs.still && hasRideView(p.id) ? 1 : 0));
   const ferry = ['pier', 'landing'].includes(p.id);
   const custom = ['bridge', 'cooler', 'paper', 'supper', 'post'].includes(p.id);
   const sport = ['surf', 'jet', 'fly', 'reef'].includes(p.id);
-  const steady = ['drop', 'funnel', 'race', 'river'].includes(p.id);
+  const steady = hasRideView(p.id);
   const two = p.id === 'race' || p.id === 'funnel';
   const options = ferry
     ? ['直航 · 约 48 秒|Direct · 48s', '观光 · 约 85 秒|Scenic · 85s']
@@ -126,7 +127,7 @@ function Guide({ p, tr, launch, book, close, complete, api, open }) {
       : p.id === 'veranda'
         ? ['青椰 · 当下|Green · now', '金椰 · 落日|Gold · dusk', '冰椰 · 夜海|Iced · night']
         : steady
-          ? ['跟随|Follow', '固定视角|Steady']
+          ? ['第一视角|First person', '平稳远景|Steady view']
           : null;
   return (
     <>
@@ -163,10 +164,10 @@ function Guide({ p, tr, launch, book, close, complete, api, open }) {
               )}
             </p>
           )}
-          {p.id === 'drop' && (
+          {p.id === 'drop' && choice === 0 && (
             <p>
               {tr(
-                '按下开舱才开始，随时能退出。|The drop begins only when you open the hatch. Leave anytime.'
+                '可拖动视角看脚下。按「准备开舱」才倒数，随时能退出。|Drag to look down. Arm when ready. Leave anytime.'
               )}
             </p>
           )}
@@ -210,6 +211,7 @@ function Preferences({ tr, prefs, settings, close }) {
       <div className="sy-switches">
         {[
           ['mute', '静音|Mute'],
+          ['first', '第一视角漫游|First-person walk'],
           ['still', '减弱动态|Reduce motion'],
           ['low', '轻量画质|Light graphics'],
           ['en', 'English · 英文|简体中文'],
@@ -332,6 +334,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     persist(loadLocal(), PREF_KEY, next);
     if ('mute' in patch) onMute?.(patch.mute);
     if (patch.phase) api.current.phase?.(next.phase);
+    if ('first' in patch) api.current.first?.(next.first);
     if ('still' in patch) api.current.motion?.(next.still);
     api.current.audio?.settings(next.mute, next.ambience, next.music);
     api.current.refresh?.();
@@ -357,7 +360,9 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
       choice,
       assist,
       duo,
-      steady: prefs.still || (['drop', 'funnel', 'race', 'river'].includes(p.id) && choice === 1),
+      steady: hasRideView(p.id)
+        ? choice === 1
+        : prefs.still || (!prefs.first && ['jet', 'surf'].includes(p.id)),
       ghost: book.ghost,
     };
     if (['pier', 'landing'].includes(p.id)) return api.current.ferry(choice === 1);
@@ -614,7 +619,12 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
           )}
           {panel === 'settings' && <Preferences {...{ prefs, tr, settings }} close={hide} />}
           {panel === 'guide' && (
-            <Guide {...{ book, tr, launch, api, complete }} p={BY_ID[guide]} open={show} close={hide} />
+            <Guide
+              {...{ book, tr, prefs, launch, api, complete }}
+              p={BY_ID[guide]}
+              open={show}
+              close={hide}
+            />
           )}
           {panel === 'pause' && (
             <div className="sy-actions">

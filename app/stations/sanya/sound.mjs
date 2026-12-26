@@ -99,7 +99,25 @@ export function soundscape(prefs) {
       tone(wood ? 138 : 82, 0.001, 0.08, 0.113, output, 'triangle');
     },
     cue(kind) {
-      if (kind === 'boat') {
+      if (kind === 'tick') tone(782, 0.002, 0.13, 0.17);
+      else if (kind === 'lock' || kind === 'release' || kind === 'splash') {
+        if (!ctx || muted) return;
+        const water = kind === 'splash',
+          len = water ? 1.66 : kind === 'release' ? 0.76 : 0.18;
+        const node = ctx.createBufferSource(),
+          env = ctx.createGain(),
+          bp = ctx.createBiquadFilter();
+        node.buffer = noise.buffer;
+        const at = ctx.currentTime;
+        bp.type = 'lowpass';
+        bp.frequency.setValueAtTime(water ? 4600 : 1910, at);
+        bp.frequency.exponentialRampToValueAtTime(water ? 310 : 85, at + len);
+        env.gain.setValueAtTime(0.48 * level, at);
+        env.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        node.connect(bp).connect(env).connect(output);
+        node.start(at, 0, len);
+        tone(water ? 88 : 132, 0.001, 0.16, 0.22, output, 'triangle');
+      } else if (kind === 'boat') {
         tone(195, 0.01, 0.13, 1.47, output, 'triangle');
         tone(247, 0.04, 0.09, 1.39);
       } else if (kind === 'snap') {

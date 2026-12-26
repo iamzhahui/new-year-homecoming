@@ -193,9 +193,9 @@ const places = [
     7,
     0,
     '放手一搏|Free fall',
-    '开舱直降|Try the drop',
+    '进入发射舱|Enter capsule',
     '小满|Man',
-    '准备好了再开舱。滑到水面时，试试抓拍一张浪花照。|Open the hatch when ready. Try to photograph the splash at the bottom.',
+    '先站进透明舱。等倒数结束，脚下的活板会突然抽开。出水时可以抓拍浪花。|Stand in the capsule. The floor retracts after the countdown. Capture your splash.',
   ],
   [
     'race',

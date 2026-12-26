@@ -103,9 +103,9 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   function centerAt(p, spawn = false) {
     region = p.region;
     yaw = p.yaw;
-    pitch = spawn ? 0.105 : 0.29;
+    pitch = prefs.first ? (spawn ? -0.044 : 0.105) : spawn ? 0.105 : 0.29;
     zoom = spawn ? 6.35 : 5.25;
-    const x = p.x - (spawn ? 1.77 : 0),
+    const x = p.x - (spawn ? (prefs.first ? 2.34 : 1.77) : 0),
       z = p.z;
     actor.body.position.set(x, floorAt(world.name, x, z) + 0.055, z);
     actor.body.rotation.set(0, Math.PI - yaw, 0);
@@ -245,6 +245,14 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   function follow() {
     const pos = actor.body.position;
     focus.copy(pos).y += 1.13;
+    if (prefs.first) {
+      actor.body.visible = false;
+      cam.position.copy(pos).y += 1.46;
+      const dir = axes(yaw, Math.cos(pitch), 0);
+      focus.set(cam.position.x + dir.x, cam.position.y - Math.sin(pitch), cam.position.z + dir.z);
+      cam.lookAt(focus);
+      return;
+    }
     const dist = zoom * (cam.aspect < 0.9 ? 1.19 : 1);
     const offset = axes(yaw, -Math.cos(pitch) * dist, 0);
     eye.set(offset.x, Math.sin(pitch) * dist, offset.z);
@@ -268,7 +276,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   }
   function ferry(long = false) {
     if (game || trip || !['landing', 'pier'].includes(near?.id)) return;
-    trip = { elapsed: 0, reverse: region === 'island', long, view: prefs.still ? 2 : 0 };
+    trip = { elapsed: 0, reverse: region === 'island', long, view: prefs.still ? 2 : prefs.first ? 1 : 0 };
     stopRoute();
     resetInput();
     actor.body.visible = false;
@@ -415,7 +423,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     if (game) game.look?.(dx, dy);
     else if (!trip) {
       yaw += dx * 0.005;
-      pitch = clamp(pitch + dy * 0.004, -0.26, 1.07);
+      pitch = clamp(pitch + dy * 0.004, prefs.first ? -1.48 : -0.26, prefs.first ? 1.43 : 1.07);
     }
   }
   function resize() {
@@ -603,6 +611,10 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     },
     hold(v) {
       actionDown = v;
+    },
+    first(value) {
+      prefs.first = value;
+      pitch = value ? 0.092 : 0.28;
     },
     phase(value) {
       phase = value;

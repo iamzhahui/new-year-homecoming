@@ -7,10 +7,7 @@ export const fish = {
     '肉桂小丑鱼|Cinnamon clownfish',
     '橙红的身子，眼后有一道浅色的竖带。|A bright band just behind the eyes.',
   ],
-  silver: [
-    '银色鱼群|Silver shoal',
-    '银光一闪，整群鱼同时转过礁石。|A flash of silver as the school turns.',
-  ],
+  silver: ['银色鱼群|Silver shoal', '银光一闪，整群鱼同时转过礁石。|A flash of silver as the school turns.'],
   antler: [
     '鹿角珊瑚|Staghorn coral',
     '看起来像树枝，枝上的小点是珊瑚虫生活的地方。|Tiny polyps live on these branching forms.',
@@ -56,6 +53,7 @@ export function readSettings(storage, defaults) {
     phase: 'live',
     ambience: num('ambience', 0.65),
     music: num('music', 0.38),
+    first: raw?.first !== false,
     still: defaults.still || raw?.still === true,
     low: defaults.low || raw?.low === true,
     mute: defaults.mute || raw?.mute === true,

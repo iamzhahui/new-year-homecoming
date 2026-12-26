@@ -21,10 +21,10 @@ export function sculpt(parent, material) {
       piece(new T.BoxGeometry(w, h, d), c, x, y, z, rx, ry, rz);
     },
     oval(c, x, y, z, a, b, d, rx, ry, rz) {
-      piece(new T.SphereGeometry(1, 12, 9).scale(a, b, d), c, x, y, z, rx, ry, rz);
+      piece(new T.SphereGeometry(1, 20, 14).scale(a, b, d), c, x, y, z, rx, ry, rz);
     },
     roll(c, x, y, z, a, b, h, rx, ry, rz) {
-      piece(new T.CylinderGeometry(a, b, h, 14), c, x, y, z, rx, ry, rz);
+      piece(new T.CylinderGeometry(a, b, h, 24), c, x, y, z, rx, ry, rz);
     },
     loop(c, x, y, z, a, r, rx, ry, rz) {
       piece(new T.TorusGeometry(a, r, 5, 17), c, x, y, z, rx, ry, rz);
@@ -87,6 +87,18 @@ export function traveler(parent, art, style = 0) {
     }
     coat.oval(white, 0, 0.717, -0.378, 0.045, 0.044, 0.019);
   }
+  if (art.scene === 'park' && style) {
+    // Stitched buoyancy vest, webbing, rescue whistle and shoulder reflectors.
+    for (const s of [-1, 1]) {
+      coat.oval(0xf95a29, s * 0.122, 0.762, 0.123, 0.116, 0.224, 0.124);
+      coat.oval(0xffe38c, s * 0.147, 0.858, 0.232, 0.049, 0.065, 0.011);
+      coat.oval(0xff5b23, s * 0.146, 0.761, -0.126, 0.108, 0.214, 0.115);
+      for (const y of [0.615, 0.725]) coat.box(0x193b52, s * 0.108, y, 0.229, 0.216, 0.037, 0.032);
+    }
+    for (const y of [0.615, 0.725]) coat.box(0xf6c969, 0, y, 0.249, 0.081, 0.053, 0.023);
+    coat.roll(0x153957, 0, 0.865, 0.239, 0.013, 0.013, 0.198, 0, 0, 0.36);
+    coat.box(0xffde62, 0.045, 0.783, 0.265, 0.038, 0.086, 0.024);
+  }
   coat.finish();
   const head = group(root, 0, 1.257, 0);
   const face = sculpt(head, mat);
@@ -130,6 +142,33 @@ export function traveler(parent, art, style = 0) {
     for (const s of [-1, 1]) face.loop(white, s * 0.11, 0.033, 0.27, 0.09, 0.018);
     face.roll(gold, 0.24, 0.19, 0.16, 0.027, 0.027, 0.456, 0, 0, -0.16);
   }
+  face.oval(skin, 0, -0.027, 0.28, 0.032, 0.029, 0.025);
+  for (const s of [-1, 1]) {
+    face.oval(0xffad90, s * 0.289, 0.014, 0.075, 0.025, 0.042, 0.014);
+    for (let j = 0; j < 4; j++)
+      face.oval(
+        0xc67654,
+        s * (0.134 + j * 0.012),
+        -0.021 - 0.01 * (j % 2),
+        0.252 - j * 0.009,
+        0.004,
+        0.004,
+        0.003
+      );
+    for (let j = 0; j < 6; j++)
+      face.oval(
+        0x45303b,
+        s * (0.071 + j * 0.03),
+        0.227 - j * 0.011,
+        0.205 - j * 0.008,
+        0.008,
+        0.074,
+        0.013,
+        0.18,
+        0,
+        s * 0.39
+      );
+  }
   face.finish();
   const arms = [],
     legs = [];
@@ -144,6 +183,8 @@ export function traveler(parent, art, style = 0) {
     sleeve.roll(gold, 0, -0.23, 0, 0.086, 0.079, 0.042);
     sleeve.oval(skin, 0, -0.316, 0.008, 0.061, 0.128, 0.067);
     sleeve.oval(skin, 0, -0.406, 0.031, 0.073, 0.081, 0.079);
+    sleeve.roll(style ? 0x25c6c9 : 0xffcf64, 0, -0.366, 0.02, 0.075, 0.075, 0.034);
+    sleeve.oval(skin, -s * 0.061, -0.411, 0.079, 0.037, 0.05, 0.032);
     sleeve.finish();
     shoe.roll(skin, 0, -0.214, 0, 0.082, 0.07, 0.316);
     shoe.roll(shorts, 0, -0.09, 0, 0.118, 0.105, 0.214);
@@ -173,6 +214,10 @@ export function traveler(parent, art, style = 0) {
       if (mode === 'sit' || mode === 'jet') {
         legs[i].rotation.x = -1.41;
         arms[i].rotation.x = mode === 'jet' ? -1.38 : -0.61;
+      }
+      if (mode === 'brace') {
+        arms[i].rotation.set(-1.52 + s * 0.16, 0, -s * 0.86);
+        legs[i].rotation.z = 0;
       }
       if (mode === 'balance') {
         arms[i].rotation.z = s * (1.23 + gesture * 0.23 * s);

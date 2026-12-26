@@ -1,4 +1,5 @@
 import * as T from "three";
+import { dist, lotusBank, shoals } from "./lake-route.mjs";
 
 // Instances share Blender buffers and materials. All other props keep their own
 // transforms, e.g. articulated walkers, movable boats and the tea service.
@@ -62,6 +63,14 @@ export function library(scene, kit, low) {
       groups.set(
         kind,
         groups.get(kind).filter((tree) => {
+          const p = [tree.position.x, tree.position.z];
+          if (dist(p, lotusBank) < 5.5 || dist(p, shoals[1]) < 8.5) return false;
+          if (
+            (groups.get("Pavilion") || []).some(
+              (hall) => hall.position.distanceTo(tree.position) < 7.25,
+            )
+          )
+            return false;
           if (occupied.some((other) => other.position.distanceTo(tree.position) < 4.8))
             return false;
           occupied.push(tree);

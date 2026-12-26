@@ -3,8 +3,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { sky, lake, PALETTES } from "./HangzhouView";
 import { westLakePhase, westLakeSolarTimes } from "./hangzhou-scenes.mjs";
 import { surfaces } from "./lake-surfaces";
-import { festival, bench, pavilions, venues } from "./lake-festival";
-import { fireworks } from "./lake-fireworks";
+import { festival, bench, pavilions } from "./lake-festival";
+import { contactShadows } from "./lake-pose.mjs";
+import { stageView } from "./lake-stage.mjs";
+import { fireworks, displayView } from "./lake-fireworks";
+import { lawns, bellLights } from "./lake-layout.mjs";
+import { lotusPond, feeding, waterLight } from "./lake-pond";
+import { newRun, row } from "./lake-regatta.mjs";
 import { shores } from "./lakeside";
 import { loadLibrary } from "./lake-library.mjs";
 import { library } from "./lake-instances";
@@ -13,18 +18,26 @@ import { director } from "./lake-shots";
 import { market } from "./lake-market";
 import { groundSounds } from "./lake-audio";
 import { westShore } from "./lake-west-bank";
-import { westStops, westWalk } from "./lake-west.mjs";
+import { westStops } from "./lake-west.mjs";
 import { walkers } from "./lake-people";
-import { itinerary, watch, move, sailTo } from "./lake-journey.mjs";
+import { guidedPath } from "./lake-guides.mjs";
+import { watch, move } from "./lake-journey.mjs";
 import {
   pagoda,
   woodenPath,
+  walkable,
   spans,
   dist,
   atRoute,
   project,
   bridges,
   height,
+  moorings,
+  lotusBank,
+  blossoms,
+  shoals,
+  stupas,
+  walkField,
   landing,
   ports,
   locations,
@@ -115,8 +128,8 @@ export async function explore(canvas, api, signal, update, still, low) {
     batches.get(geo).push([obj.matrix, new T.Color(c)]);
   }
   const grass = 0x86905e;
-  const foliage = shores(scene, rand);
-  mountains(scene, surf, foliage);
+  const foliage = shores(scene, rand, surf);
+  mountains(scene, surf);
   const mist = ridgeMist(scene);
   const bridgeAt = (v) => bridges.some((b) => Math.abs(v - b) < 12);
   const gates = [
@@ -132,7 +145,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     const bank = i >= 7;
     if (bank) {
       const [u, v] = s.point(s.length / 2, -44);
-      solid(u, -1, v, 85, 3.25, s.length + 45, grass, s.angle);
+      solid(u, -1, v, 85, 3.51, s.length + 45, grass, s.angle);
     }
     // Leave genuine openings below the seven bridge arches.
     let edge = s.start;
@@ -149,7 +162,12 @@ export async function explore(canvas, api, signal, update, still, low) {
       edge = Math.max(edge, boundary[1]);
       if (edge >= s.start + s.length) break;
     }
-    if (!bridgeAt(s.start)) solid(s.a[0], -0.35, s.a[1], 4.8, 2.1, 4.8, 0x9e988a, 0, round);
+    if (!bridgeAt(s.start)) {
+      solid(s.a[0], -0.35, s.a[1], 4.8, 2.1, 4.8, 0x9e988a, 0, round);
+      // The tangent gaps at the outside of a turning path expose the lawn.
+      // Lay the round corner stone just under the individual paving slabs.
+      solid(s.a[0], 0.715, s.a[1], 3.69, 0.12, 3.69, 0xb7af9e, 0, round);
+    }
     const count = Math.ceil(s.length / 1.1),
       step = s.length / count;
     for (let j = 0; j < count; j++) {
@@ -186,7 +204,7 @@ export async function explore(canvas, api, signal, update, still, low) {
         )
           continue;
         // One verge slot per column. Keep a clear bay at gates, ramps and berths.
-        if (j % 6 !== 3) continue;
+        if (j % 6 !== 3 || walkable([u, w])) continue;
         if ((Math.floor(j / 6) + i) % 3 === 1) add("Beacon", [u, w], 0.76, s.angle);
         else add(l > 0 ? "Willow" : "Plum", [u, w], 0.76, rand() * 6, 0.82 + rand() * 0.22);
       }
@@ -233,37 +251,30 @@ export async function explore(canvas, api, signal, update, still, low) {
     solid(x, 0.71, z, r - 0.24, 0.12, r - 0.24, grass, 0, round);
     for (let j = 0; j < 4; j++) {
       const a = j * 0.87;
-      const u = x + Math.cos(a) * (r - 2),
-        w = z + Math.sin(a) * (r - 2);
+      const u = x + Math.cos(a) * (r - 0.54),
+        w = z + Math.sin(a) * (r - 0.54);
       if (
         x !== 37 &&
         !(x === 137 && w < 86) &&
         project([u, w]).d > 4.8 &&
+        !walkable([u, w]) &&
         ports.every((pt) => dist(pt, [u, w]) > 6)
       )
         add(j % 2 ? "Plum" : "Willow", [u, w], 0.78, a);
     }
   }
   westShore({ add, solid, round, rand });
+  const flowers = lotusPond({ scene, add, still }),
+    food = feeding(scene, still);
   const swim = gardens({ add, solid, round, rand, scene, surf });
   for (const p of pavilions.slice(0, 4)) add("Pavilion", p);
   add("BellHall", [0, 151], 0.78, Math.PI);
-  for (const x of [-4, 4]) add("Beacon", [x, 142], 0.76);
-  for (let i = 0; i < 4; i++) {
-    const a = ports[i],
-      b = landing(i),
-      theta = Math.atan2(b[0] - a[0], b[1] - a[1]);
-    const gap = dist(a, b) - 5.65;
-    add(
-      "Dock",
-      [a[0] + gap * Math.sin(theta), a[1] + gap * Math.cos(theta)],
-      0.68,
-      theta + Math.PI,
-    );
-  }
+  for (const point of bellLights) add("Beacon", point, 0.754);
+  for (const { root, theta } of moorings) add("Dock", root, 0.68, theta + Math.PI);
   add("Pagoda", [37, 152], 0.78, 0, 1.22);
   const labels = [];
-  const fair = festival({ scene, add, solid, round, labels, still });
+  const occlusion = contactShadows(scene);
+  const fair = festival({ scene, add, solid, round, labels, still, contact: occlusion.put });
   const flakes = new T.BufferGeometry();
   const driftSnow = Array.from({ length: 460 }, () => [
     rand() * 17,
@@ -299,7 +310,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     m.receiveShadow = true;
     scene.add(m);
   }
-  const walk = walkers(add, rand, api);
+  const walk = walkers(add, rand, api, occlusion.put);
   const drift = lakeLife(add);
   const oars = [-1, 1].map((sign) => {
     const pivot = new T.Group();
@@ -316,7 +327,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     pivot.add(blade);
     return { pivot, sign };
   });
-  const idle = ports.map((_, i) => add("Skiff", landing(i), 0, i));
+  const idle = moorings.map(({ berth, theta }) => add("Skiff", berth, 0, theta));
   const indoor = [
     [4, 3.52, -103.6],
     [-8, 3.52, -103.6],
@@ -360,6 +371,27 @@ export async function explore(canvas, api, signal, update, still, low) {
     scene.add(h);
     return h;
   });
+  const lightCourse = waterLight(scene, labels, haloMat, still);
+  let race = null;
+  const towers = [stupas[0], stupas[2], stupas[1]];
+  const windows = towers.map(([x, z]) => {
+    const star = new T.Sprite(haloMat.clone());
+    star.position.set(x, 1.03, z + 0.88);
+    star.scale.set(4.2, 4.2, 1);
+    const ring = new T.Mesh(
+      new T.RingGeometry(1.08, 1.16, 56),
+      new T.MeshBasicMaterial({
+        color: 0xffd58e,
+        side: T.DoubleSide,
+        transparent: true,
+        opacity: 0.82,
+      }),
+    );
+    ring.position.set(x, 0.07, z);
+    ring.rotation.x = -Math.PI / 2;
+    scene.add(star, ring);
+    return { star, ring };
+  });
   const byInvite = api.activity?.id === "three-pools";
   let p = api.saved?.p || (byInvite ? ports[3] : [106, -95]),
     yaw = api.saved?.yaw ?? (byInvite ? Math.PI : -Math.PI / 2),
@@ -367,6 +399,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     boat = api.saved?.boat || false;
   let tap,
     drag,
+    arrival = null,
     goal = null,
     route = [],
     last = 0,
@@ -376,8 +409,8 @@ export async function explore(canvas, api, signal, update, still, low) {
     night = false,
     shade = null;
   let sitting = null,
-    fishTime = -20,
     finale = -20,
+    displayViewpoint = null,
     clearing = -20;
   const presses = new Map();
   const keys = new Set(),
@@ -412,12 +445,13 @@ export async function explore(canvas, api, signal, update, still, low) {
     boat = sail;
     p = boat ? landing(i) : ports[i];
     stroke = last;
-    yaw = boat ? [Math.PI, -1, 1, 0][i] : [-1.57, 0, 1.1, Math.PI][i];
+    yaw = boat ? Math.PI - moorings[i].theta : [-1.57, 0, 1.1, Math.PI][i];
     pitch = -0.067;
     audio();
   }
+  const paused = () => api.map || api.bookOpen;
   function board() {
-    if (port < 0 || api.activity || api.workshop || api.map) return;
+    if (race || port < 0 || api.activity || api.workshop || paused()) return;
     stop();
     transfer(port, !boat);
     port = -1;
@@ -425,7 +459,23 @@ export async function explore(canvas, api, signal, update, still, low) {
   Object.assign(api, {
     board,
     stop,
+    endRace() {
+      if (race?.score) pitch = -0.083;
+      race = null;
+      keys.clear();
+      presses.clear();
+    },
     splash: audio,
+    note(index) {
+      if (venue().act !== 0) return;
+      fair.note(index, last);
+      effects.note(index);
+    },
+    turnTo(q, at, focus = 0) {
+      if (boat || !q) return;
+      face(q, Math.atan2(at - 1.61, Math.max(0.5, dist(q, p))));
+      api.focusUntil = focus ? last + focus : 0;
+    },
     rest() {
       if (sitting) {
         stand();
@@ -437,52 +487,62 @@ export async function explore(canvas, api, signal, update, still, low) {
       keys.clear();
       presses.clear();
       sitting = { p, yaw, pitch };
-      p = bench(seat);
+      p = bench(seat, true);
       face(pavilions[seat], -0.045);
     },
     pet() {
       const { cat } = venue();
       if (cat < 0) return;
-      fair.play("cat", last, effects.cue);
+      const q = fair.play("cat", last, effects.cue, cat);
+      api.turnTo(q, 0.27, 3.9);
       return cat;
+    },
+    bindDance(listener) {
+      stageLawn = lawns[venue().stage];
+      keys.clear();
+      presses.clear();
+      api.dance = listener;
+      return () => {
+        if (api.dance === listener) delete api.dance;
+      };
+    },
+    sweep(direction) {
+      const { act, stage } = venue();
+      if (act !== 1 || api.activity || api.workshop || paused() || goal !== null) return false;
+      fair.sweep(direction, last, stage);
+      effects.cue("silk");
+      return true;
     },
     perform(i) {
       if (venue().act !== i) return false;
-      face(venues[i], -0.21);
-      fair.play(["zither", "dance", "crackle", "ink"][i], last, effects.cue);
+      const { stage } = venue();
+      const q = lawns[stage].acts[i];
+      api.turnTo(q, [0.96, 1.07, 0.65, 0.94][i]);
+      fair.play(["zither", "dance", "crackle", "ink"][i], last, effects.cue, stage);
       return true;
     },
     celebrate() {
+      if (still) return;
       finale = last;
-      face([0, 0], 0.48);
+      api.focusUntil = 0;
+      displayViewpoint = displayView(p, cam.aspect);
+      face(displayViewpoint.center, displayViewpoint.tilt);
     },
-    enjoy(i) {
+    enjoy(i, which = 1, point) {
       if (goal !== null) return false;
       api.focusUntil = 0;
       if (
         (i === 7 && !onDeck()) ||
         (i === 8 && dist(p, [0, 151]) > 6.1) ||
         (i === 5 && dist(p, [-146, 77]) > 6) ||
-        (i === 3 && dist(p, [-105, -87]) > 4.4) ||
+        (i === 3 && dist(p, lotusBank) > 4.2) ||
         (i === 0 && dist(p, [83, -95]) > 3.5)
       ) {
         api.guide(i);
         return false;
       }
       if (i === 6 && !atPools()) {
-        stand();
-        try {
-          route = boat
-            ? sailTo(p, [-30, 108])
-            : [
-                ...itinerary(p, false, 6),
-                { p: landing(3), board: true, pier: 3 },
-                ...sailTo(landing(3), [-30, 108]),
-              ];
-          goal = 6;
-        } catch {
-          return false;
-        }
+        api.guide(6, "pools");
         return false;
       }
       if (i === 0) {
@@ -500,8 +560,8 @@ export async function explore(canvas, api, signal, update, still, low) {
         if (i === 9) effects.cue("warble");
       }
       if (i === 3) {
-        api.bloom = last;
-        face([-105, -87], -0.18);
+        flowers.bloom(which, last);
+        if (!point) face(blossoms[1], -0.37);
       }
       if (i === 4) {
         clearing = last;
@@ -509,8 +569,10 @@ export async function explore(canvas, api, signal, update, still, low) {
         api.focusUntil = last + 4;
       }
       if (i === 5) {
-        fishTime = last;
-        face([-146, 78], -0.68);
+        if (!point) face(shoals[1], -0.47);
+        cam.rotation.set(pitch, -yaw, 0, "YXZ");
+        food.scatter(cam, last, point || shoals[which], which);
+        effects.cue("feed");
       }
       if (i === 6) {
         api.lit = true;
@@ -521,12 +583,14 @@ export async function explore(canvas, api, signal, update, still, low) {
         face(watch[8], 0.13);
         fair.play("bell", last, effects.cue);
       }
-      if (i !== 8 && i !== 9) effects.cue("seal");
+      if (i !== 8 && i !== 9 && i !== 5) effects.cue("seal");
       return true;
     },
     press(code) {
       stop();
-      presses.set(code, { remaining: 0.106, held: true });
+      // A tap gives one full paddle stroke. Holding still works for a long leg.
+      const paddle = race && (code === "KeyW" || code === "KeyS");
+      presses.set(code, { remaining: paddle ? 0.42 : 0.106, held: true });
     },
     release(code, cancel = false) {
       const down = presses.get(code);
@@ -534,29 +598,16 @@ export async function explore(canvas, api, signal, update, still, low) {
       if (cancel) presses.delete(code);
       else down.held = false;
     },
-    guide(index) {
+    guide(index, via) {
       stand();
       stop();
       keys.clear();
       presses.clear();
       try {
-        route = itinerary(p, boat, index);
-        const approaches = {
-          3: [[-105, -84.84]],
-          5: [
-            [-142, 90],
-            [-146, 87],
-            [-145.17, 80.44],
-          ],
-          7: [
-            [37, 135],
-            [37, 143.29],
-          ],
-          8: [[0, 146.6]],
-          9: [[130, 75.17]],
-        };
-        for (const q of approaches[index] || []) route.push({ p: q });
+        arrival = guidedPath(p, boat, index, via);
+        route = arrival.steps;
         if (!route.length) return false;
+        race = null;
         goal = index;
         return true;
       } catch {
@@ -566,8 +617,14 @@ export async function explore(canvas, api, signal, update, still, low) {
   });
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal });
   on(window, "keydown", (e) => {
-    if (api.activity || api.map || api.workshop || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (api.activity || paused() || api.workshop || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target?.matches("input,textarea,select,[contenteditable]")) return;
+    if (api.dance && e.code.startsWith("Arrow")) {
+      e.preventDefault();
+      if (!e.repeat) api.dance.key(e.code.slice(5));
+      return;
+    }
+    if (api.dance) return;
     if (e.code === "Space" && !e.repeat) {
       if (e.target?.matches("button")) return;
       e.preventDefault();
@@ -604,23 +661,41 @@ export async function explore(canvas, api, signal, update, still, low) {
     drag = null;
     sound.pause();
   });
+  function trace(e, kind) {
+    const rect = canvas.getBoundingClientRect();
+    api.dance.trace(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+      kind,
+      Math.min(rect.width, rect.height),
+    );
+  }
   on(canvas, "pointerdown", (e) => {
-    if (api.activity || api.workshop || api.map) return;
+    if (api.activity || api.workshop || paused()) return;
     canvas.setPointerCapture(e.pointerId);
     tap = [e.clientX, e.clientY];
     drag = tap;
     stop();
+    if (api.dance) trace(e, "start");
   });
   on(canvas, "pointermove", (e) => {
     if (!drag) return;
+    if (api.dance) {
+      trace(e, "move");
+      return;
+    }
     if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) > 7) tap = null;
     yaw += (drag[0] - e.clientX) * 0.005;
     pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -1.14, 1.27);
     drag = [e.clientX, e.clientY];
   });
   on(canvas, "pointerup", (e) => {
-    if (!tap || !drag || api.activity || api.workshop || api.map || sitting || boat) return;
+    if (race || !tap || !drag || api.activity || api.workshop || paused() || sitting) return;
     tap = null;
+    if (api.dance) {
+      trace(e, "end");
+      return;
+    }
     const bounds = canvas.getBoundingClientRect();
     const ray = new T.Raycaster();
     ray.setFromCamera(
@@ -631,12 +706,39 @@ export async function explore(canvas, api, signal, update, still, low) {
       cam,
     );
     const hit = (x, y, z, r) => ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, y, z), r));
+    if (boat) {
+      if (atPools()) {
+        const index = towers.findIndex(([x, z]) => hit(x, 1.27, z, 1.36));
+        if (index >= 0) api.touchScene?.(6, index);
+      }
+      return;
+    }
+    if (goal === null && fair.pickCat(p, ray.ray)) {
+      api.touchCat?.();
+      return;
+    }
+    if (goal === null && venue().act === 0) {
+      const index = fair.pickString(p, ray.ray);
+      if (index >= 0) {
+        if (api.challenge === "score") api.answerNote?.(index);
+        else api.note(index);
+        return;
+      }
+    }
     if (dist(p, [0, 151]) < 6.1 && (hit(0, 3, 151, 1.42) || hit(1.83, 2.27, 149.98, 0.64)))
       api.touchScene?.(8);
-    if (dist(p, [-105, -87]) < 4.4 && hit(-105, 1.66, -87, 0.78)) api.touchScene?.(3);
-    if (dist(p, [-146, 77]) < 6 && hit(-146, 0, 77, 2.3)) api.touchScene?.(5);
+    if (dist(p, lotusBank) < 4.2) {
+      const index = blossoms.findIndex(([x, z]) => hit(x, 0.51, z, 0.68));
+      if (index >= 0) api.touchScene?.(3, index, blossoms[index]);
+    }
+    if (dist(p, shoals[1]) < 6.2) {
+      const q = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
+      if (q && q.x > -149.32 && q.x < -142.68 && q.z > 74.28 && q.z < 78.91)
+        api.touchScene?.(5, q.x < -147 ? 0 : q.x < -145 ? 1 : 2, [q.x, q.z]);
+    }
   });
   on(canvas, "lostpointercapture", () => (drag = tap = null));
+  let lastLight, realShade;
   function illuminate() {
     const date = new Date(Date.now()+(api.clockOffset||0)), solar = westLakeSolarTimes(date);
     const {sunrise,sunset}=solar;
@@ -650,6 +752,23 @@ export async function explore(canvas, api, signal, update, still, low) {
     const old = (idx + 3) % 4;
     const mix = (f) => T.MathUtils.lerp(f(old), f(idx), blend);
     const color = (f) => new T.Color(f(old)).lerp(new T.Color(f(idx)), blend);
+
+    // A standalone photo override uses the same materials, without changing
+    // Hangzhou's clock. When hosted, defer to the atlas replay control.
+    lastLight = api.activity ? null : api.light;
+    const realPhase = westLakePhase(date);
+    if (realShade !== realPhase) api.phaseChanged?.(realPhase);
+    realShade = realPhase;
+    if (lastLight == null || "replayPhase" in api) applyDaylight(idx, a, mix, color);
+    else
+      applyDaylight(
+        lastLight,
+        [0.08, 0.5, 0.92, 0.92][lastLight] * Math.PI,
+        (f) => f(lastLight),
+        (f) => new T.Color(f(lastLight)),
+      );
+  }
+  function applyDaylight(idx, a, mix, color) {
     const col = PALETTES[idx].slice(0, 4).map((_, j) => color((k) => PALETTES[k][j]));
     const afterDark = mix((k) => +(k === 3));
     night = idx === 3;
@@ -682,7 +801,6 @@ export async function explore(canvas, api, signal, update, still, low) {
     skyU.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
     waterU.sunDir.value.copy(skyU.sunDir.value);
     sun.shadow.needsUpdate = true;
-    if (shade !== idx) api.phaseChanged?.(idx);
     shade = idx;
     beacons.sort(
       (a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position),
@@ -697,7 +815,16 @@ export async function explore(canvas, api, signal, update, still, low) {
     });
     const evening = mix((k) => [0.34, 0.05, 0.57, 1][k]);
     indoor.forEach((l) => (l.intensity = 10 + evening * 32));
-    const sites = [...pavilions, ...venues, [-146, 79], [37, 139], [37, 144], [-52, -104]];
+    const sites = [
+      ...pavilions,
+      ...lawns[0].acts,
+      ...lawns[1].acts,
+      [-111.25, -71.55],
+      [-146, 79],
+      [37, 139],
+      [37, 144],
+      [-52, -104],
+    ];
     const nearest = sites.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
     nearby.position.set(
       nearest[0],
@@ -719,6 +846,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   let contextLost = false;
   function renderScene() {
     dome.position.copy(cam.position);
+    foliage.update(cam);
     cull(cam);
     render.render(scene, cam);
   }
@@ -759,24 +887,16 @@ export async function explore(canvas, api, signal, update, still, low) {
       }
     }
     if (!route.length) {
-      const target = { 5: [-146, 77], 7: [0, 0], 9: venues[0] }[goal] || watch[goal];
-      face(
-        target,
-        {
-          3: -0.19,
-          4: 0.22,
-          5: -0.64,
-          6: -0.067,
-          7: 0.126,
-          8: 0.14,
-          9: -0.22,
-          10: -0.29,
-          11: 0.03,
-        }[goal] ?? 0.017,
-      );
+      face(arrival.aim, arrival.tilt);
+      if (arrival.race) race = newRun();
       stop();
     }
   }
+  let stageLawn,
+    stageAmount = 0;
+  const stagePoint = new T.Vector3(),
+    stageAngle = new T.Euler(0, 0, 0, "YXZ"),
+    stageRotation = new T.Quaternion();
   function animate(ms) {
     if (document.hidden || contextLost) return;
     if (api.mute && !sound.paused) sound.pause();
@@ -785,8 +905,8 @@ export async function explore(canvas, api, signal, update, still, low) {
       dt = T.MathUtils.clamp(t - last, 0, 0.105);
     // Avoid paying the full rendering cost behind a map or on an idle phone.
     const resting = !keys.size && !presses.size && !drag && goal === null;
-    const period = api.map ? 0.064 : compact || resting ? 0.03 : 0.015;
-    if (dt < period && !api.shown) return;
+    const period = paused() ? 0.24 : compact || resting ? 0.03 : 0.015;
+    if (t - last < period && !api.shown) return;
     last = t;
     const W = canvas.clientWidth,
       H = canvas.clientHeight;
@@ -800,12 +920,15 @@ export async function explore(canvas, api, signal, update, still, low) {
       cam.updateProjectionMatrix();
     }
     const journal = api.activity,
-      locked = !!(journal || api.workshop || api.map);
+      locked = !!(journal || api.workshop || paused());
     if (locked) {
       keys.clear();
       presses.clear();
       drag = null;
-      if (!api.map) stop();
+      if (!paused()) {
+        stop();
+        race = null;
+      }
     }
     // Pointer taps can begin and end between frames. Consume the short
     // movement over the next few frames, with no timer or stale held key.
@@ -836,13 +959,27 @@ export async function explore(canvas, api, signal, update, still, low) {
       }
     }
     const dx = dist(prev, p);
+    if (race && !race.score && !locked && dx > 0) {
+      const before = race.lit;
+      race = row(race, p);
+      if (race.lit !== before) {
+        presses.clear();
+        keys.clear();
+        effects.cue("seal");
+        if (race.score) {
+          api.finishRace?.(race.score);
+          if (!still) api.celebrate();
+        }
+      }
+    }
+    lightCourse(t, journal || api.workshop ? null : race, p);
     advance += dx;
     if (!locked && !boat && dx > 0 && dx < 2) {
       effects.step(dx, t, woodenPath(p));
     }
     if (
       !night &&
-      !api.map &&
+      !paused() &&
       ((journal?.id === "west" && journal.stop === 4) || (!locked && dist(p, [126, 74]) < 20))
     ) {
       effects.bird(t);
@@ -853,12 +990,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     }
     const stillTime = still ? 0 : t;
     if (!journal && !api.workshop) {
-      const walkY =
-        westWalk(p) || dist(p, [37, 152]) < 17
-          ? height(p)
-          : onIsland(p) || project(p).d > 4
-            ? 0.78
-            : height(p);
+      const walkY = height(p);
       const bob = dx && !still && !boat ? 0.016 * Math.sin(advance * 7) : 0;
       const seat = boat ? (cam.aspect < 0.85 ? 0.94 : 0.56) : 0;
       cam.position.set(
@@ -867,6 +999,16 @@ export async function explore(canvas, api, signal, update, still, low) {
         p[1] + Math.cos(yaw) * seat,
       );
       cam.rotation.set(pitch, -yaw, 0, "YXZ");
+      const dancing = !!api.dance && !!stageLawn && !locked;
+      stageAmount = still
+        ? +dancing
+        : T.MathUtils.clamp(stageAmount + ((dancing ? 1 : -1) * dt) / 0.44, 0, 1);
+      if (stageAmount > 0) {
+        const { x, z, yaw, tilt } = stageView(stageLawn, cam.aspect);
+        const eased = T.MathUtils.smoothstep(stageAmount, 0, 1);
+        cam.position.lerp(stagePoint.set(x, 2.38, z), eased);
+        cam.quaternion.slerp(stageRotation.setFromEuler(stageAngle.set(tilt, yaw, 0)), eased);
+      }
     }
     skiff.visible = boat && !journal && !api.workshop;
     if (skiff.visible) {
@@ -882,6 +1024,19 @@ export async function explore(canvas, api, signal, update, still, low) {
       }
       prevStroke = count;
     }
+    api.walkFov =
+      goal === null
+        ? walkField(
+            cam.aspect,
+            p,
+            api.dance
+              ? "dance"
+              : (api.challenge ??
+                  (cam.aspect < 0.86 && lawns.some((lawn) => dist(p, lawn.mark(1, 0, 5.8)) < 2.25)
+                    ? "audience"
+                    : null)),
+          )
+        : 65;
     const loaded = frame(t, dt);
     const key = journal?.dragon ? "dragon" : (journal?.id ?? api.workshop?.id ?? "walk");
     const shifted = key !== viewKey;
@@ -891,6 +1046,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       shifted ||
       t - dayCheck > (dx > 0 ? 0.36 : 1.38) ||
       shade === null ||
+      lastLight !== (api.activity ? null : api.light) ||
       Math.hypot(cam.position.x - sun.target.position.x, cam.position.z - sun.target.position.z) >
         10
     ) {
@@ -902,8 +1058,11 @@ export async function explore(canvas, api, signal, update, still, low) {
       pivot.rotation.z = sign * (-0.24 + 0.32 * Math.cos(a));
       pivot.rotation.y = sign * 0.51 * Math.sin(a);
     }
+    // These are boarding markers. While rowing, leave the arrival berths
+    // empty for our skiff instead of making another boat pop out at 8 m.
     idle.forEach((b, i) => {
-      b.visible = !skiff.visible && b.position.distanceTo(cam.position) < 65;
+      b.visible =
+        !boat && !skiff.visible && !api.dragonPosition && b.position.distanceTo(cam.position) < 65;
       b.position.y = 0.04 * Math.sin(stillTime + i);
     });
     const u = water.material.uniforms;
@@ -914,6 +1073,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       -skiff.rotation.y,
       skiff.visible && !still ? Math.max(0, 1 - (t - stroke) * 0.43) : 0,
     );
+    occlusion.begin();
     const local = walk(cam, p, dt, t, still, !boat && !locked);
     animateMarket(cam, stillTime, night, still);
     const snowAge = t - (api.snow ?? -10);
@@ -930,19 +1090,23 @@ export async function explore(canvas, api, signal, update, still, low) {
       );
       crystals.needsUpdate = true;
     }
-    fair.frame(t, p, effects.cue);
-    swim(
-      cam,
-      stillTime,
-      Math.min(1, (t - fishTime) * 0.72) * Math.max(0, 1 - (t - fishTime) * 0.135),
-    );
+    windows.forEach(({ star, ring }, i) => {
+      star.visible = !!api.litTowers?.includes(i) && !journal;
+      ring.visible = api.challenge === "pools" && !star.visible && !locked;
+      if (star.visible) star.scale.setScalar(4.72 + 0.38 * Math.sin(stillTime + i));
+    });
+    fair.frame(t, p, api.versePieces);
+    occlusion.end();
+    effects.concert(locked || boat ? 0 : fair.focus(p).volume);
+    flowers.frame(cam, t, api.challenge === "lotus" && !locked, api.pieces);
+    swim(cam, stillTime, food.frame(t, api.challenge === "feed" && !locked, api.pieces));
     mist(
       journal || (dist(p, locations[4]) < 13 ? { id: "twin-peaks", fog: t - clearing > 6 } : null),
       stillTime,
       dt,
       still,
     );
-    drift(stillTime, night, p, cam);
+    drift(stillTime, night, skiff.visible ? skiff.position : null, api.dragonPosition, cam, dt);
     if (t - shadowCheck > (compact ? 0.26 : 0.132)) {
       sun.shadow.needsUpdate = true;
       shadowCheck = t;
@@ -959,11 +1123,13 @@ export async function explore(canvas, api, signal, update, still, low) {
               ? 7
               : dist(p, [0, 151]) < 9
                 ? 8
-                : dist(p, [-146, 77]) < 10
-                  ? 5
-                  : dist(p, [137, 81]) < 14
-                    ? 9
-                    : locations.findIndex((pt, i) => i !== 6 && dist(p, pt) < 10);
+                : dist(p, lotusBank) < 6.35
+                  ? 3
+                  : dist(p, [-146, 77]) < 10
+                    ? 5
+                    : dist(p, [137, 81]) < 14
+                      ? 9
+                      : locations.findIndex((pt, i) => i !== 6 && dist(p, pt) < 10);
       const west = boat
         ? -1
         : westStops.findIndex((s) => dist(p, s.p) < (s.name === "茅家埠茶径" ? 11 : 7));
@@ -973,6 +1139,8 @@ export async function explore(canvas, api, signal, update, still, low) {
         local,
         port,
         boat,
+        hasClock: "replayPhase" in api,
+        race,
         close,
         goal,
         shade,
@@ -988,7 +1156,15 @@ export async function explore(canvas, api, signal, update, still, low) {
       api.saved = sitting ? { ...sitting, boat } : { p, yaw, pitch, boat };
       tick = t;
     }
-    skyShow(t, !still && night, !still && t - finale < 10, () => effects.cue("boom"));
+    skyShow(
+      t,
+      !still && night,
+      !still && t - finale < 10 ? displayViewpoint : null,
+      () => effects.cue("boom"),
+      api.display,
+      cam.position,
+      t - finale,
+    );
     renderScene();
     if (journal && loaded) api.shown?.(loaded);
     sun.shadow.autoUpdate = false;
@@ -1005,17 +1181,24 @@ export async function explore(canvas, api, signal, update, still, low) {
   signal.addEventListener("abort", () => {
     render.setAnimationLoop(null);
     sound.pause();
+    api.stageMusic?.(false);
     sound.removeAttribute("src");
     sound.load();
     keys.clear();
     presses.clear();
     for (const prop of [
+      "bindDance",
+      "sweep",
+      "dance",
       "rest",
+      "turnTo",
       "pet",
       "perform",
       "celebrate",
       "enjoy",
+      "note",
       "board",
+      "endRace",
       "guide",
       "stop",
       "greet",
@@ -1032,6 +1215,7 @@ export async function explore(canvas, api, signal, update, still, low) {
         if (o.geometry) resources.add(o.geometry);
         if (o.isInstancedMesh) resources.add(o);
         if (o.material) resources.add(o.material);
+        if (o.name === "Leaf sprays") resources.add(o.material.map);
       });
     for (const o of resources) o.dispose();
     water.getRenderTarget?.().dispose();

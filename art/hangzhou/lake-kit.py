@@ -219,7 +219,7 @@ with group('Dock'):
     for i in range(20):
         box(pick(['Wood/805339', 'Wood/956c49', 'Wood/744833']), 0, i * .23, 0, 3.2, .22, .14)
     for s in [-1, 1]:
-        for i in range(3):
+        for i in (1,2):
             beam(dark, (1.48 * s, 2.08 * i, -1), (1.48 * s, 2.08 * i, .67), .094)
             for j in range(4):
                 torus('b69d6f', 1.48 * s, 2.08 * i, .46 + j * .042, .099, .026, 10)
@@ -250,87 +250,172 @@ with group('Skiff'):
         box(mahogany, 0, s * 2.397, .61, .79, .123, .64)
 for n, cloth, trim in [('Tea', 'Cloth/689c8d', 'fff1c5'), ('Scholar', 'Cloth/394964', 'c5cdc9'), ('Lantern', 'Cloth/ab3430', 'f6ce85'),
                        ('Grandma', 'Cloth/624863', 'ccb8ac'), ('Child', 'Cloth/e07828', 'fff0bc'),
-                       ('Dancer', 'Cloth/b93855', 'ffcd9a'), ('Grandpa', 'Cloth/434a55', 'a6bba7')]:
+                       ('Dancer', 'Cloth/cd4755', 'ffe2ac'), ('ZhengPlayer', 'Cloth/237774', 'ffd392'), ('Grandpa', 'Cloth/434a55', 'a6bba7')]:
     with group(n):
         skin = 'f1b68c'
         hair = 'a29e94' if n in ('Grandma','Grandpa') else '271d20'
-        if n=='Grandpa':
-            profile('Cloth/3d4147',0,.014,1.604,[(0,.147),(.104,.146),(.167,.092),(.185,.042)],24)
-            taper(hair,[(-.062,-.119,1.46),(0,-.134,1.477),(.062,-.119,1.46)],.009)
-            for s in [-1,1]:
-                with at(.049*s,-.125,1.526):
-                    taper(gold,[(.041*cos(j*pi/12),0,.038*sin(j*pi/12)) for j in range(25)],.0035)
-        if n=='Child':
-            for s in [-1,1]:
-                orb(hair,.122*s,0,1.669,.073)
-                torus(red,.119*s,0,1.636,.063,.013)
-                orb('f09680',.071*s,-.101,1.5,.023,.012,.016)
-        if n in ('Grandma','Child'):
-            torus('Cloth/b62924',0,0,1.369,.137,.034)
-            box('Cloth/b62924',.062,-.13,1.212,.091,.054,.342,a=.16)
-        profile(cloth, 0, 0, 0, [(.26, .28, .21), (.66, .207, .16), (.99, .14, .105), (1.18, .167, .11), (1.34, .197, .108), (1.386, .1, .085)], 32, wrinkle=.044)
-        profile(trim, 0, 0, .275, [(0, .282, .218), (.028, .28, .215)], 32)
-        profile(dark, 0, 0, .96, [(0, .16, .127), (.082, .151, .121)])
-        for s in [-1, 1]:
-            beam(trim, (s * .089, -.068, 1.38), (-s * .105, -.092, 1.07), .025)
-            with group(n + 'Leg' + ('L' if s < 0 else 'R'), (s * .087, 0, .7), n):
-                beam(dark, (s * .087, 0, .686), (s * .087, 0, .386), .072)
-            with group(n + 'Knee' + ('L' if s < 0 else 'R'), (s * .087, 0, .386), n + 'Leg' + ('L' if s < 0 else 'R')):
-                beam(dark, (s * .087, 0, .401), (s * .087, 0, .08), .069, .053)
-                orb(ink, s * .089, -.051, .069, .079, .14, .058)
-                orb(trim, s * .089, -.057, .025, .081, .144, .019)
-            with group(n + 'Arm' + ('L' if s < 0 else 'R'), (s * .179, 0, 1.32), n):
-                profile(cloth, s * .197, 0, .795, [(0, .095), (.2, .096), (.485, .074), (.55, .039)])
-                torus(trim, s * .197, 0, .82, .092, .012)
-                orb(skin, s * .197, -.014, .755, .045, .053, .071)
-                if s == 1 and n == 'Lantern':
-                    beam(gold, (.179, -.05, .757), (.338, -.06, .757), .009)
-                    lantern(.321, -.052, .49, .135)
-                if s == -1 and n == 'Scholar':
-                    beam('Paper/f8ecd2', (-.224, -.09, .59), (-.224, -.09, .932), .037)
-                    torus(red, -.224, -.09, .74, .039, .008, 12)
-                if s == 1 and n == 'Tea':
-                    beam(dark, (.189, -.018, .761), (.276, -.135, .761), .012)
-                    profile('Cloth/a76a36', .261, -.136, .55, [(0, .068), (.126, .098), (.166, .09)], 16)
-                    torus(gold, .261, -.136, .71, .095, .012)
-                for j in range(3):
-                    torus(trim, s * .197, 0, .87 + .012 * j, .095, .003, 14)
-        # Embroidered hem, frog closures, purse and hair accessories.
-        for i in range(36):
-            a = i * tau / 36
-            with at(.282 * cos(a), .215 * sin(a), .331, a):
-                mesh('Cloth/' + trim, [(0, -.014, 0), (.001, 0, .021), (0, .014, 0), (.001, 0, -.021)], [(0, 1, 2, 3)])
-        for j in range(4):
-            orb(gold, .03 + j * .019, -.116, 1.083 + j * .045, .008, n=6, bands=4)
-        torus(gold, 0, 0, 1.01, .145, .009)
-        for j in [-1, 1]:
-            beam(trim, (j * .073, -.117, .98), (j * .145, -.169, .618), .011)
-        orb(jade, .082, -.147, .885, .043, .024, .054)
-        if n == 'Scholar':
-            profile('Cloth/273139', 0, .013, 1.624, [(0, .134, .144), (.052, .146, .151), (.115, .113, .106), (.166, .104, .1)], 20)
-            torus('Cloth/425760', 0, .012, 1.685, .138, .01)
-            orb(jade, 0, -.138, 1.676, .02)
+        seated = n == 'ZhengPlayer'
+        if seated:
+            # Shoes under the knees, a folded silk lap and its support stool.
+            # A low rosewood bench. The seat projects beyond the sleeves,
+            # so the cushion and the seated silhouette survive a front view.
+            box('Wood/853721',0,.022,.423,1.04,.456,.059)
+            box(gold,0,.022,.435,1.048,.465,.009)
+            box('Wood/793323',0,.022,.356,.936,.374,.084)
+            box('Wood/482117',0,.022,.318,.97,.407,.017)
+            profile('Cloth/c35239',0,.022,.449,[(0,.482,.206),(.04,.472,.203),(.056,.451,.177)],32)
+            for s in (-1,1):
+                for k in (-1,1):
+                    beam('Wood/7f3824',(s*.465,.022+k*.19,0),(s*.425,.022+k*.15,.397),.035)
+                    orb(gold,s*.461,.022+k*.19,.033,.039,.039,.011)
+                    with at(s*.47,.022+k*.149,.42):
+                        beam(mahogany,(0,0,0),(0,0,.229),.021)
+                        orb(gold,0,0,.234,.028)
+                beam(mahogany,(s*.449,-.15,.121),(s*.449,.194,.121),.02)
+                beam(mahogany,(-.443,.022+s*.163,.211),(.443,.022+s*.163,.211),.019)
+                beam('Wood/83321d',(s*.47,-.145,.63),(s*.47,.19,.63),.022)
+                orb(ink,s*.099,-.345,.059,.077,.143,.049)
+                orb(trim,s*.099,-.36,.023,.077,.144,.019)
+                beam(dark,(s*.098,-.292,.09),(s*.098,-.329,.475),.06)
+            profile(cloth,0,0,0,[(.091,.224,.167,-.313),(.243,.192,.12,-.32),(.428,.216,.125,-.331),(.469,.214,.313,-.155),(.547,.209,.304,-.155),(.61,.167,.185,-.049),(.692,.147,.114)],36,wrinkle=.055)
+            profile(trim,0,-.313,.091,[(0,.232,.181),(.022,.227,.174)],36,wrinkle=.055)
+            for j in range(-3,4):
+                x=j*.045
+                taper('Cloth/439b94',[(x,-.456,.138),(x*.87,-.438,.31),(x*.87,-.449,.46),(x*.78,-.4,.54),(x*.61,-.158,.594)],.005)
+        elif n=='Dancer':
+            # One fluted skirt with continuous panels. Embroidery follows the
+            # folds; no second skirt cutting through it around the waist.
+            folds=[(.128,.355,.289),(.146,.347,.283),(.179,.335,.269),
+                   (.193,.33,.266),(.212,.325,.261),(.247,.314,.253),
+                   (.453,.256,.208),(.71,.194,.159),(.889,.167,.13),(.968,.152,.119)]
+            cloth_bands=['ffe1a2','ae3443','e9ae60','ffdfab','cd5151',
+                         'ef8c82','e36169','ca4054','982735']
+            def seam(j,t,offset=0):
+                height,w,d=folds[j]
+                k=1+(.11-j*.0085)*sin(t*12+j*.067)
+                return ((w*k+offset)*cos(t),(d*k+offset)*sin(t),height+(.014-j*.0013)*sin(4*t))
+            for j,dye in enumerate(cloth_bands):
+                ring=[seam(r,i*tau/72) for r in (j,j+1) for i in range(72)]
+                mesh('Cloth/'+dye,ring,[(i,(i+1)%72,72+(i+1)%72,72+i) for i in range(72)],True)
+            for i in range(12):
+                a=tau*(i+.17)/12
+                x,y,z=seam(5,a,.004)
+                with at(x,y,z+.011,a):
+                    for j in range(5):
+                        orb('Cloth/ffdfaa',0,.011*cos(tau*j/5),.011*sin(tau*j/5),.006,.008,.008,n=5,bands=3)
         else:
-            for j in [-1, 1]:
-                for k in range(5):
-                    orb('Cloth/' + ('ef8f86' if n == 'Tea' else 'ffda91'), .109 * j + .017 * cos(k * tau / 5), -.037, 1.645 + .017 * sin(k * tau / 5), .013, n=7, bands=4)
-                orb(gold, j * .119, -.009, 1.487, .011)
-        beam(skin, (0, 0, 1.33), (0, 0, 1.5), .064)
-        profile(skin, 0, 0, 1.38, [(.031, .045, .073, -.028), (.08, .098, .108, -.014), (.145, .115, .119), (.216, .111, .108), (.27, .076, .066)], 24)
-        orb(hair, 0, .026, 1.598, .13, .129, .116, 22)
-        orb(hair, 0, .112, 1.527, .11, .066, .127)
-        orb(hair, 0, .084, 1.712, .072, .081, .071)
-        beam(gold, (-.137, .084, 1.704), (.132, .084, 1.685), .01)
-        orb(trim, .124, .084, 1.688, .022)
-        for s in [-1, 1]:
-            orb(skin, s * .11, .002, 1.518, .022, .018, .034)
-            orb(hair, s * .046, -.111, 1.529, .017, .006, .009)
-            beam(hair, (s * .027, -.113, 1.551), (s * .072, -.099, 1.56), .004)
-            orb(hair, s * .096, -.041, 1.58, .025, .057, .067)
-        orb(skin, 0, -.118, 1.503, .017, .021, .026)
-        taper('af413e', [(-.029, -.12, 1.478), (-.016, -.124, 1.474), (0, -.125, 1.472), (.016, -.124, 1.474), (.029, -.12, 1.478)], .0045, 6)
-        for s in [-1, 1]:
-            orb('fff5d2', s * .045, -.117, 1.532, .003, n=6, bands=3)
+            profile(cloth,0,0,0,[(.26,.28,.21),(.66,.207,.16),(.895,.163,.128),(.99,.14,.105)],32,wrinkle=.044)
+            profile(trim,0,0,.275,[(0,.282,.218),(.028,.28,.215)],32,wrinkle=.044)
+            for i in range(24):
+                a = i * tau / 24
+                k=1+.044*sin(8*a)
+                with at(.277 * k*cos(a), .211 * k*sin(a), .331, a):
+                    mesh('Cloth/' + trim, [(0, -.014, 0), (.001, 0, .021), (0, .014, 0), (.001, 0, -.021)], [(0, 1, 2, 3)])
+        if not seated:
+            for s in [-1,1]:
+                with group(n + 'Leg' + ('L' if s < 0 else 'R'), (s * .087, 0, .7), n):
+                    beam(dark, (s * .087, 0, .686), (s * .087, 0, .386), .072)
+                with group(n + 'Knee' + ('L' if s < 0 else 'R'), (s * .087, 0, .386), n + 'Leg' + ('L' if s < 0 else 'R')):
+                    beam(dark, (s * .087, 0, .401), (s * .087, 0, .08), .069, .053)
+                    orb(ink, s * .089, -.051, .069, .079, .14, .058)
+                    orb(trim, s * .089, -.057, .025, .081, .144, .019)
+
+        with at(0,0,-.312 if seated else 0), group(n+'Torso',(0,0,.94),n):
+            profile(cloth,0,0,0,[(.904,.163,.122),(.99,.14,.105),(1.18,.167,.11),(1.34,.197,.108),(1.386,.1,.085)],32,wrinkle=.044)
+            profile(dark,0,0,.95,[(0,.166,.131),(.082,.151,.121)])
+            # Wrap the crossing lapels over the curved torso. Only the
+            # outer panel continues below the join. The sash follows the waist.
+            profile('Cloth/'+trim,0,0,.958,[(0,.167,.134),(.009,.167,.134)])
+            profile(gold,0,0,1.012,[(0,.158,.126),(.009,.158,.126)])
+            for side in (-1,1):
+                bands=[(.091,-.058,1.376),(.073,-.094,1.351),(.038,-.114,1.294),(0,-.118,1.242)]
+                if side==-1:
+                    bands += [(-.049,-.114,1.164),(-.094,-.093,1.097),(-.132,-.058,1.061)]
+                def border(off):
+                    return [(side*x+off,y+off*x*4.0*side-(.005 if side<0 else 0),h) for x,y,h in bands]
+                edges=[border(-.018),border(.018)]
+                for j in range(len(bands)-1):
+                    mesh('Cloth/'+trim,[edges[0][j],edges[0][j+1],edges[1][j+1],edges[1][j]],[(0,1,2,3)],True)
+                for edge in edges: taper(gold,edge,.0035,sides=6)
+            for j in range(3):
+                orb(gold,.047+j*.028,-.116+j*.011,1.156-j*.039,.007,n=7,bands=5)
+            if not seated:
+                orb(jade,.082,-.147,.885,.043,.024,.054)
+                for j in (-1,1): beam(trim,(j*.073,-.117,.98),(j*.145,-.169,.618),.011)
+            for s in [-1,1]:
+                side='L' if s<0 else 'R'
+                x=s*.184
+                with group(n+'Arm'+side,(x,0,1.32),n+'Torso'):
+                    profile(cloth,x,0,1.021,[(0,.066),(.037,.081),(.228,.079),(.313,.075),(.36,.047),(.369,.019)],20)
+                    orb(cloth,x,0,1.04,.075,.075,.072)
+                with group(n+'Elbow'+side,(x,0,1.04),n+'Arm'+side):
+                    endradius=.104 if n=='Dancer' else .074 if seated else .082
+                    profile(cloth,x,0,.79,[(0,endradius),(.11,endradius*.97),(.245,.076),(.286,.056)],20,wrinkle=.059)
+                    if seated or n=='Dancer':
+                        # Silk cuff with a row of blossom-shaped gold studs.
+                        for j in range(12):
+                            a=j*tau/12
+                            radius=endradius*(1+.059*sin(8*a))
+                            orb(gold,x+radius*cos(a),radius*sin(a),.819,.004,n=5,bands=3)
+                    for h,r in [(.8,.008),(.828,.003),(.839,.003)]:
+                        torus(trim,x,0,h,endradius,r,18)
+                with group(n+'Hand'+side,(x,0,.795),n+'Elbow'+side):
+                    orb(skin,x,0,.751,.042,.043,.063)
+                    orb(skin,x-.034*s,-.016,.755,.017,.023,.036)
+                    for j in range(4):
+                        orb(skin,x+s*(.011+.008*sin(j*pi/3)),(j-1.5)*.016,.719,.022,.011,.026,n=8,bands=5)
+                if (s==1 and n in ('Tea','Lantern')) or (s==-1 and n=='Scholar'):
+                    with group(n+'Prop',(x,0,.749),n+'Hand'+side):
+                        if s == 1 and n == 'Lantern':
+                            beam(gold, (.179, -.05, .757), (.338, -.06, .757), .009)
+                            lantern(.321, -.052, .49, .135)
+                        if s == -1 and n == 'Scholar':
+                            beam('Paper/f8ecd2', (-.224, -.09, .59), (-.224, -.09, .932), .037)
+                            torus(red, -.224, -.09, .74, .039, .008, 12)
+                        if s == 1 and n == 'Tea':
+                            beam(dark, (.189, -.018, .761), (.276, -.135, .761), .012)
+                            profile('Cloth/a76a36', .261, -.136, .55, [(0, .068), (.126, .098), (.166, .09)], 16)
+                            torus(gold, .261, -.136, .71, .095, .012)
+            with group(n+'Head',(0,0,1.394),n+'Torso'):
+                if n=='Grandpa':
+                    profile('Cloth/3d4147',0,.014,1.604,[(0,.147),(.104,.146),(.167,.092),(.185,.042)],24)
+                    taper(hair,[(-.062,-.119,1.46),(0,-.134,1.477),(.062,-.119,1.46)],.009)
+                    for s in [-1,1]:
+                        with at(.049*s,-.125,1.526):
+                            taper(gold,[(.041*cos(j*pi/12),0,.038*sin(j*pi/12)) for j in range(25)],.0035)
+                if n=='Child':
+                    for s in [-1,1]:
+                        orb(hair,.122*s,0,1.669,.073)
+                        torus(red,.119*s,0,1.636,.063,.013)
+                        orb('f09680',.071*s,-.101,1.5,.023,.012,.016)
+                if n in ('Grandma','Child'):
+                    torus('Cloth/b62924',0,0,1.369,.137,.034)
+                    box('Cloth/b62924',.062,-.13,1.212,.091,.054,.342,a=.16)
+                if n == 'Scholar':
+                    profile('Cloth/273139', 0, .013, 1.624, [(0, .134, .144), (.052, .146, .151), (.115, .113, .106), (.166, .104, .1)], 20)
+                    torus('Cloth/425760', 0, .012, 1.685, .138, .01)
+                    orb(jade, 0, -.138, 1.676, .02)
+                else:
+                    for j in [-1, 1]:
+                        for k in range(5):
+                            orb('Cloth/' + ('ef8f86' if n == 'Tea' else 'ffda91'), .109 * j + .017 * cos(k * tau / 5), -.037, 1.645 + .017 * sin(k * tau / 5), .013, n=7, bands=4)
+                        orb(gold, j * .119, -.009, 1.487, .011)
+                beam(skin, (0, 0, 1.33), (0, 0, 1.5), .064)
+                profile(skin, 0, 0, 1.38, [(.031, .045, .073, -.028), (.08, .098, .108, -.014), (.145, .115, .119), (.216, .111, .108), (.27, .076, .066)], 24)
+                orb(hair, 0, .026, 1.598, .13, .129, .116, 22)
+                orb(hair, 0, .112, 1.527, .11, .066, .127)
+                orb(hair, 0, .084, 1.712, .072, .081, .071)
+                beam(gold, (-.137, .084, 1.704), (.132, .084, 1.685), .01)
+                orb(trim, .124, .084, 1.688, .022)
+                for s in [-1, 1]:
+                    orb(skin, s * .11, .002, 1.518, .022, .018, .034)
+                    orb(hair, s * .046, -.111, 1.529, .017, .006, .009)
+                    beam(hair, (s * .027, -.113, 1.551), (s * .072, -.099, 1.56), .004)
+                    orb(hair, s * .096, -.041, 1.58, .025, .057, .067)
+                orb(skin, 0, -.118, 1.503, .017, .021, .026)
+                taper('af413e', [(-.029, -.12, 1.478), (-.016, -.124, 1.474), (0, -.125, 1.472), (.016, -.124, 1.474), (.029, -.12, 1.478)], .0045, 6)
+                for s in [-1, 1]:
+                    orb('fff5d2', s * .045, -.117, 1.532, .003, n=6, bands=3)
         if n=='Child':
             # Shorter limbs, relatively larger head. Change joint origins too.
             for (part, mat), (verts, _, _, _) in bins.items():
@@ -364,7 +449,7 @@ for i, root in enumerate([o for o in scene.objects if o.type == 'EMPTY' and not 
     coll.asset_mark()
     coll.asset_data.description = 'West Lake / ' + name + ' / metres, origin at ground or waterline'
     coll.asset_data.tags.new('West Lake')
-    coll.asset_data.tags.new('NPC' if name in ('Tea', 'Lantern', 'Scholar','Grandpa','Grandma','Child','Dancer') else 'Environment')
+    coll.asset_data.tags.new('NPC' if name in ('Tea', 'Lantern', 'Scholar','Grandpa','Grandma','Child','Dancer','ZhengPlayer') else 'Environment')
     if name.endswith('Far'):
         coll.asset_data.tags.new('LOD')
     if name in ('LakesideHouse', 'TeaService', 'Teapot', 'SilkLamp', 'SilkStock'):

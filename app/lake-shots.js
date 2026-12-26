@@ -1,7 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { fetchModel } from "./lake-library.mjs";
-import { atRoute, height, shops, spans } from "./lake-route.mjs";
+import { atRoute, height, shops, spans, dragonCourse } from "./lake-route.mjs";
 
 // All views are in the exploration world's coordinates, including the island
 // and the co-op craft. No new WebGL context when a player opens a journal page.
@@ -18,50 +18,6 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
     sticks = [],
     lastLeg = 0,
     push = 0;
-  const screen = add("LotusScreen", [-105, -87], 0.84);
-  const petals = screen.getObjectByName("LotusPetal");
-  const pot = new T.Mesh(
-    new T.LatheGeometry(
-      [
-        [0, 0],
-        [0.44, 0],
-        [0.46, 0.08],
-        [0.42, 0.13],
-        [0.61, 0.29],
-        [0.63, 0.36],
-        [0.615, 0.39],
-        [0.573, 0.39],
-        [0.57, 0.35],
-        [0, 0.34],
-      ].map(([x, y]) => new T.Vector2(x, y)),
-      64,
-    ),
-    new T.MeshStandardMaterial({ color: 0x519e91, roughness: 0.21 }),
-  );
-  screen.add(pot);
-  for (const [r, y] of [
-    [0.62, 0.38],
-    [0.53, 0.222],
-    [0.445, 0.08],
-  ]) {
-    const rim = new T.Mesh(
-      new T.TorusGeometry(r, 0.012, 8, 64),
-      new T.MeshStandardMaterial({ color: 0xe9b658, metalness: 0.42 }),
-    );
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = y;
-    screen.add(rim);
-  }
-  for (const [x, z, s] of [
-    [-92, -72, 0.75],
-    [-91, -71, 0.94],
-    [-91, -73, 0.56],
-    [-90, -72, 0.52],
-    [-89, -71, 0.82],
-    [-92, -70, 0.68],
-  ]) {
-    add("LotusScreen", [x, z], -0.16, x, s);
-  }
   const tag = add("SilkLamp", [125, 74], 2.49, 0, 0.72);
   tag.traverse((o) => {
     if (o.isMesh && ["Shade", "Fringe"].includes(o.material.name)) {
@@ -148,14 +104,8 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
     const changed = id !== last;
     const smooth = changed || snap || still ? 1 : 1 - Math.exp(-dt * 6.35);
     last = id;
+    api.dragonPosition = null;
     if (dragon) dragon.visible = false;
-    screen.visible =
-      id === "lotus-garden" || Math.hypot(cam.position.x + 105, cam.position.z + 87) < 68;
-    const bloom = still ? 1 : T.MathUtils.smoothstep(t - (api.bloom ?? -9), 0, 1.7);
-    petals.scale.x = petals.scale.z = 0.42 + 0.58 * bloom;
-    petals.rotation.order = "XYZ";
-    petals.rotation.x = 0.66;
-    petals.rotation.y = bloom * 0.26;
     if (id !== "dragon" && failed) {
       failed = false;
       request = null;
@@ -167,7 +117,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
       tag.rotation.y = api.ribbon[2];
       tag.rotation.z = still ? 0 : Math.sin(t * 2.8) * 0.085;
     }
-    let fov = !id && api.focusUntil > t ? 40 : 65;
+    let fov = !id && api.focusUntil > t ? 40 : (api.walkFov ?? 65);
     const narrow = cam.aspect < 0.85;
     const zoom = (degrees) =>
       Math.min(
@@ -263,7 +213,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
         break;
       }
       case "lotus-garden":
-        set([-105, 2.485, -83.1], [-105, 2.197, -87], narrow ? 69 : 56);
+        set([-109.75, 2.42, -75.24], [-111.25, 0.45, -71.55], narrow ? 72 : 56);
         break;
       case "twin-peaks":
         set([-75, 13.1, 4], [-255, 38, [-68, -3, 65][lens]], lens === 1 ? zoom(54) : 55);
@@ -282,7 +232,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
         if (v.moored) {
           set([-31.68, 2.56, 37.43], [-28, 1.28, 46], 68);
           skiff.visible = true;
-          skiff.position.set(-28, 0.014, 40);
+          skiff.position.set(-28, 0.014, 38);
           skiff.rotation.set(0, Math.PI, 0);
           break;
         }
@@ -330,12 +280,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
       }
       case "dragon": {
         if (!request) request = dragonBoat();
-        const [x, z, yaw] = [
-          [12, 49, -1.18],
-          [32, 25, -0.67],
-          [8, 8, 1.84],
-          [-24, 29, 2.62],
-        ][v.dragonLeg || 0];
+        const [x, z, yaw] = dragonCourse[v.dragonLeg || 0];
         if (dragon) {
           const leg = v.dragonLeg || 0;
           if (leg > lastLeg && !changed) push = t;
@@ -361,6 +306,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
           const blend =
             changed || snap || still || !dragon.userData.placed ? 1 : 1 - Math.exp(-dt * 1.4);
           dragon.visible = true;
+          api.dragonPosition = dragon.position;
           dragon.userData.placed = true;
           dragon.position.x += (x - dragon.position.x) * blend;
           dragon.position.z += (z - dragon.position.z) * blend;
@@ -395,7 +341,7 @@ export function director({ scene, cam, add, api, skiff, signal, still, labels })
       look.lerp(focus, smooth);
       cam.lookAt(look);
     }
-    const next = cam.fov + (fov - cam.fov) * (id ? smooth : 1);
+    const next = cam.fov + (fov - cam.fov) * (id || still ? smooth : 1 - Math.exp(-dt * 8));
     if (Math.abs(next - cam.fov) > 0.001) {
       cam.fov = next;
       cam.updateProjectionMatrix();

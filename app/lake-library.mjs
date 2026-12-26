@@ -37,5 +37,5 @@ export async function fetchModel(url, signal) {
   }
 }
 export async function loadLibrary(signal) {
-  return decodeLibrary(await fetchModel("/hangzhou/lake-kit.bin?v=lake-8", signal));
+  return decodeLibrary(await fetchModel("/hangzhou/lake-kit.bin?v=lake-10", signal));
 }

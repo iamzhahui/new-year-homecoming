@@ -1,13 +1,16 @@
+import { grove } from "./lake-grove.js";
 import * as T from "three";
-import { island, dist, gardenPaths, stupas } from "./lake-route.mjs";
+import { shoreRocks } from "./lake-layout.mjs";
+import { island, dist, gardenPaths, stupas, cruises, yieldCourse } from "./lake-route.mjs";
 
 // Three wooded ridges. Their irregular crests, saddle and wooded flanks are
 // sampled as continuous surfaces. The western ridge carries the two peaks.
-export function mountains(scene, surf, atlas) {
-  const count = 384,
-    rows = 14,
-    color = new T.Color();
+export function mountains(scene, surf) {
+  const color = new T.Color(),
+    moss = new T.Color(0x6c804e);
   for (let layer = 0; layer < 3; layer++) {
+    const count = [848, 528, 400][layer],
+      rows = [39, 26, 20][layer];
     const xyz = [],
       faces = [],
       colors = [];
@@ -15,16 +18,16 @@ export function mountains(scene, surf, atlas) {
       const west = Math.max(0, -Math.cos(a));
       const wave = (n) => Math.sin(a * n + 2.15 * layer + n);
       const range = 0.5 + 0.5 * Math.cos(a + 2.88);
-      const treeLine = 2.1 * wave(37) + 0.94 * wave(71) + 0.73 * wave(157);
+      const treeLine = 0.82 * wave(37) + 0.39 * wave(71) + 0.23 * wave(157);
       const hill =
-        14 + 12 * layer + (14 + 8 * layer) * range + 8 * wave(7) + 5 * wave(13) + 2.4 * wave(22);
+        12 + 16 * layer + (12 + 8 * layer) * range + 7 * wave(7) + 4 * wave(13) + 1.8 * wave(22);
       const z = Math.sin(a) * 263;
       return Math.max(
         5,
         (hill + treeLine) * (1 - 0.68 * Math.max(0, Math.cos(a))) +
           (layer === 0
             ? west ** 5 *
-              (63 * Math.exp(-(((z - 62) / 34) ** 2)) + 57 * Math.exp(-(((z + 66) / 33) ** 2)))
+              (42 * Math.exp(-(((z - 62) / 46) ** 2)) + 38 * Math.exp(-(((z + 66) / 43) ** 2)))
             : 0),
       );
     };
@@ -34,9 +37,9 @@ export function mountains(scene, surf, atlas) {
           t = k / rows;
         const r =
           187 +
-          40 * Math.max(0, -Math.cos(a)) ** 6 +
-          layer * 72 +
-          t * 106 +
+          44 * Math.max(0, -Math.cos(a)) ** 6 +
+          layer * 81 +
+          t * 148 +
           11 * Math.cos(a * 8 + t) +
           5 * Math.cos(a * 17 + t * 3);
         const x = r * Math.cos(a),
@@ -45,12 +48,16 @@ export function mountains(scene, surf, atlas) {
           crest(a + 0.021 * Math.sin(t * 8 + a * 12)) *
           Math.max(0, Math.sin(Math.PI * t ** 1.33)) ** 1.3;
         const noise =
-          Math.sin(x * 0.46 + z * 0.11) +
-          Math.cos(z * 0.72 - x * 0.41) +
-          Math.sin(x * 1.9 - z * 0.84);
-        xyz.push(x, h + Math.sin(t * Math.PI) * (1.8 * noise + 3) - 3, z);
+          Math.sin(x * 0.134 + z * 0.126) * Math.cos(x * 0.047 - z * 0.064) +
+          0.44 * Math.cos(z * 0.31 - x * 0.17) +
+          0.19 * Math.sin(x * 0.39 - z * 0.64) +
+          (layer === 0 ? 0.21 : 0.11) *
+            Math.sin(x * 0.83 + z * 0.61) *
+            Math.cos(z * 0.96 - x * 0.74);
+        xyz.push(x, h + Math.sin(t * Math.PI) * (2.8 * noise + 3) - 3, z);
         color
-          .set([0x476c55, 0x466469, 0x526a77][layer])
+          .set([0x486e5b, 0x4b6b6d, 0x607d89][layer])
+          .lerp(moss, layer === 0 ? 0.38 + 0.25 * noise : 0)
           .multiplyScalar(0.86 + 0.19 * Math.cos(13 * a + 1.2 * t) + 0.076 * noise + 0.21 * t);
         colors.push(color.r, color.g, color.b);
         if (i && k) {
@@ -58,7 +65,7 @@ export function mountains(scene, surf, atlas) {
           faces.push(b, b - 1, b - rows - 2, b, b - rows - 2, b - rows - 1);
         }
       }
-    if (layer === 0) ridgeTrees(scene, xyz, rows, atlas);
+    if (layer === 0) ridgeTrees(scene, xyz, rows, surf);
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
     g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -72,47 +79,43 @@ export function mountains(scene, surf, atlas) {
 
 // Sample the actual triangles of the nearest ridge. This keeps the forest
 // rooted even where the slope changes abruptly above the tea garden.
-function ridgeTrees(scene, xyz, rows, atlas) {
-  const plane = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const uv = plane.attributes.uv;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, 0.009 + uv.getX(i) * 0.48, 0.012 + uv.getY(i) * 0.457);
-  const material = new T.MeshLambertMaterial({ map: atlas, side: T.DoubleSide, alphaTest: 0.61 });
-  let seed = 1906;
+function ridgeTrees(scene, xyz, rows, surf) {
+  const trees = grove(scene, surf, false);
+  let seed = 37521;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const trees = new T.InstancedMesh(plane, material, 6600);
-  const dummy = new T.Object3D(),
-    color = new T.Color();
-  let n = 0;
+  const tones = [0x536d49, 0x607949, 0x426352, 0x486c4a, 0x6a7e4c];
   for (let i = rows + 2; i < xyz.length / 3; i++) {
-    if (i % (rows + 1) < 1 || i % (rows + 1) > 9) continue;
-    const west = xyz[i * 3] < -112;
-    const count = west ? 3 : 1;
-    for (let pass = 0; pass < count; pass++) {
-      const a = random(),
-        b = random() * (1 - a),
-        c = 1 - a - b;
-      const value = (j) =>
-        a * xyz[i * 3 + j] +
-        b * xyz[(i - rows - 2) * 3 + j] +
-        c * xyz[(i - (pass % 2 ? 1 : rows + 1)) * 3 + j];
-      const x = value(0),
-        y = value(1),
-        z = value(2);
-      if (y < 0.18 || n >= trees.instanceMatrix.count) continue;
-      const height = 4.28 + random() * 5;
-      dummy.position.set(x, y - 0.254 * height, z);
-      dummy.rotation.y = Math.atan2(-x, -z) + random() * 0.74 - 0.37;
-      dummy.scale.set(height * (0.94 + 0.47 * random()), height, 1);
-      dummy.updateMatrix();
-      trees.setMatrixAt(n, dummy.matrix);
-      color.set([0x8ca981, 0xbabe85, 0x86aa93, 0x83a47d, 0xadb898][n % 5]);
-      color.multiplyScalar(0.73 + random() * 0.48);
-      trees.setColorAt(n++, color);
-    }
+    const row = i % (rows + 1);
+    if (row === 0 || row > rows * 0.66) continue;
+    const a = random(),
+      b = random() * (1 - a);
+    const at = (j) =>
+      xyz[i * 3 + j] * a + xyz[(i - rows - 2) * 3 + j] * b + xyz[(i - 1) * 3 + j] * (1 - a - b);
+    const x = at(0),
+      y = at(1),
+      z = at(2);
+    // Damp ravines, open shoulders and rocky outcrops. The far ridges
+    // carry their own muted green, without upright silhouettes on every face.
+    const wet =
+      Math.sin(x * 0.061 + z * 0.126) * Math.cos(z * 0.053 - x * 0.048) +
+      0.36 * Math.sin(x * 0.19 - z * 0.12);
+    const slope = Math.abs(xyz[i * 3 + 1] - xyz[(i - 1) * 3 + 1]);
+    // Most of the green is continuous surface cover. Place individual
+    // trees just above that cover on crests and in small sheltered groups.
+    const ridge = T.MathUtils.smoothstep(row / rows, 0.48, 0.59);
+    if (y < 0.06 || slope > 5.21 || random() > 0.116 + wet * 0.227 - 0.0016 * y + 0.28 * ridge)
+      continue;
+    const h = (2.78 + random() * 4.1) * (1 - 0.47 * T.MathUtils.smoothstep(y, 10, 55));
+    trees.plant(
+      x,
+      y - 0.112 * h,
+      z,
+      h,
+      tones[Math.floor(random() * tones.length)],
+      random() * 6.28,
+    );
   }
-  trees.count = n;
-  scene.add(trees);
+  trees.finish();
 }
 
 // A physically placed layer in front of the west ridge. The optical density
@@ -164,15 +167,18 @@ export function ridgeMist(scene) {
 // The slower return loops stay clear of the docks, the three pagodas and
 // the route to the island. The player's own skiff always has right of way.
 export function lakeLife(add) {
-  const tours = [
-    [35, -45, 35, 18],
-    [54, 42, 42, 21],
-    [-62, -32, 20, 37],
-    [-83, 68, 11, 27],
-    [-132, -54, 13, 16],
-  ].map(([x, z, rx, rz], i) => {
+  const tours = cruises.map(([x, z, rx, rz], i) => {
     const boat = add("PaintedBoat", [x, z], 0, 0, 0.88);
-    return { boat, x, z, rx, rz, oar: boat.getObjectByName("Sweep"), offset: 1.31 * i };
+    return {
+      boat,
+      x,
+      z,
+      rx,
+      rz,
+      pass: i === 4 ? null : {},
+      oar: boat.getObjectByName("Sweep"),
+      offset: 1.31 * i,
+    };
   });
   const birds = Array.from({ length: 7 }, (_, i) => {
     const bird = add("Egret", [0, 0], 0, 0, 0.88 + (i % 3) * 0.12);
@@ -182,21 +188,28 @@ export function lakeLife(add) {
       right: bird.getObjectByName("EgretWingR"),
     };
   });
-  return (t, night, p, cam) => {
-    for (const { boat, x, z, rx, rz, oar, offset } of tours) {
+  return (t, night, skiff, dragon, cam, frameStep) => {
+    for (const { boat, x, z, rx, rz, oar, offset, pass } of tours) {
       const a = offset + t * 0.057;
-      const u = x + rx * Math.cos(a),
-        v = z + rz * Math.sin(a);
-      const d = Math.hypot(u - p[0], v - p[1]);
-      boat.visible = d > 6.5 && Math.hypot(u - cam.position.x, v - cam.position.z) < 154;
+      const px = x + rx * Math.cos(a),
+        pz = z + rz * Math.sin(a);
+      const [u, v] = pass ? yieldCourse(pass, px, pz, skiff, frameStep) : [px, pz];
+      const gap = (hull) => (hull ? Math.hypot(u - hull.x, v - hull.z) : Infinity);
+      boat.visible = gap(dragon) > 15 && gap(cam.position) < 154;
       if (!boat.visible) continue;
+      const dt = t - boat.userData.last,
+        dx = boat.position.x - u,
+        dz = boat.position.z - v;
+      boat.userData.last = t;
+      const yaw = boat.rotation.y;
+      let heading = Math.atan2(rx * Math.sin(a), -rz * Math.cos(a));
+      if (dt > 0 && dt < 0.45) {
+        const target = Math.hypot(dx, dz) > dt * 0.15 ? Math.atan2(dx, dz) : yaw;
+        const turn = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
+        heading = yaw + T.MathUtils.clamp(turn * 2.3, -1.15, 1.15) * dt;
+      }
       boat.position.set(u, 0.014 * Math.sin(a * 38), v);
-      boat.rotation.set(
-        0.009 * Math.cos(a * 20),
-        Math.atan2(rx * Math.sin(a), -rz * Math.cos(a)),
-        0.018 * Math.sin(a * 24),
-        "YXZ",
-      );
+      boat.rotation.set(0.009 * Math.cos(a * 20), heading, 0.018 * Math.sin(a * 24), "YXZ");
       oar.rotation.y = 0.27 * Math.sin(t * 2.48 + offset);
       oar.rotation.x = 0.077 * Math.cos(t * 2.48 + offset);
     }
@@ -332,11 +345,10 @@ export function gardens({ add, solid, round, rand, scene, surf }) {
     [-34.6, 68, 0.68],
     [-145, 73, 1.2],
     [-150.2, 77, 0.69],
-    [-109, -89, 1.06],
-    [-99, -93, 0.83],
   ]) {
     add(x % 2 ? "LakeRock0" : "LakeRock1", [x, z], -0.07, rand() * 5, s);
   }
+  for (const [x, z, k, yaw] of shoreRocks) add("LakeRock0", [x, z], -0.07, yaw, k);
   for (const a of [0.4, 0.77, 1.09, 1.88, 2.4, 3.84, 4.14, 4.94, 5.43, 5.86]) {
     add(
       a > 4.85 || a < 1.1 ? "Plum" : "Willow",
@@ -355,16 +367,16 @@ export function gardens({ add, solid, round, rand, scene, surf }) {
     [-41, 59],
     [-15, 59],
   ])
-    add("Beacon", [x, z], 0.77, 0, 0.83);
+    add("Beacon", [x, z], 0.727, 0, 0.83);
   for (const p of stupas) add("MoonStupa", p, 0, 0, 1.22);
 
   // Flower Harbor overlooks a sheltered inlet outside Su Causeway.
   for (let i = 0; i < 24; i++) solid(-146, 0.69, 79.8 + i * 0.25, 8.55, 0.192, 0.243, 0x986446);
-  for (let i = -4; i <= 4; i += 2) {
-    solid(-146 + i, 0.54, 79.86, 0.165, 2.1, 0.165, wood);
-    solid(-146 + i, 1.6, 79.86, 0.23, 0.085, 0.23, 0xcf9d4d);
+  for (const i of [-4, -2.46, -1.13, 1.13, 2.46, 4]) {
+    solid(-146 + i, 0.36, 79.86, 0.135, 1.86, 0.135, wood);
+    solid(-146 + i, 1.31, 79.86, 0.17, 0.061, 0.17, 0xcf9d4d);
   }
-  for (const h of [0.966, 1.457]) solid(-146, h, 79.86, 8.2, 0.091, 0.077, baluster);
+  for (const h of [0.936, 1.22]) solid(-146, h, 79.86, 8.2, 0.091, 0.077, baluster);
 
   solid(-146, -0.831, 77, 6.61, 0.42, 5.55, 0x49685c, 0, round);
   solid(-28, -0.831, 61, 13, 0.42, 13, 0x536651, 0, round);
@@ -401,22 +413,35 @@ export function gardens({ add, solid, round, rand, scene, surf }) {
         (0.72 + rand() * 0.29) * scale,
       );
       const tail = body.getObjectByName(body.name + "Tail");
-      fish.push({ body, cx, cz, r, a, tail, v: 0.225 + rand() * 0.265 });
+      fish.push({ body, cx, cz, r, a, tail, school: i % 3, v: 0.225 + rand() * 0.265 });
     }
   }
-  return (cam, t, feed = 0) => {
-    for (const { body, cx, cz, r: spread, a, v, tail } of fish) {
-      const r = spread * (1 - 0.64 * feed);
+  return (cam, t, schools) => {
+    for (const { body, cx, cz, r, a, v, tail, school } of fish) {
       body.visible = Math.hypot(cx - cam.position.x, cz - cam.position.z) < 32;
       if (!body.visible) continue;
+      const { amount, aim } = schools[school];
+      const feed = cx === -146 ? amount : 0;
       const k = t * v + a;
+      const x = cx + r * Math.sin(k),
+        z = cz + r * 0.64 * Math.cos(k) + 0.37 * Math.cos(a);
+      const arc = a + 0.31 * Math.sin(k),
+        reach = 0.48 + 0.22 * (0.5 + 0.5 * Math.cos(a * 4));
+      const u = aim.x + reach * Math.cos(arc),
+        w = aim.z + reach * Math.sin(arc);
       body.position.set(
-        cx + r * Math.sin(k),
-        -0.201 + 0.052 * Math.sin(t * 2 + a),
-        cz + feed * 1.72 + r * 0.64 * Math.cos(k) + 0.37 * Math.cos(a),
+        T.MathUtils.lerp(x, u, feed),
+        -0.201 + 0.052 * Math.sin(t * 2 + a) + feed * (0.13 + 0.037 * Math.cos(t * 6 + a)),
+        T.MathUtils.lerp(z, w, feed),
       );
-      body.rotation.y = Math.atan2(Math.cos(k), -0.64 * Math.sin(k)) + 0.078 * Math.sin(6 * t + a);
-      tail.rotation.y = 0.38 * Math.sin(6 * t + a - 1.07);
+      const turn = Math.atan2(Math.cos(k), -0.64 * Math.sin(k));
+      const angle = Math.atan2(aim.x - body.position.x, aim.z - body.position.z) - turn;
+      body.rotation.y =
+        turn +
+        Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, feed * 2.4) +
+        0.078 * Math.sin(6 * t + a);
+      body.rotation.x = -feed * (0.21 + 0.12 * Math.cos(t * 6 + a));
+      tail.rotation.y = 0.38 * Math.sin(6 * t + feed * 4 + a - 1.07);
     }
   };
 }

@@ -12,6 +12,17 @@ import {
   shops,
   stops,
 } from "./lake-route.mjs";
+import { lamps } from "./lake-regatta.mjs";
+import {
+  useQuest,
+  Tracker,
+  Journal,
+  Challenge,
+  SilkDance,
+  Reward,
+  nearbyTask,
+  Regatta,
+} from "./LakeBook";
 import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
 import { defaultLamp, defaultTea, wishes } from "./lake-craft.mjs";
 import {itinerary} from "./lake-journey.mjs";
@@ -23,12 +34,12 @@ import {Navigation,Footprints,X} from "lucide-react";
 
 const shape = (points) => points.map((p) => p.join(",")).join(" ");
 const keys = [
-  ["ArrowLeft", "↶", "左转"],
-  ["KeyA", "←", "左移"],
-  ["KeyW", "↑", "前进"],
-  ["KeyS", "↓", "后退"],
-  ["KeyD", "→", "右移"],
-  ["ArrowRight", "↷", "右转"],
+  ["ArrowLeft", "↶", "左转", "Turn left"],
+  ["KeyA", "←", "左移", "Move left"],
+  ["KeyW", "↑", "前进", "Forward"],
+  ["KeyS", "↓", "后退", "Back"],
+  ["KeyD", "→", "右移", "Move right"],
+  ["ArrowRight", "↷", "右转", "Turn right"],
 ];
 const greetings = [
   [
@@ -107,6 +118,28 @@ function Chart({ map, state, seals, selected, choose, title }) {
           strokeDasharray="7 5"
         />
       )}
+      {state.race && !state.race.score && (
+        <g>
+          <polyline
+            points={shape([p, ...lamps.slice(state.race.lit).map((item) => item.p)])}
+            fill="none"
+            stroke="#ffe59a"
+            strokeWidth="3"
+            strokeDasharray="4 5"
+          />
+          {lamps.map(({ p: [x, z] }, i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={z}
+              r={i === state.race.lit ? 8 : 4}
+              fill={i < state.race.lit ? "#83e5ce" : i === state.race.lit ? "#ff6841" : "#234746"}
+              stroke="#ffe395"
+              strokeWidth="2"
+            />
+          ))}
+        </g>
+      )}
       {locations.map(([x, y], i) => {
         const marked = seals.includes(HANGZHOU_SCENES[i].id);
         return (
@@ -156,7 +189,7 @@ export default function Lake({
   onLanguage,
   clockOffset=0,
   still,
-  mute,
+  mute: soundtrackMuted,
   en,
   close,
   join,
@@ -172,14 +205,43 @@ export default function Lake({
     [map, show] = useState(false),
     [mapFocus,selectMap] = useState(0), [settings,openSettings]=useState(false), [replay,setReplay]=useState(null),
     [order, setOrder] = useState(null);
-  const [memories, collect] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("hz-fair-1"));
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
+  // The shared page owns spring.mp3. Pause only its player during live
+  // zheng, keeping the visitor's actual sound setting distinct and reversible.
+  const [userSound, setUserSound] = useState(null);
+  const mute = userSound ?? soundtrackMuted;
+  const restore = useRef(null);
+  useEffect(() => {
+    const a = api.current;
+    a.stageMusic = (live) => {
+      if (live && restore.current === null) {
+        restore.current = soundtrackMuted;
+        setUserSound(soundtrackMuted);
+        onMute(true);
+      } else if (!live && restore.current !== null) {
+        onMute(restore.current);
+        restore.current = null;
+        setUserSound(null);
+      }
+    };
+    return () => {
+      delete a.stageMusic;
+    };
+  }, [soundtrackMuted, onMute]);
+  useEffect(
+    () => () => {
+      if (restore.current !== null) onMute(restore.current);
+    },
+    [onMute],
+  );
+  const book = useQuest(
+    api,
+    en,
+    HANGZHOU_SCENES.map((s) => seals.includes(s.id)),
+  );
+  const hitRef = useRef(null);
+  const [dancing, dance] = useState(false);
+  const journalOpen = book.page !== null;
+  const memories = book.log.history.filter((x) => !x.startsWith("view"));
   const [outlook, watch] = useState(null);
   const [message, talk] = useState(""),
     [error, fail] = useState(false),
@@ -259,6 +321,7 @@ export default function Lake({
   useEffect(() => {
     const key = (e) => {
       if (e.key === "Escape") {
+        dance(false);
         show(false);
         openSettings(false);
         setOrder(null);
@@ -268,6 +331,7 @@ export default function Lake({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  const race = state?.race;
   const { p, local, port, boat, close: near, goal, shade, shop, west } = state || {};
   const mapRoute=useMemo(()=>{if(!map||!p)return [];try{return itinerary(p,!!boat,mapFocus)}catch{return []}},[map,mapFocus,p?.[0],p?.[1],boat]);
   const mapDistance=mapRoute.reduce((sum,node,i)=>sum+dist(i?mapRoute[i-1].p:p,node.p),0);
@@ -279,7 +343,7 @@ export default function Lake({
         "Hang a wish",
         "Wake the lotus",
         "Watch the mist lift",
-        "Call the koi",
+        "Feed the koi",
         "Sail to the towers",
         "Climb the stairs",
         "Ring the bell",
@@ -291,12 +355,25 @@ export default function Lake({
         "系上年笺",
         "唤醒荷花",
         "等云开",
-        "唤锦鲤",
+        "撒食喂锦鲤",
         "泛舟看三塔",
         "拾级登塔",
         "敲响晚钟",
         "循声寻莺",
       ];
+  const challenge =
+    !race && !activity && !map && !outlook && !order ? nearbyTask(book.task, state) : null;
+  const inDance =
+    state?.act === 1 &&
+    goal === null &&
+    !state.sitting &&
+    !map &&
+    !order &&
+    !activity &&
+    !outlook &&
+    !journalOpen;
+  if (dancing && !inDance) dance(false);
+  const solo = dancing && inDance;
   if (state?.high) action[7] = tr("凭栏望湖", "Lake panorama");
   if (state?.pools) action[6] = tr("船头挂灯", "Light the bow");
   const namesOfCats = en
@@ -306,19 +383,24 @@ export default function Lake({
     ? ["Play the zither", "Join the dance", "Firecrackers", "Paint a couplet"]
     : ["点一曲古筝", "共舞一曲", "放鞭炮", "挥毫写春联"];
   const count = (items, k) => items.filter((x) => typeof x === "string" && x.startsWith(k)).length;
-  function mark(key, name) {
+  function mark(key, name, recorded = false) {
+    if (!recorded) book.run([key.slice(0, -1), Number(key.at(-1))]);
     const next = [...new Set([...memories, key])];
-    collect(next);
-    try {
-      localStorage.setItem("hz-fair-1", JSON.stringify(next));
-    } catch {}
     const cats = count(next, "cat"),
       acts = count(next, "act");
     talk(name + " · " + tr("寻猫 ", "Cats ") + cats + "/6 · " + tr("游园 ", "Fair ") + acts + "/4");
     if (next.length === 10 && memories.length < 10) api.current.celebrate();
   }
-  function enjoy() {
-    if (!api.current.enjoy(near)) return;
+  function petCat() {
+    const i = api.current.pet?.();
+    if (i >= 0) mark("cat" + i, namesOfCats[i]);
+  }
+  function enjoy(which = 1, point) {
+    if (!api.current.enjoy(near, which, point)) return false;
+    const events = [["view", near]];
+    if (challenge === "lotus" || challenge === "feed" || challenge === "pools")
+      events.push([challenge, which]);
+    book.run(...events);
     const id = HANGZHOU_SCENES[near].id;
     earn(id);
     const fresh = !seals.includes(id);
@@ -340,7 +422,7 @@ export default function Lake({
                 "年笺已系，春风有信",
                 "一瓣一瓣，花开见莲",
                 "云开双峰现",
-                "锦鲤游来了",
+                "鱼食落水，锦鲤围上来了",
                 "灯映三潭",
                 "站在塔台看西湖",
                 "钟声过湖，新年安好",
@@ -348,21 +430,35 @@ export default function Lake({
               ][near]) +
           (fresh && !en ? "  ✓" : ""),
       );
+    return true;
   }
   useEffect(() => {
     const a = api.current;
-    a.touchScene = (i) => {
-      if (i === near && goal === null) enjoy();
+    a.bookOpen = journalOpen;
+    a.challenge = challenge;
+    a.finishRace = (score) => book.run(["regatta", score]);
+    a.touchCat = challenge || solo ? null : petCat;
+    a.answerNote = (i) => {
+      if (challenge === "score") hitRef.current?.(i);
+    };
+    a.touchScene = (i, which, point) => {
+      if (i !== near || goal !== null || solo) return;
+      if (i === 8 && hitRef.current) hitRef.current();
+      else enjoy(which, point);
     };
     return () => {
       delete a.touchScene;
+      delete a.finishRace;
+      delete a.answerNote;
+      delete a.touchCat;
     };
   });
-  const guide = (i) => {
+  const guide = (i, via) => {
+    book.open(null);
     talk("");
     show(false);
     watch(null);
-    if (!api.current.guide?.(i))
+    if (!api.current.guide?.(i, via))
       talk(
         tr(
           "请先走回步道或划离岸边，再点一次导览。",
@@ -370,7 +466,13 @@ export default function Lake({
         ),
       );
   };
-  const setSound = () => onMute(!mute);
+  const setSound = () => {
+    if (userSound === null) onMute(!mute);
+    else {
+      restore.current = !mute;
+      setUserSound(!mute);
+    }
+  };
   const photo = () => {
     const url = api.current.snapshot?.();
     if (!url) return;
@@ -378,9 +480,11 @@ export default function Lake({
     a.download = outlook ? westStops[outlook.stop].name + ".jpg" : "西湖.jpg";
     a.href = url;
     a.click();
+    if (outlook) book.run(["westPhoto", 12 + outlook.stop]);
   };
   function finishOrder() {
     const key = order.id === 0 ? "tea" : "lamp";
+    if (!book.run([key, order.choice])) return false;
     const saved = remember({ ...keepsakes, [key]: order.choice });
     setOrder(null);
     const result =
@@ -402,6 +506,27 @@ export default function Lake({
       {error||!state ? <StationArrival city="杭州|Hangzhou" region="浙江 · 杭州|Zhejiang · Hangzhou" title="西湖灯船迎岁|Lanterns on West Lake" subtitle="沿白堤开启西湖十景|Discover the ten scenes on Bai Causeway" art="/places/hangzhou/arrival.webp" tr={t} onBack={close} error={error?"湖景未能打开|Lake unavailable":null} onRetry={reload}/> : (
         !activity && (
           <>
+            {journalOpen && (
+              <Journal
+                book={book}
+                en={en}
+                guide={guide}
+                title={title}
+                namesOfCats={namesOfCats}
+                showsAtFair={shows}
+                hasClock={state.hasClock}
+                race={race}
+                still={still}
+                celebrate={() => {
+                  book.open(null);
+                  api.current.celebrate();
+                }}
+              />
+            )}
+            {!map && !order && !outlook && (
+              <Tracker book={book} en={en} guide={guide} goal={goal} race={race} />
+            )}
+            {!map && !journalOpen && <Reward notice={book.notice} en={en} />}
             {map ? (
               <section className="lakeChart" aria-label={tr("环湖导览", "Lake routes")}>
                 <header>
@@ -441,7 +566,7 @@ export default function Lake({
                   {tr(
                     "选择景点后点带路，拖动可停。柳浪闻莺听筝看扇舞，沿湖找猫，集齐可放烟花。",
                     "Pick a route. Drag to stop. Find cats and visit the Willow Shore fair for fireworks.",
-                  )}
+                  ).replace("扇舞", "彩绸舞")}
                   {" · "}
                   {tr("寻猫", "Cats")} {count(memories, "cat")}/6 · {tr("游园", "Fair")}{" "}
                   {count(memories, "act")}/4
@@ -469,6 +594,11 @@ export default function Lake({
             ) : order ? (
               <LakeWorkshop
                 order={order}
+                clue={
+                  book.task?.id === (order.id === 0 ? "tea" : "lamp")
+                    ? book.task.clue[en ? 1 : 0]
+                    : null
+                }
                 setOrder={setOrder}
                 finish={finishOrder}
                 close={() => setOrder(null)}
@@ -489,11 +619,16 @@ export default function Lake({
                       shade
                     ]
                   }{" "}
-                  · {boat ? tr("舟上", "Afloat") : tr("步行", "Walking")}
+                  ·{" "}
+                  {book.light !== null
+                    ? tr("借景", "Preview")
+                    : boat
+                      ? tr("舟上", "Afloat")
+                      : tr("步行", "Walking")}
                 </small>
               </button>
             )}
-            {message && !map && !order && (
+            {message && !book.notice && !challenge && !solo && !map && !order && (
               <div className="greeting" role="status">
                 {message}
               </div>
@@ -501,7 +636,7 @@ export default function Lake({
             {!map && !order && !outlook && !settings && (
               <>
                 <div className="lakeMsg">
-                  {goal !== null ? (
+                  {race || solo || challenge ? null : goal !== null ? (
                     <button onClick={() => api.current.stop()}>
                       {boat ? tr("划向", "Sailing to") : tr("前往", "To")} {title(goal)} ·{" "}
                       {tr("停下", "Stop")}
@@ -541,6 +676,7 @@ export default function Lake({
                         <button
                           onClick={() => {
                             api.current.greet(local);
+                            book.run(["greet", local]);
                             talk(
                               local < 34
                                 ? (hosts[local] ?? greetings[visitorType(local)])[en ? 1 : 0]
@@ -559,6 +695,11 @@ export default function Lake({
                           {tr("拜年", "Greet")}
                         </button>
                       )}
+                      {port === 0 && (
+                        <button onClick={() => guide(1, "regatta")}>
+                          {tr("五福行舟", "Five blessings")}
+                        </button>
+                      )}
                       {port >= 0 && (
                         <button onClick={() => api.current.board()}>
                           {boat ? tr("靠岸", "Land") : tr("登船", "Board")}
@@ -570,12 +711,7 @@ export default function Lake({
                         </button>
                       )}
                       {state.cat >= 0 && (
-                        <button
-                          onClick={() => {
-                            const i = api.current.pet();
-                            if (i >= 0) mark("cat" + i, namesOfCats[i]);
-                          }}
-                        >
+                        <button onClick={petCat}>
                           {tr("摸摸", "Pet ")}
                           {namesOfCats[state.cat]}
                           {memories.includes("cat" + state.cat) ? " ✓" : ""}
@@ -585,8 +721,9 @@ export default function Lake({
                         <button
                           className="lakePerformance"
                           onClick={() => {
-                            if (api.current.perform(state.act))
-                              mark("act" + state.act, shows[state.act]);
+                            if (!api.current.perform(state.act)) return;
+                            if (state.act === 1) dance(true);
+                            else mark("act" + state.act, shows[state.act]);
                           }}
                         >
                           {shows[state.act]}
@@ -594,7 +731,7 @@ export default function Lake({
                         </button>
                       )}
                       {near >= 0 && shop < 0 && !state.sitting && (
-                        <button className="lakePrimary" onClick={enjoy}>
+                        <button className="lakePrimary" onClick={() => enjoy()}>
                           {action[near]}
                         </button>
                       )}
@@ -642,28 +779,60 @@ export default function Lake({
                     </>
                   )}
                 </div>
-                <div className="lakeKeys">
-                  {keys.map(([code, s, name]) => (
-                    <button
-                      key={code}
-                      aria-label={name}
-                      onPointerDown={(e) => {
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        api.current.press?.(code);
-                      }}
-                      onLostPointerCapture={() => api.current.release?.(code)}
-                      onPointerCancel={() => api.current.release?.(code, true)}
-                      onClick={(e) => {
-                        if (e.detail === 0) {
+                {race ? (
+                  <Regatta
+                    en={en}
+                    state={state}
+                    best={book.log.best}
+                    end={() => api.current.endRace?.()}
+                    retry={() => guide(1, "regatta")}
+                  />
+                ) : solo ? (
+                  <SilkDance
+                    api={api}
+                    en={en}
+                    still={still}
+                    end={(done) => {
+                      dance(false);
+                      if (done) mark("act1", tr("彩绸结同心", "Silk in harmony"));
+                    }}
+                  />
+                ) : challenge ? (
+                  <Challenge
+                    key={challenge}
+                    book={book}
+                    en={en}
+                    still={still}
+                    api={api}
+                    enjoy={enjoy}
+                    mark={mark}
+                    hitRef={hitRef}
+                  />
+                ) : null}
+                {!solo && (
+                  <div className="lakeKeys">
+                    {keys.map(([code, s, name, english]) => (
+                      <button
+                        key={code}
+                        aria-label={tr(name, english)}
+                        onPointerDown={(e) => {
+                          e.currentTarget.setPointerCapture(e.pointerId);
                           api.current.press?.(code);
-                          api.current.release?.(code);
-                        }
-                      }}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
+                        }}
+                        onLostPointerCapture={() => api.current.release?.(code)}
+                        onPointerCancel={() => api.current.release?.(code, true)}
+                        onClick={(e) => {
+                          if (e.detail === 0) {
+                            api.current.press?.(code);
+                            api.current.release?.(code);
+                          }
+                        }}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </>

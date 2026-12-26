@@ -3,7 +3,7 @@
 export const arrivals=Object.freeze({
  hangzhou:{city:'杭州|Hangzhou',region:'浙江 · 杭州|Zhejiang · Hangzhou',title:'西湖灯船迎岁|Lanterns on West Lake',subtitle:'沿白堤开启西湖十景|Discover the ten scenes',art:'/places/hangzhou/arrival.webp'},
  hongcun:{city:'黄山宏村|Hongcun',region:'安徽 · 黄山|Anhui · Huangshan',title:'鱼灯寻月|The missing scales',subtitle:'画桥下漂来一封信|A letter drifts under the bridge',art:'/places/hongcun/moon-letter.webp'},
- beijing:{city:'北京什刹海|Beijing',region:'北京 · 什刹海|Beijing · Shichahai',title:'胡同年礼|New Year in the hutongs',subtitle:'冰湖、红灯与邻家年饭|Ice, lanterns and reunion dinner',art:'/places/beijing/arrival.webp'},
+ beijing:{city:'北京什刹海|Beijing',region:'北京 · 什刹海|Beijing · Shichahai',title:'胡同年味|Hutong New Year',subtitle:"鼓楼回声、银锭观山，循着胡同灯火去团圆。|Follow the Drum Tower's echoes and hutong lanterns home.",art:'/places/beijing/arrival.webp'},
  hemu:{city:'阿勒泰禾木|Hemu',region:'新疆 · 阿勒泰|Xinjiang · Altay',title:'雪落禾木|Snow over Hemu',subtitle:'沿着雪道进村|Follow the snow trail',art:'/places/hemu/welcome.webp'},
  sanya:{city:'三亚|Sanya',region:'海南 · 三亚|Hainan · Sanya',title:'南海迎春|New Year by the sea',subtitle:'向海风与珊瑚花园出发|Sail towards the coral gardens',art:'/places/sanya/arrival.webp'},
  harbin:{city:'哈尔滨|Harbin',region:'黑龙江 · 哈尔滨|Heilongjiang · Harbin',title:'冰城灯语|Ice lantern tales',subtitle:'走进冰雪大世界|Enter the ice and snow park',art:'/places/harbin/arrival.jpg'},

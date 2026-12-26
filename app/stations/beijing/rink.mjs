@@ -4,6 +4,17 @@ import { sculpt } from "./people.mjs";
 import { texture } from "./surface.mjs";
 import { randomStream } from "./season.mjs";
 
+// The pole tip plants on the ice for a push, then lifts off for recovery.
+// Both handles are solved in world space, including the smaller children's sleds.
+const grip=new T.Vector3();
+export function pushPoles(actor,chair,angle,lift=0) {
+  for(const [i,pole] of chair.children.entries()){
+    pole.rotation.x=angle;
+    pole.position.set(i?.383:-.383,.95*Math.cos(angle)+(.026+lift)/chair.scale.y,.248-.16*angle);
+    actor.reach(i,chair.localToWorld(grip.copy(pole.position)),1);
+  }
+}
+
 export function rink(scene,{mat,player,guest},kit) {
   const frame=sculpt(mat,a=>{
     for(let i=0;i<64;i++){
@@ -44,15 +55,15 @@ export function rink(scene,{mat,player,guest},kit) {
   scene.add(sled);
 
 
-  const poles=[-1,1].map(s=>{
+  for(const s of [-1,1]){
     const pole=sculpt(mat,a=>{
       a("tube",0x453626,0,-.44,0,.024,.99,.024);
       a("tube",0xffcb77,0,.052,0,.036,.214,.036);
       a("bud",0xadb2b1,0,-.95,0,.031);
     });
-    pole.position.set(.447*s,.89,.245);
-    sled.add(pole);return pole;
-  });
+    pole.position.set(.383*s,.97,.245);
+    sled.add(pole);
+  }
   const spare=sled.clone();
   spare.position.set(16.7,-.23,29.1);spare.rotation.y=-1.3;
   scene.add(spare);
@@ -99,13 +110,16 @@ export function rink(scene,{mat,player,guest},kit) {
       actor.model.position.set(x,i===0?-.31:-.288,z);
       actor.pose(t,t*3.76+i,dir,still?0:.88,0,true);
       chair.position.set(x,-.228,z);chair.rotation.y=PI-dir;
-      for(const p of chair.children)p.rotation.x=still?0:Math.sin(t*3.76+i)*.54;
+      const phase=t*3.76+i;
+      pushPoles(actor,chair,still?0:Math.sin(phase)*.49,still?0:.085*Math.max(0,-Math.cos(phase)));
     });
     if(!ride){trail.count=0;head=0;last=null;return;}
     const {pos,heading,target,gates:course,cooldown}=ride;
     sled.position.set(pos[0],-.236,pos[1]);sled.rotation.y=PI-heading;
-    for(const p of poles)p.rotation.x=.49-.99*(cooldown/.42);
     player.model.position.set(pos[0],-.296,pos[1]);
+    const sweep=1-cooldown/.42;
+    const recovery=Math.max(0,(sweep-.7)/.3);
+    pushPoles(player,sled,still?0:-.46+Math.min(sweep/.7,1)*.96-.96*recovery,still?0:.103*Math.sin(recovery*PI));
     gates.forEach((g,i)=>{
       g.visible=i<course.length && i>=target;
       if(!g.visible)return;

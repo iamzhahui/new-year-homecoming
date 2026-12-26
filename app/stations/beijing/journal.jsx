@@ -1,31 +1,21 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight,Camera,Check,Download,Ear,Footprints,Gift,MapPin,Play,RefreshCw,Scissors } from "lucide-react";
+import { Camera,Check,Download,Ear,Footprints,Gift,MapPin,Play,Scissors } from "lucide-react";
 import { stops,places } from "./plan.mjs";
-import { labels,stampCount,litHouses,households,sounds,wishes } from "./festival.mjs";
-import { paperArt,lordRabbit,candyArt,dumplingArt,groupPicture,yearPrint } from "./art.mjs";
+import { labels,stampCount,litHouses,households,sounds } from "./festival.mjs";
+import { paperArt,lordRabbit,candyArt,dumplingArt,groupPicture,yearPrint,keepsake } from "./art.mjs";
 import { courses } from "./ice.mjs";
 import { CanvasArt,saveArt,DrumBeats } from "./workbench.jsx";
 import { downloadPhoto } from "./album.mjs";
-import { Door } from "./courtyard.jsx";
 import { stagePicture } from "./playhouse.mjs";
 
 const trail=["drum","lane","ink","sweet","rabbit","bridge","sound","tea","ice","stage","stone","home","paper","qiao","lu","yan","dinner"];
-function suggest(id,book) {
-  const i=trail.indexOf(id);
-  if(id==="home" && !book.qiao)return "qiao";
-  if(id==="paper" && !book.dinner)return "dinner";
-  if(id==="sweet" && !book.yan)return "yan";
-  if(id==="ice" && !book.bridge)return "bridge";
-  const rest=trail.slice(i+1).concat(trail.slice(0,i));
-  return rest.find(k=>!book[k])||rest[0]||"paper";
-}
 const memories={
   drum:"鼓音拐进斜街，挂着红灯的老牌楼就在眼前。|The drum led you to the lanterns under the arch.",
   lane:"木版、红果、长耳朵。下回再走这条街，认得路了。|Block, berries, big ears. Now you know the shopfronts.",
   rabbit:"彩塑已摆上团圆院正房的柜子。|Your painted figure is in the reunion hall.",
   ink:"两张抱鱼娃娃已贴在团圆院门上。|Two lucky prints frame the family gate.",
-  sweet:"收在年货袋里了。给小燕儿带一串吧。|Packed for the neighbours. Take one to Yan.",
+  sweet:"走近街坊，点「递一串」，把你配的果子分给大家。|Stand by a neighbour and hand over a skewer of your own fruit mix.",
   bridge:"桥上留住了西山、后海和今天的天色。|A view of the lake and the Western Hills.",
   sound:"三拍年声，封在一张可以再听的湖边声景卡里。|A lakeside keepsake you can play again.",
   tea:"听完一段年书，改天再来换一段。|A tea tale to remember. Come back for another.",
@@ -47,7 +37,7 @@ const replies=[
     "给爸爸留两个！灯笼送你啦。|I’ll save two for Dad! Here’s a lantern.",
     "咔嚓！这糖真脆。我的小灯笼送给你！|Crunch! Brittle sugar. My lantern is yours!"]
 ];
-const art={paper:paperArt,ink:yearPrint,rabbit:lordRabbit,sweet:candyArt,home:dumplingArt,dinner:groupPicture,stage:stagePicture};
+const art={qiao:keepsake,lu:keepsake,yan:keepsake,paper:paperArt,ink:yearPrint,rabbit:lordRabbit,sweet:candyArt,home:dumplingArt,dinner:groupPicture,stage:stagePicture};
 function description(id,data) {
   if(id==="sound" && data.trail?.every((n,i)=>n===data.notes[i])) {
     const where={2:"湖边冰车",3:"桥上鸽哨",4:"西窗铜铃"};
@@ -78,7 +68,6 @@ export function Artwork({id,data,t,photo,audio,save=false}) {
     {data.birds && <button className="bj-link" onClick={()=>audio.replay([3,1,3])}><Play/>{t("再听一声鸽哨|Hear the whistle")}</button>}
     <button className="bj-sub" onClick={()=>downloadPhoto(photo)}><Download/>{t("保存照片|Save photo")}</button>
   </div>;
-  if(households.includes(id))return <Door tone={data.tone} lines={wishes[data.couplet].slice(1)}/>;
   if(id==="drum" && data.taps)return <div className="bj-keepsake">
     <DrumBeats t={t} taps={data.taps}/>
     <button className="bj-sub" onClick={()=>audio.drum(data.taps)}><Play/>{t("重听我的鼓点|Replay my beats")}</button>
@@ -95,27 +84,6 @@ export function Artwork({id,data,t,photo,audio,save=false}) {
     {id==="tea" && <p>{t(data.story?"一只倒转的风车|The backwards pinwheel":"门外的半盘饺子|A plate of dumplings")}</p>}
   </div>;
 }
-export function Reward({id,book,t,photo,audio,visit,close,again,openBook,openCard}) {
-  const next=suggest(id,book);
-  return <div className="bj-work bj-reward">
-    <div className="bj-artboard"><Artwork key={id} id={id} data={book[id]} t={t} photo={photo} audio={audio} save/></div>
-    <div className="bj-how">
-      <div className="bj-earned"><Check/>{t("已收入年礼手账|Saved in your journal")}</div>
-      <h3>{t(labels[id])}</h3><p>{t(description(id,book[id]))}</p>
-      {households.includes(id) && <small>{t(["糖瓜系在小包上啦。|Candy on your bag. ","背上插好了小风车。|Your pinwheel is spinning. ","提着小灯笼走夜路吧。|Carry a lantern at night. "][households.indexOf(id)])}
-        {t("已点亮邻家门灯 |Neighbour gates lit ")}{litHouses(book)} / 3</small>}
-      {stampCount(book)===stops.length?
-        <button className="bj-primary" onClick={openCard}><Gift/>{t("年礼集齐，做一张年帖|All collected! Make a card")}<ArrowRight/></button>:
-        <button className="bj-primary" onClick={()=>visit(next,false)}><Footprints/>{t("去|Visit ")}{t(places[next].name)}<ArrowRight/></button>}
-      <div className="bj-actions">
-        <button className="bj-sub" onClick={again}><RefreshCw/>{t("再玩|Replay")}</button>
-        <button className="bj-sub" onClick={()=>openBook(id)}><Gift/>{t("手账|Journal")}</button>
-        <button className="bj-link" onClick={close}>{t("继续逛|Keep walking")}</button>
-      </div>
-    </div>
-  </div>;
-}
-
 export function Journal({t,book,photo,openMap,visit,audio,selected,openCard}) {
   const [id,pick]=useState(selected || (book.paper?"paper":trail.find(k=>book[k])||"paper"));
   return <div className="bj-journal">

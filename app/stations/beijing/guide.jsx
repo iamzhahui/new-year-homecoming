@@ -1,7 +1,7 @@
 "use client";
 import { useMemo,useState } from "react";
 import { Footprints,MapPin,Navigation,ChevronLeft,ChevronRight,Check,BookOpen,FastForward,Play } from "lucide-react";
-import { stops,places,water,buildings,trees,lane,distance,PI } from "./plan.mjs";
+import { stops,places,sites,yards,shopsWithHosts,companion,water,buildings,trees,lane,distance,PI } from "./plan.mjs";
 import { route } from "./walk.mjs";
 import { labels,stampCount } from "./festival.mjs";
 import {StationMapSurface} from "../../station-ui/StationUI.jsx";
@@ -90,12 +90,15 @@ function AtlasArt({hud,path,selected,t}) {
 }
 
 export function Guide({t,book,hud,visit,openBook,want,play}) {
-  const [sel,select]=useState(places[want]||hud.near||places.paper);
+  const [sel,select]=useState(sites[want]||hud.near||places.drum);
+  const landmark=places[sel.id]||companion(sel.id)||places.lane;
   const path=useMemo(()=>route(hud.pos,sel.at),[sel,hud.pos]);
   const dist=path?.reduce((n,p,i)=>n+distance(p,path[i-1]||hud.pos),0);
-  const index=stops.indexOf(sel);
-  const district=districts.find(([,ids])=>ids.includes(sel.id));
-  const here=hud.near===sel;
+  const index=stops.indexOf(landmark);
+  const district=districts.find(([,ids])=>ids.includes(landmark.id));
+  const here=hud.near?.id===sel.id;
+  const sideTrips=district===districts[0]?shopsWithHosts:district===districts[2]?yards:[];
+  const side=sel!==landmark;
   function browse(ids) {
     const dest=ids.find(k=>!book[k])||ids[0];
     select(places[dest]);
@@ -120,15 +123,15 @@ export function Guide({t,book,hud,visit,openBook,want,play}) {
       </div>
       <div className="bj-strip">
         <button className="bj-round" aria-label={t("上一处|Previous")} onClick={()=>next(-1)}><ChevronLeft/></button>
-        <div><small>{String(index+1).padStart(2,"0")} / {stops.length}　{t(district[0])}</small>
+        <div><small>{side?t("街坊邀约|Neighbours"):String(index+1).padStart(2,"0")+" / "+stops.length}　{t(district[0])}</small>
           <h3>{t(sel.name)}{book[sel.id] && <Check/>}</h3>
         </div>
         <button className="bj-round" aria-label={t("下一处|Next")} onClick={()=>next(1)}><ChevronRight/></button>
       </div>
       <div className="bj-map-detail">
         <strong>{t(sel.activity)}</strong>
-        <p>{t(sel.line)}</p>
-        <small><MapPin/> {here?t("你在这里|You are here")+" · ":""}{t(sel.npc)}　·　{t(labels[sel.id])}</small>
+        {!!sel.line && <p>{t(sel.line)}</p>}
+        <small><MapPin/> {here?t("你在这里|You are here")+" · ":""}{t(sel.npc)}{!side&&" · "+t(labels[sel.id])}</small>
       </div>
       <div className="bj-actions">
         {here?<button className="bj-primary" onClick={()=>play(sel.id)}>
@@ -137,12 +140,18 @@ export function Guide({t,book,hud,visit,openBook,want,play}) {
             <Footprints/>{t("带路|Walk")}{dist>2?" · "+Math.ceil(dist)+" m":""}</button>
           <button className="bj-sub" onClick={()=>visit(sel.id,true)}><FastForward/>{t("直达|Go now")}</button>
         </>}
-        <button className="bj-link" onClick={()=>openBook(sel.id)}><BookOpen/>{t("手账|Journal")} {stampCount(book)}/{stops.length}</button>
+        <button className="bj-link" onClick={()=>openBook(landmark.id)}><BookOpen/>{t("手账|Journal")} {stampCount(book)}/{stops.length}</button>
       </div>
       <div className="bj-place-list">
         {district[1].map(id=><button key={id} onClick={()=>select(places[id])} aria-pressed={id===sel.id}>
           <b>{stops.indexOf(places[id])+1}</b>{t(places[id].name)}{book[id] && <Check/>}</button>)}
       </div>
+      {!!sideTrips.length && <nav className="bj-extra" aria-label={t("街坊邀约|Neighbours")}>
+        <strong>{t("街坊邀约|Neighbours")}</strong>
+        {sideTrips.map(s=><button key={s.id} onClick={()=>select(s)} aria-pressed={s===sel} title={t(s.name)}>
+          {t(s.activity)}{book[s.id]&&<Check/>}
+        </button>)}
+      </nav>}
     </div>
   </div>;
 }

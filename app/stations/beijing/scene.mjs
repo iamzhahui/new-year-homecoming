@@ -1,16 +1,20 @@
 import * as T from "three";
 import { buildDisplays } from "./workshops.mjs";
 import { street,loadTown } from "./scenery.mjs";
-import { people } from "./people.mjs";
-import { carryGifts } from "./gifts.mjs";
+import { people,offerPoint,meetingPoint } from "./people.mjs";
+import { carryGifts,shareTreats } from "./gifts.mjs";
 import { flight } from "./pigeons.mjs";
 import { rink } from "./rink.mjs";
 import { createWeather } from "./surface.mjs";
-import { places, entrance, buildings, relative, height, bearing, distance, turn, PI, rad, ice, yearDrum,
-  nearby, clamp, signWalk } from "./plan.mjs";
-import { hit, route, move, free } from "./walk.mjs";
+import { places, entrance, roomAt, sites, height, bearing, distance, turn, PI, rad, ice, yearDrum,
+  nearby, clamp, signWalk, relative } from "./plan.mjs";
+import { hit, route, move, free, sight } from "./walk.mjs";
 import { startRide, advance, speed, thrust } from "./ice.mjs";
 import { strikeAt } from "./drum.mjs";
+import { pairView, workView, counterView, exchanges, frameView, followArm, gateZoom, tapNeighbour, meetingYaw, threshold, shotFov, streetFov } from "./camera.mjs";
+import { workMark, lookTarget, exitHeading } from "./neighbours.mjs";
+import { poses,stoneAt,taleTime } from "./encounters.mjs";
+import { playProps } from "./playprops.mjs";
 
 function dispose(root) {
   const used=new Set();
@@ -38,14 +42,16 @@ export async function roam(canvas,signal,options,events) {
   const cast=people(scene);
   const iceShow=rink(scene,cast,kit);
   const display=buildDisplays(scene,cast);
-  const gifts=carryGifts(cast,kit);
+  const gifts=carryGifts(cast,kit),treats=shareTreats(scene,cast);
+  const props=playProps(scene,cast,dispose);
   const flock=flight(scene,cast.mat,events.cue);
   const keys=new Set(),pad={x:0,y:0},ray=new T.Raycaster();
   const up=new T.Plane(new T.Vector3(0,1,0),0),point=new T.Vector3();
   let pos=entrance,yaw=0,tilt=.024,facing=0,pace=0,zoom=5.38,arm=5.38;
   const restore=options.current.restore;
   if(restore && free(restore.pos)){pos=restore.pos;facing=yaw=restore.yaw;tilt=-.113;}
-  let path=[],target=null,drag=null,ride=null,focus=null,routeIndex=0,goalYaw=0;
+  let greeting=null,gesture=null,elapsed=0,completed=null,impact=false;
+  let path=[],target=null,meeting=null,drag=null,ride=null,focus=null,routeIndex=0,goalYaw=0;
   let time=0,prev=0,lastReport=-1,lastSpot="",near=null,asleep=false,ready=false;
   let quality=low?.92:1.48;
   const pips=new T.InstancedMesh(new T.RingGeometry(.077,.132,10),
@@ -57,7 +63,7 @@ export async function roam(canvas,signal,options,events) {
     keys.clear();pad.x=pad.y=0;drag=null;
   }
   function stopPath() {
-    path=[];target=null;pips.count=0;
+    path=[];target=null;meeting=null;pips.count=0;
   }
   function drawPath() {
     let count=0,current=pos;
@@ -73,29 +79,51 @@ export async function roam(canvas,signal,options,events) {
   }
 
 
-  function approach(at,id,yawDeg) {
+  function approach(at,id,yawDeg,who=null) {
+    greeting=null;
     const trail=route(pos,at);
     if(!trail){events.blocked();return false;}
-    path=trail;target=id;goalYaw=yawDeg;drawPath();
+    path=trail;target=id;meeting=who;goalYaw=yawDeg;drawPath();
     lastReport=-1;return true;
   }
   function visit(id,immediate=false) {
-    const s=places[id];
+    const s=sites[id];
     if(!s || ride)return;
-    resetHeld();stopPath();focus=null;
+    resetHeld();stopPath();focus=null;greeting=null;
     if(immediate) {
       pos=s.at;yaw=facing=s.yaw*rad;tilt=id==="drum"?.024:-.141;
       lastReport=-1;events.arrive(id);
     } else approach(s.at,id,s.yaw);
   }
-  function nextSign(i) {
-    routeIndex=i;return approach(signWalk[i],"clue",-30);
+  function greet(kind="wave",who=cast.nearest(pos)) {
+    if(!who || ride || focus || options.current.play || options.current.track || options.current.paused)return;
+    const mark=kind==="give"?offerPoint(pos,who):null;
+    if(kind==="give"&&(!options.current.progress.sweet||!mark||greeting?.kind==="give"))return;
+    resetHeld();stopPath();events.manual();
+    facing=bearing(pos,who.at);
+    greeting={kind,who,elapsed:0,mark,origin:pos,view:mark?null:pairView(pos,who.at,yaw,cam.aspect,kind)};
+    if(!mark)events.cue(kind==="wave"?"click":"bell",.22,0,.38);
+    lastReport=-1;
+  }
+  function work(id){
+    resetHeld();stopPath();focus=null;
+    const at=workMark(id);
+    return approach(at,"work",["ice","bridge","sound"].includes(id)?sites[id].yaw:bearing(at,lookTarget(id))/rad);
+  }
+  function nextSign(i,task) {
+    resetHeld();stopPath();routeIndex=i;
+    return task==="stone"?approach(stoneAt(i),"clue",90):approach(signWalk[i],"clue",-30);
   }
   function finishRoute() {
-    const id=target;
+    const id=target,guest=meeting;
     if(goalYaw!=null){yaw=goalYaw*rad;facing=yaw;tilt=id==="drum"?.024:-.131;}
     stopPath();lastReport=-1;
-    if(id)events.arrive(id,routeIndex);
+    if(guest){
+      if(distance(pos,guest.at)<3.72 && sight(pos,guest.at)){
+        yaw=meetingYaw(pos,guest,cam.aspect,zoom,options.current.first);
+        greet("wave",guest);
+      }
+    }else if(id)events.arrive(id,routeIndex);
   }
   function walkTo(dt) {
     const next=path[0],dist=distance(pos,next);
@@ -129,14 +157,15 @@ export async function roam(canvas,signal,options,events) {
       }
     }
     // Click the people themselves to approach them, including through open shop fronts.
-    const actor=cast.locals.filter(p=>p.id && distance(p.at,pos)<14).find(p=>{
-      const q=p.actor.model.position.clone();q.y+=.98;q.project(cam);
-      return q.z>=-1 && q.z<=1 && Math.hypot((q.x-ndc.x)*rect.width*.5,(q.y-ndc.y)*rect.height*.5)<44;
-    });
-    if(actor && !options.current.track) {
-      if(path.length)events.manual();
-      if(near?.id===actor.id)events.interact(near.id);
-      else visit(actor.id);
+    const actor=!options.current.track&&tapNeighbour(cast.locals,cam,ray,ndc,rect.width,rect.height);
+    if(actor){
+      if(distance(pos,actor.at)<3.72 && sight(pos,actor.at))greet("wave",actor);
+      else{
+        const at=meetingPoint(pos,actor);
+        if(!at){events.blocked();return;}
+        resetHeld();stopPath();events.manual();
+        approach(at,actor.atTable?"dinner":actor.id||"person",bearing(at,actor.at)/rad,actor);
+      }
       return;
     }
     if(!ray.ray.intersectPlane(up,point))return;
@@ -146,16 +175,16 @@ export async function roam(canvas,signal,options,events) {
     approach(dest,"",null);
   }
   function rotate(dx,dy) {
-    if(ride)return;
-    yaw+=dx;tilt=clamp(tilt+dy,-.83,.86);
+    if(ride||options.current.play)return;
+    greeting=null;yaw+=dx;tilt=clamp(tilt+dy,-.83,.86);
   }
   function setFocus(type) {
-    focus=type;resetHeld();stopPath();
+    greeting=null;focus=type;resetHeld();stopPath();
     flock.reset();
     if(type==="lens") {yaw=-48*rad;tilt=-.058;}
   }
   function launch(course) {
-    stopPath();resetHeld();focus=null;
+    greeting=null;stopPath();resetHeld();focus=null;
     ride=startRide(course);yaw=facing=ride.heading;
     tilt=-.158;lastReport=-1;
   }
@@ -183,14 +212,22 @@ export async function roam(canvas,signal,options,events) {
     lastReport=-1;
   }
   const codes=["KeyW","KeyS","KeyA","KeyD","KeyQ","KeyE","ArrowLeft","ArrowRight","ArrowUp",
-    "ArrowDown","ShiftLeft","ShiftRight","Space","KeyF","KeyR","KeyM","KeyB","KeyC"];
+    "ArrowDown","ShiftLeft","ShiftRight","Space","KeyG","KeyH","KeyJ","KeyF","KeyR","KeyM","KeyB","KeyC","Digit1","Digit2","Digit3","Digit4","Digit5","Digit6"];
   on(window,"keydown",e=>{
     if(e.code==="Escape"){events.escape();return;}
     if(e.metaKey||e.altKey||e.ctrlKey||options.current.paused || !codes.includes(e.code))return;
+    if(!options.current.play&&e.code.startsWith("Digit"))return;
     if(e.target.closest?.("input,select,textarea") || (e.code==="Space" && e.target.closest?.("button")))return;
     e.preventDefault();
     if(e.repeat)return;
-    if(e.code==="KeyF" || (e.code==="Space" && !ride)) {
+    if(options.current.play) {
+      if(e.code==="KeyF" || e.code==="Space")events.act({});
+      else if(e.code.startsWith("Digit"))events.act({choice:Number(e.code.slice(-1))-1});
+      return;
+    }
+    if(e.code==="KeyJ")greet("give");
+    else if(e.code==="KeyG"||e.code==="KeyH")greet(e.code==="KeyH"?"bow":"wave");
+    else if(e.code==="KeyF" || (e.code==="Space" && !ride)) {
       if(options.current.track)events.collect();
       else if(focus==="lens")events.shutter();
       else if(near)events.interact(near.id);
@@ -204,25 +241,41 @@ export async function roam(canvas,signal,options,events) {
     resetHeld();asleep=document.hidden;prev=0;
     events.visibility(asleep);
   });
+  function touchProp(x,y){
+    const rect=canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((x-rect.left)/rect.width*2-1,1-2*(y-rect.top)/rect.height),cam);
+    return props.pick(ray);
+  }
   on(canvas,"pointerdown",e=>{
     if(options.current.paused || drag || !e.isPrimary)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,job:options.current.play};
+    if(drag.job?.id==="stage" && drag.job.step>=3 && !drag.job.beat){
+      drag.stageX=touchProp(e.clientX,e.clientY).stageX;
+    }
   });
   on(canvas,"pointermove",e=>{
     if(!drag || e.pointerId!==drag.id)return;
     const dx=drag.x-e.clientX,dy=e.clientY-drag.y;
     drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
-    rotate(dx*.0054,dy*.0046);
+    if(drag.stageX!=null)drag.stageX=touchProp(e.clientX,e.clientY).stageX??drag.stageX;
+    else rotate(dx*.0054,dy*.0046);
   });
   on(canvas,"pointerup",e=>{
     if(e.pointerId!==drag?.id)return;
-    if(drag.moved<8 && !options.current.paused && !focus && !ride)clickWalk(e.clientX,e.clientY);
+    if(drag.job && drag.job===options.current.play && !drag.job.beat){
+      const hit=drag.stageX!=null?touchProp(e.clientX,e.clientY):touchProp(drag.sx,drag.sy);
+      const id=drag.job.id,stroke=id==="drum"&&drag.job.step<3?strikeAt(ray.ray):null;
+      const onStage=id==="stage"&&drag.job.step>=3;
+      if(!(id==="drum"&&drag.job.step<3&&stroke===null) && (!onStage||drag.stageX!=null&&hit.stageX!=null)){
+        events.act({canvas:true,dx:e.clientX-drag.sx,dy:e.clientY-drag.sy,...hit,stroke});
+      }
+    } else if(!drag.job && !options.current.play && drag.moved<8 && !options.current.paused && !focus && !ride)clickWalk(e.clientX,e.clientY);
     drag=null;
   });
   on(canvas,"lostpointercapture",()=>{drag=null;});
   on(canvas,"wheel",e=>{
-    if(options.current.paused || ride || focus)return;
+    if(options.current.paused || ride || focus || options.current.play)return;
     e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,2.7,7.6);
   },{passive:false});
   on(canvas,"webglcontextlost",e=>{e.preventDefault();asleep=true;events.lost();});
@@ -230,6 +283,7 @@ export async function roam(canvas,signal,options,events) {
   const held=(...keysToCheck)=>Number(keysToCheck.some(code=>keys.has(code)));
   function step(dt) {
     if(options.current.paused){resetHeld();return 0;}
+    if(options.current.play){greeting=null;keys.clear();pad.x=pad.y=0;return 0;}
     const f=held("KeyW","ArrowUp")-held("KeyS","ArrowDown")+pad.y;
     const s=held("KeyD")-held("KeyA")+pad.x;
     const spin=held("ArrowRight","KeyE")-held("ArrowLeft","KeyQ");
@@ -253,15 +307,38 @@ export async function roam(canvas,signal,options,events) {
       return 0;
     }
     const d=Math.hypot(f,s);
+    if(d>.07 || spin)greeting=null;
     if((d>.07 || spin) && path.length){stopPath();events.manual();}
     yaw+=dt*spin*2.03;
     const start=pos;
+    if(greeting?.mark){
+      // Walk the final metres in the street. The person stops and turns for the handoff.
+      const mark=greeting.mark,left=distance(pos,mark);
+      const k=Math.min(1,3.65*dt/Math.max(.001,left));
+      const candidate=pos.map((x,i)=>x+(mark[i]-x)*k);
+      if(!cast.clear(candidate))greeting=null;
+      else{
+        pos=candidate;
+        if(k===1&&greeting.returning)greeting=null;
+        else if(k===1){
+          greeting.mark=null;
+          greeting.view=pairView(pos,greeting.who.at,yaw,cam.aspect);
+          events.cue("bell",.22,0,.41);
+        }
+      }
+    }else if(greeting)greeting.elapsed+=dt;
     if(path.length)walkTo(dt);
     else if(d>.07) {
       const stride=(held("ShiftLeft","ShiftRight")?6.7:4.55)*dt/Math.max(1,d);
       const dx=stride*(Math.sin(yaw)*f+Math.cos(yaw)*s);
       const dz=stride*(-Math.cos(yaw)*f+Math.sin(yaw)*s);
-      pos=move(pos,dx,dz);
+      const candidate=move(pos,dx,dz);
+      if(cast.clear(candidate))pos=candidate;
+      else {
+        const slide=move(pos,dx,0);
+        if(dx && cast.clear(slide))pos=slide;
+        else if(cast.clear(move(pos,0,dz)))pos=move(pos,0,dz);
+      }
       facing=Math.atan2(dx,-dz);
     }
     const delta=distance(start,pos);
@@ -271,25 +348,38 @@ export async function roam(canvas,signal,options,events) {
     return Math.min(1,delta/(.001+dt*4));
   }
 
+  let lastRoom,shoulder=1;
   function camera(dt,inside) {
     const y=ride?-.22:height(pos);
+    const play=options.current.play;
+    const frame=play?workView(play.id,cam.aspect,play.index):greeting?.view;
+    const fov=frame?shotFov(cam.aspect,play?.id||"pair"):!inside&&!ride&&!focus&&!options.current.first?
+      streetFov(cam.aspect,pos):shotFov(cam.aspect,inside&&!inside.through&&!options.current.first?"desk":null);
+    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+    if(frame){frameView(cam,frame);cast.player.model.visible=true;return false;}
     const first=!ride && (focus==="lens" || options.current.first);
-    const goal=first?0:ride?4.68:inside?3.12:zoom;
-    const rise=inside?.406:ride?.35:.252;
-    let bound=goal;
-    if(!ride && !first) {
-      for(let s=.24;s<=goal;s+=.14) {
-        const check=[pos[0]-Math.sin(yaw)*s,pos[1]+Math.cos(yaw)*s];
-        if(hit(check,.21,1.22+rise*s) || height(check)>y+1.14) {bound=Math.max(0,s-.22);break;}
-      }
-    }
-    arm=Math.min(bound,arm+(bound-arm)*(1-Math.exp(-dt*6)));
+    const goal=first?0:ride?4.68:inside?3.12:gateZoom(pos,yaw,zoom,cam.aspect);
+    const {limit,cap,rise}=followArm(pos,yaw,goal,inside,!!ride);
+    arm=Math.min(limit,arm+(limit-arm)*(1-Math.exp(-dt*6)));
     const lens=first || arm<1.76;
-    const dy=lens?(focus==="lens"?1.61:1.52):1.29+rise*arm;
+    const dy=lens?(focus==="lens"?1.61:1.52):Math.min(cap,1.29+rise*arm);
     const pull=lens?0:arm;
     cam.position.set(pos[0]-Math.sin(yaw)*pull,y+dy,pos[1]+Math.cos(yaw)*pull);
-    const pitch=inside?.206:0;
+    const pitch=inside?.206:Math.min(0,(dy-1.29-rise*pull)*.148);
     cam.rotation.set(lens?tilt:tilt-pitch-(1-clamp((pull-1.8)/2,0,1))*.13,-yaw,0,"YXZ");
+    // Choose a shoulder once on entry instead of flipping it while the visitor sidesteps.
+    if(inside!==lastRoom){
+      lastRoom=inside;
+      shoulder=inside&&relative(pos,inside)[0]>.32?-1:1;
+    }
+    if(inside&&!inside.through&&!lens){
+      const desk=counterView(inside,pos,yaw,pull,dy,cam.aspect,shoulder);
+      if(desk){
+        cam.position.x=desk.eye[0];cam.position.z=desk.eye[1];
+        cam.rotation.y-=desk.angle;
+        cam.rotation.x+=(tilt+.137-desk.pitch-cam.rotation.x)*desk.weight;
+      }
+    }
     cast.player.model.visible=!lens;
     return lens;
   }
@@ -303,7 +393,7 @@ export async function roam(canvas,signal,options,events) {
   function render(ms) {
     if(asleep || signal.aborted || !canvas.clientWidth || !canvas.clientHeight)return;
     const conf=options.current;
-    // The scene under a modal only needs repainting on resize or a change to its settings or gifts.
+    // The optional map and journal only need a repaint on resize or preference changes.
     const resize=canvas.clientWidth!==width || canvas.clientHeight!==h;
     if(!resize && conf===pausedFrame)return;
     const period=conf.paused?142:low?32:16;
@@ -327,27 +417,60 @@ export async function roam(canvas,signal,options,events) {
       engine.setPixelRatio(ratio);engine.setSize(width,h,false);
       cam.aspect=width/h;cam.fov=cam.aspect<.85?68:61;cam.updateProjectionMatrix();
     }
+    if(gesture&&!conf.play){
+      const towardDoor=exitHeading(gesture.id,pos);
+      if(towardDoor!=null){yaw=facing=towardDoor;tilt=-.139;}
+    }
     const moveSpeed=step(dt);
     if(!conf.still && !conf.paused)time+=dt;
-    const indoor=!ride && buildings.find(b=>{
-      const [x,z]=relative(pos,b);
-      return Math.abs(x)<b.width/2 && Math.abs(z)<b.depth/2;
-    });
+    const indoor=!ride && roomAt(pos);
+    const exchange=greeting&&!greeting.mark?exchanges(greeting.kind,greeting.elapsed,conf.still,
+      distance(pos,greeting.who.at)/(.95+greeting.who.scale)):null;
+    if(exchange?.done){
+      // Leave a clear entrance: retrace the short walk after the neighbour takes the gift.
+      if(greeting.kind==="give"){
+        greeting.returning=true;greeting.mark=greeting.origin;greeting.view=null;
+      }else greeting=null;
+    }
     const lens=camera(dt,indoor);
     const light=climate.update(cam,pos,time,dt,conf,indoor);
     flock.update(cam,pos,time,conf.still,focus==="lens",conf.track?.site==="bridge");
     view(pos,light,time,conf.progress);
-    display(pos,conf.progress,time,light);
-    cast.update(pos,time,conf.still,focus==="lens");
-    cast.player.model.position.set(pos[0],height(pos)+(indoor?.059:.016),pos[1]);
-    cast.player.pose(time,ride?ride.cooldown*7:pace,facing,conf.still?0:moveSpeed,0,!!ride);
-    gifts(conf.progress,time,moveSpeed,!!ride,conf.still,light.light);
+    const job=conf.play;
+    if(gesture!==job){gesture=job;elapsed=0;impact=false;completed=null;}
+    const beat=job?.beat;
+    const telling=job?.id==="tea"&&!beat&&job.step>=2;
+    if(beat||telling||job?.id==="dinner")elapsed+=dt;
+    const phase=beat?Math.min(1,elapsed/beat.duration):0;
+    if(beat&&!impact && phase>=(beat.action==="throw"?.78:beat.action==="kick"?.17:.41)){
+      impact=true;
+      if(beat.fx)events.cue(beat.fx);
+      if(!beat.miss && beat.action==="kick")events.cue("foot",.69,.46);
+    }
+    const work=poses(job,phase,conf.still,elapsed);
+    const social=greeting?{...(greeting.mark?null:exchange),who:greeting.who}:null;
+    const chatOverTable=social?.reply&&indoor&&!indoor.through&&(social.who.id===near?.id||social.who.atTable);
+    if(chatOverTable)for(const motion of [social.player,social.reply])motion.counter=motion.rest=true;
+    cast.update(pos,time,conf.still,focus==="lens",conf.paused?0:dt,social,work,path[0],meeting);
+    // Sidestep along the free strip in front of the hall counter. The last frame is back at the walk mark.
+    const shift=work?.step?(32+work.servingX-pos[0])*work.step:0;
+    cast.player.model.position.set(pos[0]+shift,height(pos)+(indoor?.059:.016+threshold(pos)),pos[1]);
+    const heading=work?.family?facing*(1-work.step):job?.id==="stage" && (job.step>3||job.step===3&&!beat)?bearing(pos,[28.69,-10.94]):facing;
+    const stride=work?.family?work.stride:moveSpeed;
+    cast.player.pose(time,ride?ride.cooldown*7:pace+shift*5.6,heading,conf.still?0:stride,0,!!ride,work?.player||social?.player);
+    display(pos,conf.progress,time,job?.id);
+    props.update(job,phase,ms,conf.still,drag?.job===job?drag?.stageX:null);
+    gifts(conf.progress,time,moveSpeed,!!ride,conf.still,light.light,!!social||!!conf.play,
+      !!indoor || hit(pos,.81,.61,true));
+    treats(social,ms,conf.progress.sweet?.fruit,!!job||!!ride||lens);
     iceShow(ride,time,distance(pos,ice.at)<54,conf.still);
     near=ride?null:nearby(pos);
     if(lastReport<0 || ms-lastReport>100 || lastSpot!==near?.id) {
       lastSpot=near?.id;lastReport=ms;
       if(path.length)drawPath();
-      events.status({pos,yaw,tilt,near,lens,inside:indoor?.id,target,travelling:path.length>0,
+      const partner=greeting?.who||cast.nearest(pos);
+      const canShare=!!(conf.progress.sweet&&greeting?.kind!=="give"&&offerPoint(pos,partner));
+      events.status({pos,yaw,tilt,near,lens,partner:partner?.name,canShare,inside:indoor?.id,target,walkingTo:meeting?.name,travelling:path.length>0,
         birds:flock.caught(),watch:flock.watching(),
         remaining:path.reduce((n,p,i)=>n+distance(p,path[i-1]||pos),0),time:light.time,
         riding:ride?{count:ride.gates.length,target:ride.target,strokes:ride.strokes,
@@ -355,14 +478,19 @@ export async function roam(canvas,signal,options,events) {
           speed:speed(ride),assist:ride.assist,course:ride.course}:null});
     }
     engine.render(scene,cam);
+    if(beat && phase>=1 && completed!==job){completed=job;events.settled(job);}
+    if(telling && job.step<5 && completed!==job && elapsed>taleTime(job,conf.en) &&
+        (!events.speaking()||elapsed>16)){
+      completed=job;events.act({});
+    }
     if(!ready) {ready=true;events.ready();}
   }
   engine.setAnimationLoop(render);
   signal.addEventListener("abort",()=>{
     engine.setAnimationLoop(null);
-    climate.dispose();dispose(scene);dispose(kit);engine.dispose();
+    props.dispose();climate.dispose();dispose(scene);dispose(kit);engine.dispose();
   },{once:true});
-  return {visit,stopPath,resetHeld,launch,leaveIce,rotate,setFocus,nextSign,recenter,key,snapshot,faceSound,
+  return {visit,work,greet,stopPath,resetHeld,launch,leaveIce,rotate,setFocus,nextSign,recenter,key,snapshot,faceSound,
     followSound(track){resetHeld();return approach(places[track.site].at,"echo",null);},
     movePad(x,y){pad.x=x;pad.y=y;},
     toggleAssist(){if(ride)ride.assist=!ride.assist;},

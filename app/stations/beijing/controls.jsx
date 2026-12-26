@@ -1,12 +1,14 @@
 "use client";
 import { useEffect,useRef,useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Camera, Check, ChevronLeft,
-  ChevronRight, CirclePause, Eye, Footprints, Gift, Hand, Map as MapIcon, Moon, Navigation,
-  RotateCcw, Settings2, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from "lucide-react";
+  ChevronRight, CirclePause, Eye, Footprints, Hand, Map as MapIcon, Moon, Navigation,
+  RotateCcw, Settings2, Sun, Sunrise, Sunset, Volume2, VolumeX } from "lucide-react";
 import { phases } from "./season.mjs";
-import { places } from "./plan.mjs";
+import { sites,companion,stops,distance } from "./plan.mjs";
 import { stampCount } from "./festival.mjs";
-import { Choice,Drag } from "./workbench.jsx";
+import { Choice,Drag,DrumBeats } from "./workbench.jsx";
+import {cueFor,meterValue,meterWidth} from "./encounters.mjs";
+import {pigment} from "./art.mjs";
 import { courses } from "./ice.mjs";
 import {StationHeader} from "../../station-ui/StationUI.jsx";
 
@@ -15,7 +17,48 @@ export function Round({title,onClick,children,extra="",active}) {
     aria-pressed={active}>{children}</button>;
 }
 
-export function Panel({t,title,children,close,kind,tag}) {
+function Aim({job,still}) {
+  const tick=useRef(null);
+  useEffect(()=>{
+    let frame;
+    function sync(ms) {
+      const value=job.beat?.power??meterValue(job,ms,still);
+      tick.current.style.left=value*100+"%";
+      if(!still&&!job.beat)frame=requestAnimationFrame(sync);
+    }
+    sync(performance.now());
+    return ()=>cancelAnimationFrame(frame);
+  },[job,still]);
+  return <div aria-hidden="true" className="bj-aim"><i style={{width:meterWidth(job,still)*200+"%"}}/><b ref={tick}/></div>;
+}
+
+export function PlayBar({t,job,book,act,leave,settings,change}) {
+  const site=sites[job.id],busy=!!job.beat;
+  const cue=job.beat?.cue||cueFor(job,book);
+  const progress=cue.progress??job.step;
+  return <>
+    <div className="bj-playing">
+      <Round onClick={leave} title={t("继续逛|Return to walk")}><ChevronLeft/></Round>
+      <div><b>{t(site.activity)}</b><small>{t(cue.person||site.npc)}{cue.goal?"  ·  "+Math.max(0,progress)+" / "+cue.goal:""}</small></div>
+      <Round title={t(settings.mute?"开启声音|Unmute":"静音|Mute")} onClick={()=>change("mute",!settings.mute)}>
+        {settings.mute?<VolumeX/>:<Volume2/>}</Round>
+    </div>
+    <div className="bj-gesture">
+      {job.id==="drum" && <DrumBeats t={t} taps={job.parts}/>}
+      <p role="status" className={job.message?"bj-retry":""}>{t(job.message||cue.hint)}</p>
+      {cue.meter&&<Aim job={job} still={settings.still}/>}
+      <div className="bj-tools-in-hand">
+        {cue.choices.map((name,i)=><button key={name} aria-label={t(name)} disabled={cue.disabled?.includes(i)}
+          aria-disabled={busy} onClick={()=>act({choice:i})}>
+          {cue.palette&&<i style={{backgroundColor:pigment[i]}}/>}{t(name)}<kbd>{i+1}</kbd></button>)}
+        {cue.verb&&<button className="bj-primary" aria-disabled={busy} onClick={()=>act({})}>
+          <Hand/>{t(cue.verb)}<kbd>F</kbd></button>}
+      </div>
+    </div>
+  </>;
+}
+
+export function GuidePage({t,title,children,close,kind}) {
   const ref=useRef(null);
   useEffect(()=>{
     const target=ref.current, opener=document.activeElement;
@@ -23,27 +66,14 @@ export function Panel({t,title,children,close,kind,tag}) {
     target.focus({preventScroll:true});
     return ()=>{if(opener?.isConnected)opener.focus({preventScroll:true});};
   },[kind]);
-  function tab(e) {
-    if(e.key!=="Tab")return;
-    const controls=[...ref.current.querySelectorAll('button:enabled,input,[tabindex="0"]')].filter(o=>o.offsetWidth);
-    if(!controls.length)return;
-    const focused=document.activeElement;
-    if(e.shiftKey && (focused===controls[0] || focused===ref.current)) {
-      e.preventDefault();controls.at(-1).focus();
-    } else if(!e.shiftKey && focused===controls.at(-1)){
-      e.preventDefault();controls[0].focus();
-    }
-  }
-  return <div className="bj-shade" onPointerDown={e=>{if(e.target===e.currentTarget)close();}}>
-    <div role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={tab}
-      className={"bj-panel bj-panel-"+kind}>
-      <div className="bj-panelhead"><span className="bj-seal">京</span>
-        <div><small>{tag||t("北京 · 什刹海|Beijing · Shichahai")}</small><h2>{title}</h2></div>
-        <Round title={t("关闭|Close")} onClick={close}><X/></Round>
-      </div>
-      <div className="bj-scrollbody">{children}</div>
-    </div>
-  </div>;
+  return <section aria-label={title} tabIndex={-1} ref={ref} className={"bj-page bj-page-"+kind}>
+    <header className="bj-pagehead">
+      <Round title={t("回到街上|Resume exploring")} onClick={close}><ChevronLeft/></Round>
+      <div><small>{t("北京 · 什刹海|Beijing · Shichahai")}</small><h2>{title}</h2></div>
+      <span className="bj-seal">京</span>
+    </header>
+    <div className="bj-scrollbody">{children}</div>
+  </section>;
 }
 
 export function Top({t,hud,settings,change,actions,exit,book,clockOffset,task}) {
@@ -83,8 +113,10 @@ export function Joystick({api,t}) {
 }
 
 export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,openMap}) {
-  const to=places[hud.target];
-  const target=to?.name || (mission==="lane"?"下一面幌子|Next banner":"街巷|Lane");
+  const to=sites[hud.target],other=hud.inside?null:companion(hud.near?.id);
+  const closest=()=>stops.reduce((a,b)=>distance(hud.pos,a.at)<distance(hud.pos,b.at)?a:b);
+  const name=hud.partner||hud.near?.npc;
+  const target=hud.walkingTo||to?.name || (mission==="lane"?"下一面幌子|Next banner":mission==="stone"?"下一座门墩|Next carving":mission==="work"?"到跟前去|Approaching":"街巷|Lane");
   return <>
     <div className="bj-walk">
       <Joystick api={api} t={t}/>
@@ -98,10 +130,18 @@ export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,
     {hud.travelling?<div className="bj-route">
       <Footprints/><div><b>{t(target)}</b><small>{t(mission==="drum"?"回声越来越近|Follow the echo":"正在带路|Walking")} · {Math.ceil(hud.remaining)} m</small></div>
       <Round title={t("停下|Stop")} onClick={cancel}><CirclePause/></Round>
-    </div>:hud.near?<div className="bj-action">
-      <span>{t(hud.near.npc)}{book[hud.near.id]?"  ·  "+t("再访|Revisit"):""}</span>
-      <button onClick={()=>interact(hud.near.id)}>{t(hud.near.activity)}<kbd>F</kbd><Hand/></button>
-    </div>:<button className="bj-find" onClick={()=>openMap("paper")}><Gift/>{t(book.paper?"看看窗花|My paper cut":"去剪窗花|Cut a flower")}<ChevronRight/></button>}
+    </div>:name?<div className="bj-action">
+      <span>{t(name)}{book[hud.near?.id]?"  ·  "+t("再访|Revisit"):""}</span>
+      {hud.partner && <div className="bj-greetings">
+        <button onClick={()=>api.current.greet("wave")}><Hand/>{t("招手|Wave")}<kbd>G</kbd></button>
+        <button onClick={()=>api.current.greet("bow")}>{t("拜年|Bow")}<kbd>H</kbd></button>
+        {hud.canShare && <button title={t("把糖葫芦递给街坊|Offer your tanghulu")} onClick={()=>api.current.greet("give")}>{t("递一串|Share")}<kbd>J</kbd></button>}
+      </div>}
+      {other && <div className="bj-continue">
+        <button onClick={()=>interact(other.id)}>{t(other.activity)}<ChevronRight/></button>
+      </div>}
+      {hud.near && <button onClick={()=>interact(hud.near.id)}>{t(hud.near.activity)}<kbd>F</kbd></button>}
+    </div>:<button className="bj-find" onClick={()=>openMap(closest().id)}><MapIcon/>{t(closest().name)}<ChevronRight/></button>}
   </>;
 }
 
@@ -141,12 +181,13 @@ export function Settings({t,change,settings:s,camera,timeOnly,reset}) {
       <div className="bj-settingrows">{row("第一视角|First person","first")}{row("省电画质|Low power","low")}
         {row("静音|Mute","mute")}</div>
       <Drag t={t} title="环境与音效|World sound" value={s.effects*100} change={v=>change("effects",v/100)}/>
-      <Drag t={t} title="器乐|Music" value={s.music*100} change={v=>change("music",v/100)}/>
+      <Drag t={t} title="器乐 · 胡同应春|Music · Spring in the Hutongs" value={s.music*100} change={v=>change("music",v/100)}/>
       <div className="bj-actions">
         <button className="bj-sub" onClick={camera}><Camera/>{t("拍照|Photo")}</button>
         <button className="bj-sub" onClick={reset}><RotateCcw/>{t("回鼓楼街口|Return to tower")}</button>
       </div>
-      <small>{t("点击路面行走，拖动画面环顾。WASD 行走，左右键转身，F 互动，M 游图，B 手账，R 回正。|Tap to move, drag to look. WASD move, arrows turn, F interact, M map, B book, R recenter.")}</small>
+      <small>{t("点路面行走，点街坊走近招手，拖动画面环顾。做过糖葫芦就能分给街坊。|Tap the ground to walk, tap a neighbour to approach and wave, or drag to look around. Make tanghulu to share it.")}</small>
+      <small>{t("WASD 走动，左右键转身，G 招手，H 拜年，J 递一串，F 动手，1–6 选材料或动作，Esc 返回，M 地图，B 手账，R 回正。|WASD move, arrows turn, G wave, H bow, J share, F act, 1–6 choose, Esc back, M map, B journal, R recenter.")}</small>
       <small>{t("沿用鼓楼、烟袋斜街、银锭桥与前后海的方位。铺子、住户及冰场路线为春节游戏创作。|Landmarks follow local geography. Shops, residents and rink courses are fictional.")}</small>
     </>}
   </div>;

@@ -20,3 +20,9 @@ test("Real existing Beijing rewards determine the main and side itinerary withou
   assert.equal(nextArrivalQuest(book).id,null);
   assert.equal(nextArrivalQuest(book).progress,"17/17");
 });
+
+test("Neighbourhood invitations display their own side progress without changing the keepsake total",()=>{
+  const visit=nextArrivalQuest({jian:{visits:1}},null,"pitch");
+  assert.equal(visit.id,"pitch");assert.equal(visit.kind,"side");assert.equal(visit.title,"投壶|Pitch pot");assert.equal(visit.progress,"1/8");
+  assert.equal(nextArrivalQuest({jian:{visits:1}}).id,"drum");
+});

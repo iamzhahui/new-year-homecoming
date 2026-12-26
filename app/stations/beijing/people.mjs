@@ -1,6 +1,8 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { PI, bearing, distance, height, lane, local, places, rad, turn, clamp } from "./plan.mjs";
+import { PI, bearing, distance, height, roomAt, clamp,turn,table,sites } from "./plan.mjs";
+import { neighbours,promenades,socialPose,neighbourAt,stoolHeight,workMark } from "./neighbours.mjs";
+import { free,sight,clearLine } from "./walk.mjs";
 import { softSpot } from "./surface.mjs";
 
 // Bake the pieces of each articulated part together. Feet, mittens, torso and head still move independently.
@@ -108,7 +110,7 @@ function outfit(index,mat) {
       a("box",0x9e5040,0,.759,.235,.204,.122,.017);
     }
   });
-  const legs=[],arms=[];
+  const legs=[],upper=[],lower=[];
   for(const s of [-1,1]){
     legs.push(sculpt(mat,a=>{
       a("tube",coal,0,-.209,0,.107,.423,.112);
@@ -116,42 +118,207 @@ function outfit(index,mat) {
       a("tube",hero?cream:0x535866,0,-.346,0,.122,.053,.126);
       a("ball",0x2d2730,0,-.503,.045,.119,.039,.178);
     }));
-    arms.push(sculpt(mat,a=>{
-      a("ball",color,s*.048,-.153,0,.111,.247,.112,s*.21);
-      a("ball",hero?cream:scarf,s*.09,-.322,.017,.112,.062,.119,s*.19);
-      a("ball",hero?0x8c2d23:skin,s*.096,-.386,.032,.089,.096,.099);
-      a("bud",hero?0x8c2d23:skin,s*.05,-.386,.105,.038,.046,.04);
+    upper.push(sculpt(mat,a=>{
+      a("tube",color,0,-.119,0,.101,.239,.104);
+      a("ball",color,0,-.02,0,.105,.106,.104);
+      a("ball",color,0,-.232,0,.1,.085,.102);
+    }));
+    lower.push(sculpt(mat,a=>{
+      a("tube",color,0,-.085,0,.101,.17,.103);
+      a("tube",hero?cream:scarf,0,-.15,0,.108,.062,.11);
+      a("ball",hero?0x8c2d23:skin,0,-.232,.006,.086,.1,.092);
+      a("bud",hero?0x8c2d23:skin,-s*.063,-.222,.052,.047,.052,.043);
     }));
   }
-  return [body,head,...legs,...arms];
+  return [body,head,...legs,...upper,...lower];
 }
 const redHat=0xc83626;
 
+// Solve a two-link sleeve against a mitten target. The elbow bends out from the coat.
+const down=new T.Vector3(0,-1,0),delta=new T.Vector3(),pole=new T.Vector3(),joint=new T.Vector3();
+function bend(arm,forearm,palm,side){
+  delta.subVectors(palm.position,arm.position);
+  const d=clamp(delta.length(),.08,.477);
+  delta.normalize();
+  palm.position.copy(arm.position).addScaledVector(delta,d);
+  pole.set(.55*side,-.9,-.59);
+  pole.addScaledVector(delta,-delta.dot(pole)).normalize();
+  joint.copy(delta).multiplyScalar(d*.5).addScaledVector(pole,Math.sqrt(.24**2-d*d*.25));
+  forearm.position.copy(arm.position).add(joint);
+  arm.quaternion.setFromUnitVectors(down,joint.normalize());
+  forearm.quaternion.setFromUnitVectors(down,delta.subVectors(palm.position,forearm.position).normalize());
+}
+
 function person(parts,size,spot) {
-  const model=new T.Group();
-  const [body,head,l,r,a,b]=parts.map(o=>o.clone());
-  head.position.set(0,1.431,0);
+  const model=new T.Group(),waist=new T.Group(),torso=new T.Group();
+  const [body,head,l,r,a,b,c,d]=parts.map(o=>o.clone());
+  const palms=[new T.Group(),new T.Group()],arms=[a,b],sleeves=[c,d];
+  waist.position.y=.605;torso.position.y=-.605;
   for(const [i,leg] of [l,r].entries())leg.position.set(i?.129:-.129,.54,0);
-  for(const [i,arm] of [a,b].entries())arm.position.set(i?.22:-.22,1.085,0);
-  model.add(body,head,l,r,a,b);
+  for(const [i,arm] of arms.entries())arm.position.set(i?.223:-.223,1.08,0);
+  torso.add(body,head,...arms,...sleeves,...palms);
+  waist.add(torso);model.add(waist,l,r);
   const patch=new T.Mesh(new T.PlaneGeometry(1.24,.93),new T.MeshBasicMaterial({map:spot,color:0x291d25,
     opacity:.76,transparent:true,depthWrite:false}));
   patch.rotation.x=-PI/2;patch.position.y=.018;model.add(patch);
   model.scale.setScalar(size);
-  return {model,left:a,pose(t,pace,heading,walk,look,seated=false){
+  function reach(i,world,weight) {
+    // Resolve in the rotated waist frame, with the same limb lengths used when walking.
+    palms[i].position.lerp(torso.worldToLocal(world),weight);
+    bend(arms[i],sleeves[i],palms[i],i?1:-1);
+  }
+  return {model,head,body,palms,waist,reach,pose(t,pace,heading,walk,look,seated=false,motion){
     model.rotation.y=PI-heading;
-    const stride=Math.sin(pace)*.63*walk;
-    head.rotation.y=look;
-    head.rotation.z=Math.sin(t*1.21)*.038;
-    head.rotation.x=Math.sin(t*1.4)*.031;
-    l.rotation.x=seated?-1.04:stride;
+    const stride=Math.sin(pace)*.64*walk;
+    const kind=motion?.action||"", p=clamp(motion?.phase||0,0,1);
+    const lift=motion?.weight??Math.sin(PI*p)**.72;
+    const bob=.032*Math.abs(stride)+Math.sin(t*2)*.008;
+    const bow=kind==="bow"?lift:0;
+    const space=motion?.space??1;
+    const clearance=clamp((space-.357)/.356,.05,1);
+    const roll=kind==="roll"?lift:0;
+    const work=["offer","take","drum","stir","pull","paint","hammer","catch","throw","cut"].includes(kind)?lift:0;
+    head.rotation.set(Math.sin(t*1.4)*.031+bow*(.18+.127*(1-clearance))+(kind==="nod"?lift*.29:work*.095)+bow*(motion?.counter?.12:0),look,Math.sin(t*1.21)*.038);
+    waist.position.y=.605+bob-.099*roll;
+    waist.rotation.set(bow*(motion?.counter?.138:.39)*clearance+work*(motion?.lean??.21)+roll*.81-(kind==="kick"?lift*.19:0),kind==="wave"?-.094*lift:0,kind==="kick"?lift*.087:0);
+    head.position.set(0,1.431,0);
+    l.rotation.x=seated?-1.04:stride-(kind==="kick"?lift*1.2:0);
     r.rotation.x=seated?-1.04:-stride;
-    a.rotation.x=seated?-.98+stride*.45:-stride*.86;
-    b.rotation.x=seated?-.98+stride*.45:stride*.86;
-    body.position.y=.033*Math.abs(stride)+Math.sin(t*2)*.009;
-    head.position.y=1.431+body.position.y;
+    for(let i=0;i<2;i++){
+      const s=i?1:-1, palm=palms[i].position;
+      const swing=seated?.95+s*stride*.45:s*stride*.86;
+      palm.set(s*.308,1.086-.445*Math.cos(swing),.068+.438*Math.sin(swing));
+      if(motion?.counter && !motion.rest)palm.set(s*.181,1.245,.395);
+      if(motion?.plate)palm.set(s*.152,1.05,.45);
+      let x=palm.x,y=palm.y,z=palm.z;
+      if(kind==="roll"){
+        x=s*.167;y=.902;z=.448;
+      } else if(kind==="wave" && i===1){
+        x=.452+.128*Math.cos(5*PI*p);y=1.412+.048*Math.sin(PI*4*p);z=.184;
+      } else if(kind==="bow"){
+        x=s*.072;y=1.104+.036*Math.sin(PI*3*p);z=motion?.counter?.418+(i?.016:-.016):.282+.114*clearance+(i?.035:-.035);
+      } else if(kind==="clap"){
+        x=s*(.083+.16*Math.abs(Math.cos(p*PI*3)));y=1.095;z=.376;
+      } else if(kind==="pull"){
+        x=s*(.144+.227*Math.sin(PI*p));y=1.314;z=.432;
+      } else if(kind==="drum"||kind==="hammer"){
+        if(i===(motion?.side??1)){x=s*.167;y=1.44-.36*Math.sin(p*PI);z=.46;}
+      } else if(kind==="throw"&&i===1){
+        x=.266;y=1.387+.086*Math.sin(PI*p);z=clamp(p*1.53-.22,-.23,.48);
+      } else if(kind==="cut"||kind==="paint"||kind==="stir"){
+        x=s*.134+(i?.152*Math.sin(5*PI*p):0);y=1.094+(i?.056*Math.cos(4*PI*p):0);z=i?.44:.36;
+      } else if(kind==="catch"||kind==="take"||kind==="offer"){
+        x=s*.143;y=1.115+(kind==="catch"?.16:0);z=.463;
+      }
+      if(motion?.counter&&!motion.plate&&!motion.rest)y=Math.max(1.254,y);
+      if(motion?.holding && i===0){
+        palm.set(-.287,1.085,.317);
+        bend(arms[i],sleeves[i],palms[i],s);
+        continue;
+      }
+      palm.x+=(x-palm.x)*lift;palm.y+=(y-palm.y)*lift;palm.z+=(z-palm.z)*lift;
+      if(motion?.counter&&motion.rest){
+        // Raise the hands before they pass over the counter during a bow.
+        const pitch=waist.rotation.x,ct=Math.cos(pitch),st=Math.sin(pitch);
+        const depth=palm.z*ct+(palm.y-waist.position.y)*st;
+        const level=motion.plate?1.168:model.position.y<.1?1.187:1.257;
+        const limit=waist.position.y+((level-model.position.y)/size-waist.position.y+palm.z*st)/ct;
+        const rising=(kind==="bow"||kind==="wave"&&i===1)?clamp(lift*4.92,0,1):0;
+        palm.y+=Math.max(0,limit-palm.y)*Math.max(rising,clamp((depth-.102)/.148,0,1));
+      }
+      bend(arms[i],sleeves[i],palms[i],s);
+    }
     patch.visible=!seated;
   }};
+}
+
+// Keep a free shoulder on guided walks too. A direct map arrival can land
+// next to a stationary stroller, including in reduced motion.
+export function yieldPoint(p,pos,movers,next){
+  const at=p.at,d=distance(at,pos);
+  if(d>=.807)return at;
+  const angle=next?bearing(pos,next):d>.01?bearing(pos,at):p.heading;
+  const ahead=next?1.27:0;
+  for(const radius of [.84,1.06,1.36]){
+    for(const turnBy of [ahead,-ahead,0,.68,-.68,1.57,-1.57,2.11,-2.11,2.68,-2.68,PI]){
+      const a=angle+turnBy;
+      const pt=[pos[0]+radius*Math.sin(a),pos[1]-radius*Math.cos(a)];
+      if(free(pt) && clearLine(at,pt) && movers.every(q=>q===p||distance(q.at,pt)>.827))return pt;
+    }
+  }
+  return at;
+}
+
+// The gate greeter and the host share a map pin, but not a meeting place.
+export function meetingPoint(pos,who) {
+  if(who.role==="gate"||who.role==="play")return sites[who.id].at;
+  if(who.atTable)return [who.at[0],workMark("dinner")[1]];
+  if(!who.route)return workMark(who.id);
+  const back=bearing(who.at,pos);
+  for(const offset of [0,.53,-.53,1,-1,1.57,-1.57,PI]){
+    const x=back+offset,mark=[who.at[0]+1.65*Math.sin(x),who.at[1]-1.65*Math.cos(x)];
+    if(free(mark)&&sight(mark,who.at))return mark;
+  }
+}
+
+// A treat is passed by hand. Do not reach through a hedge, a counter, or across the water.
+export function offerPoint(pos,who) {
+  if(!who||who.treat||roomAt(pos)||roomAt(who.at))return null;
+  const d=distance(pos,who.at);
+  if(d>3.72||d<.05||!sight(pos,who.at))return null;
+  const gap=.595*(.95+who.scale);
+  const mark=pos.map((x,i)=>who.at[i]+(x-who.at[i])*gap/d);
+  return !roomAt(mark)&&clearLine(pos,mark)&&Math.abs(height(mark)-height(who.at))<.29?mark:null;
+}
+
+export function practiceKick(t){
+  const cycle=(t/1.36)%1;
+  return {action:"kick",phase:clamp((cycle-.5)*3.46+.5,0,1),
+    flight:4*cycle*(1-cycle)};
+}
+function stroll(p,pos,dt,movers,next){
+  const giveWay=yieldPoint(p,pos,movers,next);
+  if(giveWay!==p.at){
+    p.heading=bearing(p.at,giveWay);p.at=giveWay;
+    p.actor.model.position.set(giveWay[0],height(giveWay)+.03,giveWay[1]);
+    return dt?.64:0;
+  }
+  if(!dt)return 0;
+  const [a,b]=p.route, len=distance(a,b);
+  const advance=dt*1.27/len;
+  const k=clamp(p.step+p.dir*advance,0,1);
+  const x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k;
+  let [nx,nz]=[x,z];
+  if(next&&distance(pos,next)>.18){
+    // Anticipate where the walker will be in a quarter second instead of dodging at contact.
+    const s=Math.min(1,1.48/distance(pos,next));
+    const lateral=bearing(pos,next)+PI*.5;
+    const offset=(x-pos[0])*Math.sin(lateral)-(z-pos[1])*Math.cos(lateral);
+    const gap=distance(p.at,[pos[0]+s*(next[0]-pos[0]),pos[1]+s*(next[1]-pos[1])]);
+    if(gap<1.79&&Math.abs(offset)<1.04){
+      const shift=(offset>=0?1:-1)*(1.04-Math.abs(offset));
+      nx+=shift*Math.sin(lateral);nz-=shift*Math.cos(lateral);
+    }
+  }
+  const dx=nx-pos[0],dz=nz-pos[1];
+  if(Math.hypot(dx,dz)<1.67){
+    // Step into a free shoulder of the lane, never through a pillar.
+    const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len;
+    const side=(dx*v-dz*u>=0?1:-1);
+    const bias=Math.min(1,Math.max(0,(1.68-Math.hypot(dx,dz))*1.43));
+    if(!next){nx+=side*v*bias;nz-=side*u*bias;}
+  }
+  const dist=Math.hypot(nx-p.at[0],nz-p.at[1])||1;
+  const f=Math.min(1,dt*2.28/dist);
+  const point=[p.at[0]+(nx-p.at[0])*f,p.at[1]+(nz-p.at[1])*f];
+  if(!free(point) || distance(point,pos)<.81 || movers.some(q=>q!==p&&distance(q.at,point)<.79)) {
+    p.heading=bearing(p.at,pos);return 0;
+  }
+  if(dist<.2)p.step=k;
+  if(p.step===1||p.step===0)p.dir=p.step? -1:1;
+  p.heading+=turn(bearing(p.at,point)-p.heading)*Math.min(1,dt*8);
+  p.at=point;p.actor.model.position.set(point[0],height(point)+.03,point[1]);
+  return .71;
 }
 
 export function people(scene) {
@@ -159,52 +326,58 @@ export function people(scene) {
   const clothes=suits.map((_,i)=>outfit(i,mat));
   const player=person(clothes[0],.95,spot);
   scene.add(player.model);
-  const locals=[];
-  function add(id,style,at,yaw,scale=1,route=null) {
+  const locals=[],movers=[];
+  function add(info){
+    const {style,scale,at}=info;
     const actor=person(clothes[style],scale,spot);
-    actor.model.position.set(at[0],height(at)+.035,at[1]);
+    actor.model.position.set(at[0],height(at)+(roomAt(at)?.056+stoolHeight(info.id):.019),at[1]);
     scene.add(actor.model);
-    locals.push({actor,id,at,base:at,heading:yaw*rad,route});
+    const seat=info.role==="host"?table.findIndex(s=>s.id===info.id):-1;
+    const resident={...info,actor,look:0,met:false,index:locals.length,seat,home:at,homeHeading:info.heading,atTable:false};
+    locals.push(resident);
+    if(info.route)movers.push(resident);
   }
-  add("drum",3,[43.6,-28.1],-122);
-  add("lane",4,lane(54,-2.2),124,.77);
-  for(const [id,style] of [["rabbit",3],["sweet",4],["ink",5]]) {
-    const b=places[id];
-    add(id,style,local(b.at,30,.91,-2.64),150,.99);
-  }
-  add("bridge",1,[-15.85,10.04],-143,.95);
-  add("sound",3,[-27,21.85],166,1);
-  add("tea",3,[-.54,4.11],73,.97);
-  add("stage",5,[30.37,-10.3],-151,.95);
-  add("ice",6,[16.72,18.02],-74);
-  add("stone",4,[51.65,6.4],-90,.75);
-  add("home",2,[20.98,7.49],90,.96);
-  add("paper",5,[43,9.23],-90,.96);
-  add("dinner",7,[33.04,-1.86],180,1);
-  add("qiao",2,[53.82,12.24],-160,.98);
-  add("lu",3,[53.82,-.76],-160);
-  add("yan",4,[53.82,-13.76],-160,.72);
-  for(const [i,a,b] of [[1,lane(2,.74),lane(51,.74)],[2,lane(53,-.94),lane(4,-.94)],
-    [3,[51,-27],[51,17]],[4,[36,-42],[48,-42]],[5,[-19.34,-2],[-19.34,22]],
-    [6,[21,-4],[42,-4]],[7,[34,-34],[48,-34]]])add("",i,a,0,i===4?.77:1,[a,b]);
-  return {player,locals,mat,spot,guest:(style,size)=>person(clothes[style],size,spot),
-    update(pos,t,still,portrait){
-      locals.forEach((p,i)=>{
+  neighbours.forEach(add);
+  const names=["文叔|Wen","钱姨|Qian","二哥|Erge","虎子|Hu","兰姐|Lan","乐乐|Lele","老丁|Ding"];
+  promenades.forEach(([style,a,b],i)=>{
+    const step=.18+(i*.31)% .62;
+    add({id:"",name:names[i],style,scale:style===4?.77:.96,heading:bearing(a,b),route:[a,b],dir:1,step,
+      at:a.map((x,j)=>x+(b[j]-x)*step)});
+  });
+  const nearest=pos=>neighbourAt(locals,pos,sight);
+  return {player,locals,mat,spot,nearest,
+    clear:pos=>movers.every(p=>distance(p.at,pos)>.777),
+    guest:(style,size)=>person(clothes[style],size,spot),
+    update(pos,t,still,portrait,dt=.016,exchange,working,next,meeting){
+      const together=working?.id==="dinner"||Math.abs(pos[0]-32)<5.9 && pos[1]<5.4 && pos[1]>-2.68;
+      for(const p of locals){
         const {actor,route}=p;
-        const u=still?10:t+i*6.3;
-        if(route) {
-          const [a,b]=route,len=distance(a,b),v=(u*1.34/len)%2;
-          const k=1-Math.abs(v-1);
-          p.at=[a[0]*(1-k)+b[0]*k,a[1]*(1-k)+b[1]*k];
-          actor.model.position.set(p.at[0],height(p.at)+.03,p.at[1]);
-          p.heading=bearing(a,b)+(v>1?PI:0);
+        // The same actors appear here and in the workshops. Never move a gate greeter.
+        if(p.seat>=0 && p.atTable!==together){
+          p.atTable=together;p.at=together?table[p.seat].at:p.home;
+          p.heading=together?PI:p.homeHeading;p.look=0;p.met=false;p.waveUntil=0;
+          actor.model.position.set(p.at[0],height(p.at)+.056+stoolHeight(p.id),p.at[1]);
         }
+        const u=still?10:t+p.index*6.3;
+        const replying=exchange?.who===p;
+        const supper=p.atTable&&working?.family?.[p.seat];
+        const busy=!!supper || working?.id===p.id&&p.role!=="gate";
+        const waiting=meeting===p;
+        const walk=route&&!replying?stroll(p,pos,still||waiting?0:dt,movers,next):0;
         const dist=distance(p.at,pos);
-        actor.model.visible=dist<36 && !(portrait && dist<5);
-        if(dist>=36)return;
-        const face=dist<5 && !route?turn(bearing(p.at,pos)-p.heading):0;
-        actor.pose(still?0:u,u*4.84,p.heading+face*.65,route && !still?.73:0,clamp(face*.33,-.6,.6));
-      });
+        actor.model.visible=dist<32 && !(portrait && dist<5);
+        if(!actor.model.visible)continue;
+        const close=dist<4.15 && sight(p.at,pos);
+        const mood=socialPose(p,pos,t,dt,close,still);
+        const idle=!still && p.id==="jian"?practiceKick(t):!still && !walk && (u%5.5)<1.57?
+          {action:p.role==="play"?"clap":p.role==="gate"?"wave":roomAt(p.at)?"stir":"nod",phase:(u%5.5)/1.57}:null;
+        let motion=replying?exchange.reply:supper||(busy?working.reply:mood.action?mood:idle);
+        if(motion&&!replying&&!busy&&p.role==="host"&&roomAt(p.at))motion={...motion,counter:true,rest:true};
+        if(p.treat && !busy && (!replying||!exchange.reply))motion={...motion,holding:true};
+        if(p.id==="jian")p.practice=motion?.holding?null:motion?.flight;
+        const facing=supper?PI+clamp(turn(bearing(p.at,pos)-PI),-.24,.24):replying||busy||waiting?bearing(p.at,pos):mood.heading;
+        actor.pose(still?0:u,u*4.84,facing,walk,replying||busy?0:mood.look,false,motion);
+      }
     }
   };
 }

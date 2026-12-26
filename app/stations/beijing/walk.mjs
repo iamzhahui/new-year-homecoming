@@ -1,8 +1,12 @@
-import { clamp, distance, inside, limits, obstacles, onBridge, water } from "./plan.mjs";
+import { clamp, distance, inside, limits, obstacles, overhead, onBridge, water } from "./plan.mjs";
+
+import { neighbours } from "./neighbours.mjs";
+const bodies=neighbours.map(({at,scale})=>({at,w:.31*scale,d:.31*scale,h:scale*1.88,c:1,s:0,person:true}));
+export const clearance=.39;
 
 // Broad phase for continuous movement and the follow camera.
 const buckets=new Map(), bin=(x,z)=>Math.floor(x/5)+Math.floor(z/5)*1000;
-for(const o of obstacles) {
+for(const o of [...obstacles,...overhead,...bodies]) {
   const [x,z]=o.at, r=Math.hypot(o.w,o.d)+1;
   for(let a=Math.floor((x-r)/5);a<=Math.floor((x+r)/5);a++) {
     for(let b=Math.floor((z-r)/5);b<=Math.floor((z+r)/5);b++) {
@@ -12,13 +16,22 @@ for(const o of obstacles) {
     }
   }
 }
-export function hit([x,z],radius=.32,elevation=0) {
+export function hit([x,z],radius=clearance,elevation=0,ignorePeople=false) {
   for(const o of buckets.get(bin(x,z))||[]) {
-    if(o.h<elevation) continue;
+    if(o.h+radius<elevation || (o.bottom!=null && elevation+radius<o.bottom) || (o.person&&ignorePeople)) continue;
     const dx=x-o.at[0],dz=z-o.at[1];
     if(Math.abs(o.c*dx-o.s*dz)<o.w+radius && Math.abs(o.s*dx+o.c*dz)<o.d+radius) return true;
   }
   return false;
+}
+// Sight lines pass over worktops but never through a shop wall or a gatepost.
+export function sight(a,b) {
+  const n=Math.ceil(distance(a,b)/.13);
+  for(let i=1;i<n;i++){
+    const f=i/n;
+    if(hit([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],.03,1.405,true))return false;
+  }
+  return true;
 }
 const [left,top,right,bottom]=limits;
 const edges=water.map(([x,z],i)=>{
@@ -33,7 +46,7 @@ function bank([x,z],radius) {
   }
   return false;
 }
-export function free(pos,r=.32) {
+export function free(pos,r=clearance) {
   const [x,z]=pos;
   if(x<left || z<top || x>right || z>bottom || hit(pos,r)) return false;
   if(z<-25 || x>44 || onBridge(pos,r))return true;
@@ -59,13 +72,13 @@ const xy=i=>[left+(i%cols)*pitch, top+Math.floor(i/cols)*pitch];
 const key=([x,z])=>Math.round((x-left)/pitch)+Math.round((z-top)/pitch)*cols;
 function open(i) {
   if(i<0 || i>=size)return false;
-  if(!grid[i])grid[i]=free(xy(i),.39)?1:-1;
+  if(!grid[i])grid[i]=free(xy(i),clearance+.018)?1:-1;
   return grid[i]===1;
 }
 export function clearLine(a,b) {
   const n=Math.max(1,Math.ceil(distance(a,b)/.16));
   for(let i=1;i<=n;i++) {
-    if(!free([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],.33)) return false;
+    if(!free([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],clearance)) return false;
   }
   return true;
 }

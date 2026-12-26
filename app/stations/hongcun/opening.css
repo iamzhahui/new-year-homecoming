@@ -66,3 +66,17 @@
 @media(min-aspect-ratio:19/10){.hc-opening img{object-position:66% 9%}}
 .hc.is-still .hc-opening *{animation:none}
 @media (prefers-reduced-motion:reduce){.hc-opening *{animation:none!important}}
+
+/* StationArrival owns the frame/scale; retain the story controls and real transfer state. */
+.hc .hc-shared-arrival{background-position:66% 33%}
+.hc .hc-shared-arrival .nyh-arrival-copy{font-family:var(--song)}
+.hc-arrival-tools{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;gap:6px}
+.hc .hc-arrival-tools .nyh-icon,.hc .nyh-arrival-back{min-height:0}
+.hc-arrival-actions{display:flex;gap:10px;flex-wrap:wrap}
+.hc .hc-arrival-actions .nyh-arrival-cta{background:#9e3725;color:#fff5d8;border:1px solid #efce91;border-radius:9px}
+.hc .hc-arrival-actions .hc-arrival-secondary{background:#153d49db;color:#fff4d8;border-color:#efce91}
+.hc-arrival-stage{margin-top:8px;color:#fff2cb;font-size:13px;display:flex;gap:9px}
+@media(max-width:360px){.hc-arrival-actions{gap:5px}.hc .hc-arrival-actions button{font-size:12px;padding:8px 10px}}
+.hc .hc-shared-arrival h1{font-size:clamp(34px,6vw,82px);line-height:1.08;margin:12px 0;letter-spacing:.025em}
+.hc .hc-shared-arrival p{font-size:clamp(14px,1.5vw,20px);line-height:1.55;margin:5px 0 14px}
+@media(max-width:720px){.hc .hc-shared-arrival h1{font-size:clamp(33px,10vw,56px)}}

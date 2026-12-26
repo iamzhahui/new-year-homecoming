@@ -27,6 +27,7 @@ def visit(page, stop, district=None):
     if district:
         button(page, district)
     page.locator(f'[data-stop="{stop}"]').click()
+    page.locator(".cd-map-detail .cd-transfer").click()
     arrive(page, stop)
 
 

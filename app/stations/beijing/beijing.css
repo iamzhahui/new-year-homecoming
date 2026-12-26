@@ -582,3 +582,21 @@
   .bj-ear{padding-block:4px}
   .bj .bj-tuner button{min-height:44px}
 }
+
+/* Shared nine-city chrome resets inheritable station-wide button sizing. */
+.bj .nyh-hud .nyh-clock,.bj .nyh-hud .nyh-icon,.bj .nyh-hud .nyh-task,.bj .nyh-arrival-back{min-height:0}
+.bj .nyh-hud .nyh-clock svg{width:14px;height:14px}
+.bj .nyh-hud .nyh-task svg{width:15px;height:15px}
+.bj .nyh-hud .nyh-icon.is-active{background:#9c3626;border-color:#dcc193}
+.bj .nyh-hud .nyh-clock:disabled{opacity:1}
+.bj .nyh-arrival h1{margin:12px 0;color:#fff3d8}
+.bj .nyh-arrival p{margin:5px 0 14px}
+.bj .nyh-arrival .nyh-arrival-cta{background:#9e3725;color:#fff5d8;border-color:#efce91}
+.bj .nyh-map-surface.bj-mapart{padding:0;box-shadow:inset 0 0 12px #fff6d780;border:1px solid #cab491}
+.bj .nyh-map-surface.bj-mapart::after{box-shadow:inset 0 0 15px #fff6d780}
+.bj .nyh-map-surface .bj-illustration{width:100%;height:100%;max-height:none}
+.bj .nyh-map-surface .bj-pin{background:#213e51;border:1px solid #fff5d9;box-shadow:0 2px 5px #4824114d;color:#fff7e0}
+.bj .nyh-map-surface .bj-pin.visited{background:#357467;border-color:#fff5d9}
+.bj .nyh-map-surface .bj-pin[aria-pressed=true]{background:#b73320;border-color:#fff5d9}
+.bj:has(.nyh-hud) .bj-viewtools{top:calc(var(--top) + 94px)}
+@media(max-width:720px){.bj:has(.nyh-hud) .bj-viewtools{top:calc(var(--top) + 86px)}}

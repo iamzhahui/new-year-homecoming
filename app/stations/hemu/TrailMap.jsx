@@ -1,4 +1,5 @@
 import { memo, useId, useState } from "react";
+import {StationMapSurface} from "../../station-ui/StationUI.jsx";
 import { ArrowRight, PawPrint, Check, Footprints, MapPin, Navigation, Signpost, X } from "lucide-react";
 import { bridges, buildings, byId, distance, places, river, route, trails, trunks } from "./valley.mjs";
 
@@ -319,7 +320,7 @@ export default function TrailMap({ tr, status, done, close, go, initial, setup, 
       </div>
       <div className="hem-chart-grid">
         <div className="hem-cartography">
-          <Atlas tr={tr} status={status} selected={id} tour={tour} choose={select} done={done} />
+          <StationMapSurface><Atlas tr={tr} status={status} selected={id} tour={tour} choose={select} done={done} /></StationMapSurface>
           <div className="hem-map-ruler">
             <Navigation size={13} />
             {tr("当前位置|You")}

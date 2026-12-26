@@ -30,6 +30,9 @@ import { JOURNAL_KEY, PREF_KEY, loadLocal, persist, readJournal, readSettings, r
 import Map from './Map.jsx';
 import { JOURNEYS, advance, destination } from './journeys.mjs';
 import { Souvenir, Album, Print } from './Keepsakes.jsx';
+import { StationHeader, StationArrival } from '../../station-ui/StationUI.jsx';
+import { arrivalArt } from './arrival-art.mjs';
+import '../../station-ui/station-ui.css';
 import './sanya.css';
 
 const phaseIcons = { live: Sun, dawn: Sunrise, day: Sun, dusk: Sunset, night: Moon };
@@ -173,7 +176,6 @@ function Preferences({ tr, prefs, settings, close }) {
           ['first', '第一视角漫游|First-person walk'],
           ['still', '减弱动态|Reduce motion'],
           ['low', '轻量画质|Light graphics'],
-          ['en', 'English · 英文|简体中文'],
         ].map(([k, v]) => (
           <button key={k} aria-pressed={prefs[k]} onClick={() => settings({ [k]: !prefs[k] })}>
             {tr(v)}
@@ -201,18 +203,27 @@ function Preferences({ tr, prefs, settings, close }) {
       </p>
       <small>
         {tr(
-          '轻量画质在下次进入时生效。光线按三亚日照估算，观景回放可随时切回当地时间。|Light graphics apply on your next visit. Sunlight is estimated for Sanya. You can switch back to local time anytime.'
+          '轻量画质在下次进入时生效。光线统一参考北京日照，观景回放可随时切回实时时间。|Light graphics apply on your next visit. Lighting follows Beijing solar time. Return to live time anytime.'
         )}
       </small>
     </>
   );
 }
 
-export default function Sanya({ en, still = false, low = false, mute = false, onMute, close } = {}) {
+export default function Sanya({ en, onLanguage, clockOffset=0, still = false, low = false, mute = false, onMute, close } = {}) {
   const api = useRef({}),
     canvas = useRef(),
     bookRef = useRef(),
     initial = useRef({ en, still, low, mute });
+  const [cover,setCover]=useState(arrivalArt);
+  useEffect(()=>{
+    // Standalone previews may not serve the optimized production cover.
+    // Keep the original SVG until the primary image has actually loaded.
+    const image=new Image();
+    image.onload=()=>setCover("/places/sanya/arrival.webp");
+    image.src="/places/sanya/arrival.webp";
+    return ()=>{image.onload=null;};
+  },[]);
   const [state, setState] = useState(neutral),
     [book, setBook] = useState(readJournal(null));
   const [prefs, setPrefs] = useState(() => readSettings(null, { en, still, low, mute }));
@@ -224,7 +235,8 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
   const [notice, tell] = useState(''),
     [saved, markSaved] = useState(true),
     [run, retry] = useState(0);
-  const tr = (s) => decode(prefs.en, s);
+  const english = typeof en==="boolean" && typeof onLanguage==="function" ? en : prefs.en;
+  const tr = (s) => decode(english, s);
   const begin = useRef();
   const interact = useCallback((id) => begin.current?.(id), []);
   useEffect(() => {
@@ -296,6 +308,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     const next = { ...prefs, ...patch };
     setPrefs(next);
     persist(loadLocal(), PREF_KEY, next);
+    if ("en" in patch) onLanguage?.(patch.en);
     if ('mute' in patch) onMute?.(patch.mute);
     if (patch.phase) api.current.phase?.(next.phase);
     if ('first' in patch) api.current.first?.(next.first);
@@ -358,8 +371,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
   const visiting = ready && !game && !sailing && !seated && !state.loading;
   const at = BY_ID[state.near],
     phase = game?.phase || prefs.phase;
-  const Phase =
-    phase === 'live' ? (state.time < '06:00' || state.time > '19:00' ? Moon : Sun) : phaseIcons[phase];
+
   useEffect(() => {
     function shortcut(e) {
       if (!ready || panel || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -376,6 +388,21 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
     return () => window.removeEventListener('keydown', shortcut);
   }, [game, panel, ready, route, sailing, seated, visiting]);
 
+  const targetTrip=journey && nextStop ? journey : null;
+  const suggested=JOURNEYS.dawn.stops.find(id=>!book.done[id]);
+  const currentTask=targetTrip
+    ? {kind:targetTrip.key==="dawn"?"main":"side",title:nextStop.name,progress:String(targetTrip.index+1)+"/"+JOURNEYS[targetTrip.key].stops.length,onClick:visiting?()=>show("map"):undefined}
+    : suggested
+      ? {kind:"main",title:BY_ID[suggested].name,progress:String(JOURNEYS.dawn.stops.filter(id=>book.done[id]).length)+"/3",onClick:visiting?()=>{chooseJourney({key:"dawn",index:JOURNEYS.dawn.stops.indexOf(suggested)});show("map");}:undefined}
+      : {kind:"side",title:"选一条山海旅程|Choose a coastal journey",onClick:visiting?()=>show("map"):undefined};
+  const location=game?.title || (sailing ? "海棠湾航渡|Island crossing" : (at?.name || REGIONS[state.region].name));
+  const actions=[
+    visiting&&{id:"map",run:()=>show("map")},
+    visiting&&{id:"book",run:()=>show("book"),badge:book.stamp},
+    visiting&&{id:"photo",run:snap},
+    {id:prefs.mute?"mute":"sound",run:()=>settings({mute:!prefs.mute})},
+    visiting?{id:"settings",run:()=>show("settings")}:{id:"pause",icon:Pause,label:"暂停|Pause",run:()=>show("pause")}
+  ];
   const titles = {
     map: '三亚游览图|Map of Sanya',
     settings: '海风与光影|Sound & light',
@@ -386,7 +413,7 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
   return (
     <div
       className="sy-root"
-      lang={prefs.en ? 'en' : 'zh-CN'}
+      lang={english ? 'en' : 'zh-CN'}
       data-still={prefs.still || undefined}
       onPointerDownCapture={() => api.current.audio?.unlock()}
     >
@@ -398,116 +425,16 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
         aria-label={tr('三亚漫游，拖动环顾|Sanya, drag to look around')}
       />
       {(!ready || state.loading || error) && (
-        <div className="sy-loading" role="status">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1200 700"
-            preserveAspectRatio="xMidYMid slice"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: -1 }}
-          >
-            <defs>
-              <path
-                id="sy-frond"
-                d="M0 0 Q89 -88 212 25 Q169 2 147 4 L154 17 L128 4 L136 21 L104 1 L110 18 L87 4 L91 19 L64 4 L69 16 L40 4Z"
-              />
-            </defs>
-            <path
-              fill="#16465c"
-              d="M0 389 Q135 269 222 357 L295 347 439 398H0 M870 399L1000 361 1060 372 1200 320V399"
-            />
-            <path fill="#092f38" d="M0 700V534Q211 515 364 635L780 700 M867 464h113l-24 14h-66Z" />
-            <path fill="#ffe5be" d="M926 457V334L879 457ZM931 361V457H970Z" />
-            {Array.from({ length: 26 }, (_, i) => (
-              <path
-                key={i}
-                stroke="#ffd6a0"
-                strokeWidth="2"
-                opacity=".49"
-                d={`M${780 + Math.sin(i * 7) * 34} ${406 + i * 5}h${60 + Math.cos(i) * 43}`}
-              />
-            ))}
-            {[0, 1].map((i) => (
-              <g
-                key={i}
-                fill="#052e35"
-                transform={i ? 'translate(1055 86) scale(-.94 .94)' : 'translate(230 167) scale(1.42)'}
-              >
-                <path d="M0 0Q-115 156 -94 660H-159Q-129 111 -8 -4Z" />
-                {[-162, -124, -82, -43, -12, 17, 54, 126, 163].map((a) => (
-                  <use key={a} href="#sy-frond" transform={`rotate(${a})`} />
-                ))}
-              </g>
-            ))}
-          </svg>
-          <Waves size={44} />
-          <strong>{tr(error || '风从海上来|A breeze across the sea')}</strong>
-          {!error ? (
-            <span>{tr('三亚 · 海棠湾|Sanya · Haitang Bay')}</span>
-          ) : (
-            <button onClick={() => retry((n) => n + 1)}>{tr('重新进入|Try again')}</button>
-          )}
-          {error && close && <button onClick={close}>{tr('返回九站|Back to the nine stops')}</button>}
-        </div>
+        <StationArrival city="三亚|Sanya" region="海南 · 海棠湾|Hainan · Haitang Bay" title="风从海上来|A breeze across the sea"
+          subtitle="沿着白沙滩，跨过碧海，寄出一封新春海岛来信。|Cross the turquoise sea and send a New Year letter from the island."
+          art={cover} className="sy-arrival" tr={tr} onBack={close} error={error} onRetry={()=>retry(n=>n+1)}/>
       )}
       {ready && !error && (
         <>
-          <div className="sy-top">
-            <div className="sy-place">
-              {close && visiting ? (
-                <button className="sy-icon" title={tr('返回九站|Leave Sanya')} onClick={close}>
-                  <ArrowLeft />
-                </button>
-              ) : (
-                <span className="sy-seal" aria-hidden="true">
-                  三<br />亚
-                </span>
-              )}
-              <div>
-                <h1>
-                  {tr(game?.title || (sailing ? '海棠湾航渡|Island crossing' : REGIONS[state.region].name))}
-                </h1>
-                <small>
-                  <Phase size={14} />
-                  {state.time} {phase !== 'live' ? tr('回放|Replay') : tr('三亚|Sanya')}
-                </small>
-              </div>
-            </div>
-            <div className="sy-tools">
-              {visiting && (
-                <>
-                  <button onClick={() => show('map')}>
-                    <MapIcon />
-                    {tr('地图|Map')}
-                  </button>
-                  <button onClick={() => show('book')}>
-                    <BookOpen />
-                    {tr('手账|Journal')}
-                    {book.stamp && <i />}
-                  </button>
-                </>
-              )}
-              <button
-                className="sy-icon"
-                title={tr(prefs.mute ? '打开声音|Unmute' : '静音|Mute')}
-                onClick={() => settings({ mute: !prefs.mute })}
-              >
-                {prefs.mute ? <VolumeX /> : <Volume2 />}
-              </button>
-              {visiting ? (
-                <button
-                  className="sy-icon"
-                  title={tr('声音、语言与光影|Sound, language and light')}
-                  onClick={() => show('settings')}
-                >
-                  <Settings2 />
-                </button>
-              ) : (
-                <button className="sy-icon" title={tr('暂停|Pause')} onClick={() => show('pause')}>
-                  <Pause />
-                </button>
-              )}
-            </div>
-          </div>
+          <StationHeader city="三亚|Sanya" place={location} tr={tr} en={english}
+            onLanguage={value=>onLanguage?onLanguage(value):settings({en:value})} onBack={visiting?close:undefined}
+            onTime={()=>show("settings")} replay={phase!=="live"} replayTime={phase!=="live"?state.time:undefined}
+            clockOffset={clockOffset} task={currentTask} actions={actions}/>
           {notice && (
             <div role="status" className="sy-toast">
               {tr(notice)}
@@ -534,26 +461,9 @@ export default function Sanya({ en, still = false, low = false, mute = false, on
               </button>
             </div>
           )}
-          {visiting && nextStop && !route && !notice && !result && (
-            <button className="sy-dark sy-next" onClick={() => show('map')}>
-              <Compass size={16} />
-              {journey.index + 1}/3　{tr(nextStop.name)}
-              <ChevronRight size={14} />
-            </button>
-          )}
           {visiting && (
             <>
               <Stick {...{ api, tr }} />
-              <div className="sy-take">
-                <button
-                  className="sy-icon sy-camera"
-                  onClick={snap}
-                  aria-label={tr('拍一张风景照|Take a picture')}
-                >
-                  <Camera />
-                </button>
-                <small>{tr('拍照|Photo')}</small>
-              </div>
               {route ? (
                 <button className="sy-route sy-dark" onClick={() => api.current.stopRoute()}>
                   <Footprints />

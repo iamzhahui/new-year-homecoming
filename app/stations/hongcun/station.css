@@ -389,3 +389,12 @@
 @media(pointer:fine) and (min-width:960px){
  .hc-bow kbd{display:inline-block;font:600 12px/17px system-ui;border:1px solid #ffedc880;border-radius:4px;width:19px}
 }
+.hc .nyh-map-surface{min-width:0}
+.hc .nyh-map-surface .hc-plan{background:transparent;border:0;max-height:calc(100dvh - 200px)}
+.hc-map-number{display:inline-block;vertical-align:middle;background:#213e51;color:#fff5d9;border-radius:50%;font:700 14px/28px system-ui;width:28px;text-align:center}
+.hc-pin-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:10px;max-height:140px;overflow:auto}
+.hc .hc-pin-list button{padding:4px 5px;min-height:32px;font-size:11px;gap:4px;justify-content:flex-start;text-align:left}
+.hc .hc-pin-list button b{font-size:11px;color:inherit;min-width:18px}
+.hc .hc-pin-list button svg{width:12px;height:12px}
+@media(max-width:690px) and (min-height:500px){.hc .nyh-map-surface .hc-plan{max-height:clamp(260px,43dvh,450px)}.hc-pin-list{max-height:84px}.hc .hc-map-detail{position:static}}
+.hc-map-place:hover circle:nth-of-type(3),.hc-map-place:focus-visible circle:nth-of-type(3){stroke:#e7b56a;stroke-width:3}

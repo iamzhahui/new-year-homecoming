@@ -266,3 +266,17 @@
   .hc .hc-field-post .hc-field-goal strong{font-size:12px}
   .hc .hc-field-post .hc-field-goal span{display:none}
 }
+.hc .nyh-hud .nyh-clock,.hc .nyh-hud .nyh-icon,.hc .nyh-hud .nyh-task{min-height:0}
+.hc .nyh-hud .nyh-clock:disabled{opacity:1}
+.hc .nyh-hud .nyh-task:disabled{opacity:1}
+.hc .nyh-hud .nyh-icon.is-active{background:#9c3626;border-color:#dcc193}
+.hc .nyh-hud .nyh-clock svg{width:14px;height:14px}
+.hc .nyh-hud .nyh-task svg{width:15px;height:15px}
+.hc:has(.nyh-hud) .hc-parade,.hc:has(.nyh-hud) .hc-street{top:calc(var(--top) + 125px);left:50%;transform:translateX(-50%);max-width:95%}
+.hc:has(.nyh-hud) .hc-xp{top:calc(var(--top) + 125px);z-index:21}
+.hc:has(.nyh-hud) :is(.hc-street,.hc-parade)~.hc-note{top:46%}
+.hc:has(.nyh-hud):has(.hc-street) .hc-xp{top:calc(var(--top) + 245px)}
+@media(max-height:530px) and (min-width:650px){
+ .hc:has(.nyh-hud) :is(.hc-street,.hc-parade){top:calc(var(--top) + 94px);max-width:70%}
+ .hc:has(.nyh-hud) .hc-xp{top:calc(var(--top) + 178px)}
+}

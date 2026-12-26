@@ -1,3 +1,4 @@
+import {beijingDaylight,beijingClock} from "./station-ui/beijing-clock.mjs";
 /* Local scene contracts. Blender units are metres; glTF converts to Three's Y-up. */
 export const HANGZHOU_ASSETS = Object.freeze({
   "broken-bridge": { path: "/hangzhou/landmarks/broken-bridge.glb", eye: [11,5,14], target: [0,1.5,0], water: true, phase: 0 },
@@ -20,24 +21,6 @@ export const HANGZHOU_LAKE_REGIONS = Object.freeze([
   ["南岸与东岸", "South and east shores", ["leifeng","evening-bell","willow-shore"]]
 ]);
 
-// NOAA fractional-year approximation for Hangzhou (the same instant gives
-// every player the same phase; it does not model weather or live moon phase).
-export function westLakeSolarTimes(now = new Date()) {
-  const time = new Date(now.getTime() + 8 * 3600_000);
-  const year = time.getUTCFullYear();
-  const day = 1 + Math.round((Date.UTC(year,time.getUTCMonth(),time.getUTCDate()) - Date.UTC(year,0,1)) / 86400_000);
-  const g = 2*Math.PI/365*(day-1);
-  const e = 229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
-  const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
-  const lat=30.24*Math.PI/180, lon=120.14;
-  const angle=Math.acos(Math.max(-1,Math.min(1,Math.cos(90.833*Math.PI/180)/(Math.cos(lat)*Math.cos(dec))-Math.tan(lat)*Math.tan(dec))))*180/Math.PI;
-  const noon=720-4*lon-e+480;
-  const sunrise=noon-4*angle, sunset=noon+4*angle;
-  return {sunrise,sunset,minutes:time.getUTCHours()*60+time.getUTCMinutes()};
-}
-export function westLakePhase(now=new Date()){
-  const {sunrise,sunset,minutes:m}=westLakeSolarTimes(now);
-  if(m<sunrise-35||m>=sunset+40)return 3;
-  if(m<sunrise+65)return 0;
-  return m>=sunset-55?2:1;
-}
+// The atlas uses a common Beijing solar day for every station.
+export function westLakeSolarTimes(now=new Date()) {return beijingDaylight(now);}
+export function westLakePhase(now=new Date()) {return {dawn:0,day:1,dusk:2,night:3}[beijingClock(now).phase];}

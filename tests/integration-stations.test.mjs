@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
 import {newYearStops} from "../app/new-year-stops.mjs";
+import {arrivals} from "../app/station-ui/arrivals.mjs";
+import {beijingClock} from "../app/station-ui/beijing-clock.mjs";
 import {POST} from "../app/stations/hongcun/room/route.js";
 import {POST as chaoyangPOST} from "../app/stations/chaoyang/duet/route.js";
 const manifest=JSON.parse(await readFile(new URL("../public/integration-stations.json",import.meta.url),"utf8"));
@@ -20,21 +22,16 @@ test("Only verified online multiplayer is disclosed; non-durable Hongcun endpoin
   assert.equal(POST().status,503);
   assert.equal(chaoyangPOST().status,503);
 });
-test("Harbin lazy entry uses its park art and still offers return to the map",async()=>{
-  assert.match(home,/walking\.id==="harbin"\?<div className="harbin-arrival-loading"/);
-  assert.match(home,/harbin-arrival-loading[^\n]*<button onClick=\{close\}>\{tr\("返回地图\|Back to map"\)\}/);
-  const css=await readFile(new URL("../app/festival.css",import.meta.url),"utf8");
-  assert.match(css,/\.harbin-arrival-loading\s*\{[^}]*url\("\/places\/harbin\/arrival\.jpg"\)/);
-  const image=await readFile(new URL("../public/places/harbin/arrival.jpg",import.meta.url));
-  assert.equal(image.readUInt16BE(0),0xffd8);
+test("Every city has its own real arrival artwork and the shared safe return action",async()=>{
+  assert.match(home,/fallback=\{<StationArrival \{\.\.\.arrivals\[walking.id\]\} tr=\{tr\} onBack=\{close\}\/>\}/);
+  assert.match(home,/onLanguage=\{chooseLanguage\}/);
+  assert.deepEqual(Object.keys(arrivals).sort(),newYearStops.map(s=>s.id).sort());
+  for(const {id} of newYearStops){const {art}=arrivals[id];const data=await readFile(new URL(`../public${art}`,import.meta.url));assert.ok(data.length>1000,id);if(art.endsWith('.webp'))assert.equal(data.toString('ascii',8,12),'WEBP');if(art.endsWith('.jpg'))assert.equal(data.readUInt16BE(0),0xffd8);if(art.endsWith('.svg'))assert.doesNotMatch(data.toString(),/<script|<foreignObject/);}
+  const ui=await readFile(new URL('../app/station-ui/StationUI.jsx',import.meta.url),'utf8');assert.match(ui,/onClick=\{onBack\}/);assert.match(ui,/data-station-arrival="unified"/);assert.match(ui,/data-station-hud="unified"/);
 });
-
-test("Chengdu lazy entry displays its own arrival art and offers return",async()=>{
-  assert.match(home,/walking\.id==="chengdu"\?<div className="chengdu-arrival-loading"/);
-  assert.match(home,/chengdu-arrival-loading[^\n]*<button onClick=\{close\}>\{tr\("返回地图\|Back to map"\)\}/);
-  const css=await readFile(new URL("../app/festival.css",import.meta.url),"utf8");
-  assert.match(css,/\.chengdu-arrival-loading\s*\{[^}]*url\("\/places\/chengdu\/arrival\.svg"\)/);
-  const art=await readFile(new URL("../public/places/chengdu/arrival.svg",import.meta.url),"utf8");
-  assert.match(art,/^<svg /);
-  assert.doesNotMatch(art,/<script|<foreignObject/);
+test("Both national map formats preserve their aspect ratio and use the winter artwork",async()=>{
+  const css=await readFile(new URL('../app/festival.css',import.meta.url),'utf8');for(const file of ['festival-north-snow.webp','festival-phone-north-snow.webp']){assert.ok(css.includes('/'+file));const data=await readFile(new URL('../public/'+file,import.meta.url));assert.equal(data.toString('ascii',8,12),'WEBP');}
+});
+test("Beijing common clock is independent of visitor timezone and yields a single seasonal phase",()=>{
+ const a=beijingClock('2027-02-06T07:30:00+08:00'),b=beijingClock('2027-02-05T23:30:00Z');assert.deepEqual(a,b);assert.equal(a.time,'07:30');assert.equal(a.phase,'dawn');assert.equal(beijingClock('2027-02-06T12:30:00+08:00').phase,'day');assert.equal(beijingClock('2027-02-06T22:30:00+08:00').phase,'night');
 });

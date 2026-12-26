@@ -89,12 +89,12 @@ test("braking, soft edge, recovery and saved line comparison", () => {
   assert.ok(!isBetter(runResult(a), runResult(a)));
 });
 
-test("Hemu winter light uses the same instant across time zones, replay is explicit", () => {
-  const now = new Date("2027-02-06T09:45:00+08:00");
+test("Hemu winter light follows Beijing across time zones, replay is explicit", () => {
+  const now = new Date("2027-02-06T07:30:00+08:00");
   const { sunrise, sunset } = daylight(now);
-  assert.ok(sunrise > 565 && sunrise < 580 && sunset > 1140 && sunset < 1170);
+  assert.ok(sunrise > 430 && sunrise < 450 && sunset > 1040 && sunset < 1070);
   assert.equal(sunlight("live", now).phase, "dawn");
-  assert.deepEqual(sunlight("live", now), sunlight("live", new Date("2027-02-06T01:45:00Z")));
+  assert.deepEqual(sunlight("live", now), sunlight("live", new Date("2027-02-05T23:30:00Z")));
   for (const phase of ["dawn", "day", "dusk", "night"]) assert.equal(sunlight(phase, now).phase, phase);
 });
 

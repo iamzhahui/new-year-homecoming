@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Panorama from './Panorama.jsx';
+import { StationMapSurface } from '../../station-ui/StationUI.jsx';
 import { destination } from './journeys.mjs';
 import {
   Check,
@@ -252,7 +253,7 @@ export default function Map({ state, book, tr, go, api, journey, chooseJourney, 
       ) : (
         <>
           <div className="sy-map-main">
-            <Chart {...{ region, points, which, select, current, tr, book, api }} where={state.where} />
+            <StationMapSurface><Chart {...{ region, points, which, select, current, tr, book, api }} where={state.where} /></StationMapSurface>
             <div className="sy-waypoints">
               {points.map((p, i) => (
                 <button key={p.id} aria-pressed={p.id === which} onClick={() => select(p.id)}>

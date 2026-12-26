@@ -208,3 +208,18 @@
 }
 .gz-still * {animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.gz-station * {animation:none!important;transition:none!important}}
+
+/* One set of travel icons; the HUD and map surfaces use the shared palette. */
+.gz-station .nyh-hud .nyh-icon,.gz-station .nyh-arrival .nyh-icon {min-height:0;min-width:0;padding:0;}
+.gz-station .nyh-hud .nyh-clock {min-height:0;padding:3px 0 0;box-shadow:none;}
+.gz-station .nyh-hud .nyh-task {min-height:0;padding:7px 8px;}
+.gz-station .nyh-hud .nyh-clock svg{width:14px;height:14px;}
+.gz-station .nyh-hud .nyh-task svg{width:15px;height:15px;}
+.gz-station .nyh-arrival h1 { margin:12px 0; }
+.gz-station .nyh-arrival p { margin:5px 0 14px; }
+.gz-station .nyh-arrival .nyh-arrival-back {position:absolute;}
+.gz-station .nyh-arrival .nyh-arrival-cta{background:#9e3725;color:#fff5d8;border:1px solid #efce91;border-radius:9px;padding:11px 18px;}
+.gz-station .gz-hunt {top:calc(var(--y) + 125px);}
+.gz-map-paper.nyh-map-surface {outline:none;border-radius:12px;}
+.gz-map-paper.nyh-map-surface .gz-map {border-radius:8px;}
+@media(max-width:720px){.gz-station .gz-hunt{top:calc(var(--y) + 122px);}}

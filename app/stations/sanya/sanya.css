@@ -1528,3 +1528,29 @@
   touch-action: none;
   -webkit-touch-callout: none;
 }
+
+/* Common station chrome, including shared numbered map card. */
+.sy-root .nyh-hud .nyh-icon {min-width:0;min-height:0;padding:0;}
+.sy-root .nyh-hud .nyh-clock {min-width:0;min-height:0;font-weight:500;}
+.sy-root .nyh-hud .nyh-task {min-height:0;}
+.sy-root .nyh-arrival h1 {font-size:clamp(34px,6vw,82px);margin:12px 0;}
+.sy-root .nyh-arrival p {margin:5px 0 14px;}
+.sy-root .nyh-arrival .nyh-icon {min-height:0;}
+.sy-root .sy-map-main .nyh-map-surface {min-width:0;}
+.sy-root .nyh-map-surface .sy-chart {border-radius:7px;}
+.sy-root .nyh-map-surface .sy-pin span {background:#25485a;color:#fff3db;border:1px solid #f6e5c6;}
+.sy-root .nyh-map-surface .sy-pin[aria-pressed=true] span {background:#9c3626;}
+.sy-root .sy-goal,.sy-root .sy-toast,.sy-root .sy-finish {top:calc(var(--top) + 138px);}
+.sy-root .sy-leave {top:calc(var(--top) + 136px);}
+.sy-root .sy-goal.sy-quiet {top:calc(var(--top) + 138px);}
+@media(max-width:720px){
+  .sy-root .nyh-arrival h1 {font-size:clamp(33px,10vw,56px);}
+  .sy-root .sy-goal,.sy-root .sy-toast,.sy-root .sy-finish {top:calc(var(--top) + 145px);}
+  .sy-root .sy-leave {top:calc(var(--top) + 114px);}
+  .sy-root .sy-goal.sy-quiet {top:auto;bottom:calc(var(--bottom) + 121px);}
+}
+@media(max-height:499px) and (orientation:landscape) {
+  .sy-root .sy-goal,.sy-root .sy-goal.sy-quiet,.sy-root .sy-toast,.sy-root .sy-finish {top:calc(var(--top) + 104px);bottom:auto;}
+  .sy-root .sy-leave {top:calc(var(--top) + 110px);}
+}
+.sy-root .sy-panorama .nyh-map-surface {min-width:0;align-self:center;}

@@ -17,7 +17,7 @@ const {outputFiles}=await build({
   stdin:{resolveDir:fileURLToPath(new URL("app/stations/guangzhou/",base)),
     contents:["map","crafts","pastimes","keepsakes","gift","party"].map(name=>
       'export * from "./'+name+'.jsx"').join("\n")},
-  write:false,bundle:true,format:"esm",platform:"node",jsx:"automatic",
+  write:false,bundle:true,format:"esm",platform:"node",jsx:"automatic",loader:{".css":"empty"},
   plugins:[{name:"shared-react",setup(b){
     b.onResolve({filter:/^(react(\/jsx-runtime)?|lucide-react)$/},({path})=>
       ({path:import.meta.resolve(path),external:true}));

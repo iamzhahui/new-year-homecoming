@@ -1,4 +1,5 @@
 import { clamp, rad } from "./plan.mjs";
+import {beijingDaylight} from "../../station-ui/beijing-clock.mjs";
 export const phases=["此刻|Live","朝阳|Dawn","白昼|Day","夕照|Sunset","灯夜|Night"];
 const colors=[
   [0x426f9f,0xffd4ac,0xffc193,0xd1d9ea,0xb0887b,0x7796ab,0xf8c695],
@@ -10,18 +11,7 @@ export const phaseColors=colors;
 
 // Fractional-year solar approximation for Shichahai. No location permission required.
 export function sunlight(ms, replay=0) {
-  const date=new Date(ms+8*3600000);
-  const year=date.getUTCFullYear(), first=Date.UTC(year,0,1);
-  const days=(Date.UTC(year+1,0,1)-first)/86400000;
-  const d=Math.floor((date.getTime()-first)/86400000);
-  const u=2*Math.PI*d/days;
-  const eq=229.18*(.000075+.001868*Math.cos(u)-.032077*Math.sin(u)-.014615*Math.cos(2*u)-.040849*Math.sin(2*u));
-  const dec=.006918-.399912*Math.cos(u)+.070257*Math.sin(u)-.006758*Math.cos(2*u)+.000907*Math.sin(2*u)-.002697*Math.cos(3*u)+.00148*Math.sin(3*u);
-  const lat=39.94*rad;
-  const noon=720+4*(120-116.38)-eq;
-  const half=4/rad*Math.acos(clamp((Math.cos(90.833*rad)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)),-1,1));
-  const sunrise=noon-half, sunset=noon+half;
-  const now=(date.getTime()-first)/60000-d*1440;
+  const {sunrise,sunset,noon,minutes:now,lat,dec}=beijingDaylight(ms);
   const minutes=[now,sunrise+25,noon+39,sunset-21,sunset+104][replay]??now;
   const hour=(minutes-noon)*rad/4;
   const x=-Math.cos(dec)*Math.sin(hour);

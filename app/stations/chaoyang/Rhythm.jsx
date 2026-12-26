@@ -12,7 +12,7 @@ const words = {
 const human = (part, mask) => part & mask;
 const copy = take => ({ ...take, hits: take.hits.slice(), missed: take.missed.slice() });
 
-export default function Rhythm({ t, sound, earn, openBook, practice, openRoom }) {
+export default function Rhythm({ t, sound, earn, openBook, practice, openRoom, basket = false }) {
   const [part, setPart] = useState(DRUM);
   const [phrase, setPhrase] = useState(0);
   const [take, setTake] = useState(null);
@@ -22,19 +22,20 @@ export default function Rhythm({ t, sound, earn, openBook, practice, openRoom })
   const [heard, setHeard] = useState(-1);
   const active = useRef(null), gauge = useRef(null), handoff = useRef(null);
   const ongoing = take && !take.finished;
-  const gifted = take?.finished && humanCount(take) > 0;
+  const threshold = basket ? 3 : 1;
+  const gifted = take?.finished && humanCount(take) >= threshold;
   const reversed = swap && part === 3;
   const padRole = reversed ? [STEP, DRUM] : [DRUM, STEP];
 
   const update = useCallback(game => {
     if (game.take.finished) {
       active.current = null;
-      if (humanCount(game.take)) earn("drum", { gift: recording(game.take) });
+      if (humanCount(game.take) >= threshold) earn("drum", { gift: recording(game.take) });
       practice(null);
       setHint("");
     }
     setTake(copy(game.take));
-  }, [earn, practice]);
+  }, [earn, practice, threshold]);
 
   function cancel() {
     active.current = null;
@@ -109,6 +110,9 @@ export default function Rhythm({ t, sound, earn, openBook, practice, openRoom })
           setCount(0); setHint("");
           if (!g.timed) { game.cue = 0; advanceFree(game); return; }
         }
+        // A re-mounted effect (clock update, changed callback, visibility)
+        // must not run a free practice through the missed-beat timer.
+        if (!g.timed) return;
         while (!g.finished && at > timing(g.index) + 284) {
           nextBeat(g);
           update(game);
@@ -161,7 +165,10 @@ export default function Rhythm({ t, sound, earn, openBook, practice, openRoom })
   const remaining = (notes[current] || 0) & part & ~(take?.hits[current] ?? 0);
   return <div className="cy-rhythm">
     {!take && <>
-      <p>{t("先听四拍。上排击鼓，下排踏步。红色归你，青色由阿胜补位。|Four beats to count in. Drum above, step below. Play red. Sheng covers teal.")}</p>
+      <p>{t(part===3 ? "四拍后，一人击鼓，一人踏步。遇到「合」一起按。|Count four. One drums, one steps. Play together on Both." :
+        part===DRUM ? "四拍后，敲上排红鼓，阿胜踏步。|Count four. Drum on the red top row. Sheng steps." :
+        "四拍后，踩下排红脚印，阿胜击鼓。|Count four. Step on red footprints below. Sheng drums.")}
+        {basket && " "+t("合上三拍就能入篮。|Land three beats to pack it.")}</p>
       <div className="cy-pills">{PHRASES.map(({ title }, i) =>
         <button key={i} aria-pressed={phrase === i} onClick={() => setPhrase(i)}>{t(title)}</button>)}</div>
     </>}
@@ -200,7 +207,8 @@ export default function Rhythm({ t, sound, earn, openBook, practice, openRoom })
     {take?.finished && <>
       <h3>{t(gifted ? "收下一段合鼓|Your duet is ready" : "先试试不限时慢练|Try it at your pace")}</h3>
       <p>{gifted ? t("你参与了|Beats you played ·") + " " + humanCount(take) + " " + t(take.timed ? "拍，回放保留了你落槌的时机。|of 8. Your timing is in the recording." : "拍，回放会按先慢后快的节奏演奏。|of 8. Your replay starts slowly and picks up speed.")
-        : t("这次还没接上。点亮的鼓或脚印会等你。|No hits yet. In practice the lit pads will wait for you.")}</p>
+        : basket ? t("合上了 |You played ") + humanCount(take) + t(" 拍，试试慢练，亮格会等你。| beats. Try practice. The pads will wait.")
+          : t("这次还没接上。点亮的鼓或脚印会等你。|No hits yet. In practice the lit pads will wait for you.")}</p>
       <div className="cy-actions">
         <button onClick={cancel}><RotateCcw/>{t("重玩|Again")}</button>
         {gifted ? <>

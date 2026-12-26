@@ -8,6 +8,7 @@ import { places } from "./plan.mjs";
 import { stampCount } from "./festival.mjs";
 import { Choice,Drag } from "./workbench.jsx";
 import { courses } from "./ice.mjs";
+import {StationHeader} from "../../station-ui/StationUI.jsx";
 
 export function Round({title,onClick,children,extra="",active}) {
   return <button className={"bj-round "+extra} aria-label={title} title={title} onClick={onClick}
@@ -45,28 +46,19 @@ export function Panel({t,title,children,close,kind,tag}) {
   </div>;
 }
 
-export function Top({t,hud,settings,change,actions,exit,book}) {
+export function Top({t,hud,settings,change,actions,exit,book,clockOffset,task}) {
   const {phase,mute}=settings;
-  const Icon=phase===4?<Moon/>:phase===3?<Sunset/>:phase===1?<Sunrise/>:<Sun/>;
-  return <div className="bj-top">
-    <div className="bj-brand">
-      {exit && <Round title={t("返回九站|Back to the atlas")} onClick={exit}><ChevronLeft/></Round>}
-      <button className="bj-loc" onClick={actions.clock} aria-label={t("天色与时间|Time of day")}>
-        <span className="bj-seal">京</span>
-        <span className="bj-location"><b>{t(hud.near?.name||"北京 · 什刹海|Shichahai")}</b>
-          <small>{Icon}{t(phase?"回放 · |Replay · ":"北京 |Beijing ")}{hud.time}</small></span>
-      </button>
-    </div>
-    <div className="bj-tools">
-      <button className="bj-tool" onClick={actions.map} aria-label={t("游图|Map")}><MapIcon/><span>{t("游图|Map")}</span></button>
-      <button className="bj-tool" onClick={actions.book} aria-label={t("年礼手账|Journal")}>
-        <BookOpen/><span>{t("手账|Journal")}</span>{stampCount(book)>0&&<i>{stampCount(book)}</i>}
-      </button>
-      <Round extra="bj-camera" title={t("拍照|Take a photo")} onClick={actions.camera}><Camera/></Round>
-      <Round title={t(mute?"开启声音|Unmute":"静音|Mute")} onClick={()=>change("mute",!mute)}>{mute?<VolumeX/>:<Volume2/>}</Round>
-      <Round title={t("设置|Settings")} onClick={actions.settings}><Settings2/></Round>
-    </div>
-  </div>;
+  return <StationHeader city="北京什刹海|Shichahai" place={hud.near?.name||"胡同街巷|Hutong lanes"} tr={t}
+    en={settings.en} onLanguage={value=>change("en",value)}
+    onBack={exit} onTime={actions.clock} clockOffset={clockOffset}
+    replay={!!phase} replayTime={phase?t(phases[phase]):undefined} task={task}
+    actions={[
+      {id:"map",run:actions.map},
+      {id:"book",run:actions.book,badge:stampCount(book)>0},
+      {id:"photo",run:actions.camera},
+      {id:"settings",run:actions.settings},
+      {id:mute?"mute":"sound",run:()=>change("mute",!mute),label:mute?"开启声音|Unmute":"静音|Mute"},
+    ]}/>;
 }
 
 export function Joystick({api,t}) {
@@ -143,11 +135,11 @@ export function Settings({t,change,settings:s,camera,timeOnly,reset}) {
     <p>{t("什刹海天色|Shichahai light")}</p>
     <Choice items={phases} value={s.phase} t={t} onChange={i=>change("phase",i)}/>
     <small>{t(s.phase?"观景回放 · 关闭回放请选择「此刻」。|A light study. Choose Live to follow Beijing time.":
-      "跟随北京时间和当地日照。飘雪是节日布景。|Local solar light in Beijing. Snow is a festive effect.")}</small>
+      "九站跟随北京时间与北京日照参考。飘雪是节日布景。|Beijing time and daylight reference across all nine cities. Snow is a festive effect.")}</small>
     <div className="bj-settingrows">{row("飘雪|Snow","snow")}{row("减少动态|Less motion","still")}</div>
     {!timeOnly && <>
       <div className="bj-settingrows">{row("第一视角|First person","first")}{row("省电画质|Low power","low")}
-        {row("静音|Mute","mute")}<button onClick={()=>change("en",!s.en)}>{s.en?"简体中文":"English"}</button></div>
+        {row("静音|Mute","mute")}</div>
       <Drag t={t} title="环境与音效|World sound" value={s.effects*100} change={v=>change("effects",v/100)}/>
       <Drag t={t} title="器乐|Music" value={s.music*100} change={v=>change("music",v/100)}/>
       <div className="bj-actions">

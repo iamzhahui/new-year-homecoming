@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useImperativeHandle } from "react";
+import "./station-ui/station-ui.css";
+import { useEffect, useRef, useState, useImperativeHandle, useMemo, useId } from "react";
 import {
   visitorType,
   ring,
@@ -13,9 +14,12 @@ import {
 } from "./lake-route.mjs";
 import { HANGZHOU_SCENES } from "./hangzhou-play.mjs";
 import { defaultLamp, defaultTea, wishes } from "./lake-craft.mjs";
+import {itinerary} from "./lake-journey.mjs";
 import { westLines, westStops } from "./lake-west.mjs";
 import LakeWorkshop from "./LakeWorkshop";
 import "./lake.css";
+import {StationHeader,StationArrival,StationMapSurface,translateStation} from "./station-ui/StationUI.jsx";
+import {Navigation,Footprints,X} from "lucide-react";
 
 const shape = (points) => points.map((p) => p.join(",")).join(" ");
 const keys = [
@@ -58,23 +62,29 @@ const hosts = {
     "Scholar · Frame a plum blossom in the moon gate.",
   ],
 };
-function Chart({ map, state, seals }) {
+function Chart({ map, state, seals, selected, choose, title }) {
   const { p, yaw, route } = state;
+  const uid=useId().replaceAll(":","");
   return (
-    <svg viewBox="-238 -131 423 302" aria-hidden="true">
-      <polygon points={shape(ring)} fill="#3d7475" stroke="#ffda9b" strokeWidth="4" />
+    <svg viewBox="-238 -131 423 302" aria-hidden={!map} role={map?"group":"img"}>
+      <defs><linearGradient id={uid+"paper"} x2="0" y2="1"><stop stopColor="#d4e4d9"/><stop offset="1" stopColor="#fbefd1"/></linearGradient><linearGradient id={uid+"lake"} x2="0" y2="1"><stop stopColor="#9dc7c5"/><stop offset="1" stopColor="#68a5af"/></linearGradient><clipPath id={uid+"shore"}><polygon points={shape(ring)}/></clipPath></defs>
+      <rect x="-238" y="-131" width="423" height="302" fill={"url(#"+uid+"paper)"}/>
+      {map&&<g opacity=".45" stroke="#8da792" fill="none" strokeWidth="1.2">{Array.from({length:6},(_,i)=><path key={i} d={`M-235 ${-105+i*18} Q-210 ${-125+i*18} -190 ${-90+i*18} T-155 ${-60+i*18}`}/>)}</g>}
+      <polygon points={shape(ring)} fill={"url(#"+uid+"lake)"} stroke="#f9efd1" strokeWidth="8" />
+      {map&&<g clipPath={"url(#"+uid+"shore)"} stroke="#daece1" strokeWidth="1.3" fill="none" opacity=".7">{Array.from({length:42},(_,i)=>{const x=-155+(i%7)*43,y=-80+Math.floor(i/7)*33;return <path key={i} d={`M${x} ${y}q4 -3 8 0t8 0`}/>})}</g>}
+      {map&&<polyline points={shape([...ring,ring[0]])} fill="none" stroke="#ad8762" strokeWidth="2" strokeDasharray="2 3"/>}
+      {map&&<g transform="translate(160 -106)" fill="#304751"><path d="M0 0L-6 13L0 10L6 13Z"/><text y="-5" textAnchor="middle" fontSize="9">N</text></g>}
+      {map&&<text x="8" y="5" textAnchor="middle" fill="#316a75" fontSize="12" letterSpacing="3">{title?.(6)?.includes("Three")?"WEST LAKE":"西湖"}</text>}
       {westLines.map((line, i) => (
         <polyline
           key={"trail" + i}
           points={shape(line)}
-          stroke="#99c7ac"
+          stroke="#9d9069"
           strokeWidth="4"
           fill="none"
         />
       ))}
-      {westStops.map(({ p: [x, y] }, i) => (
-        <circle key={"west" + i} cx={x} cy={y} r={map ? 7 : 5} fill="#ffbc69" stroke="#804729" />
-      ))}
+      {westStops.map(({p:[x,y]},i)=>{const k=12+i;return <g key={"west"+i} role={map?"button":undefined} tabIndex={map?0:undefined} aria-label={map?title?.(k):undefined} aria-pressed={map?selected===k:undefined} onClick={map?()=>choose?.(k):undefined} onKeyDown={map?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose?.(k)}}:undefined}><circle cx={x} cy={y} r={map?10:5} fill={map&&selected===k?"#b73320":"#213e51"} stroke="#f7daa2"/>{map&&<text x={x} y={y+4} textAnchor="middle" fontSize="11" fill="#fff9e0">{k+1}</text>}</g>})}
       <circle cx="-28" cy="61" r="15" stroke="#b4bf8b" fill="none" strokeWidth="5" />
       {gardenPaths.map((path, i) => (
         <polyline key={i} points={shape(path)} stroke="#e5cd93" strokeWidth="2" fill="none" />
@@ -87,14 +97,12 @@ function Chart({ map, state, seals }) {
           strokeWidth="5"
         />
       ))}
-      {shops.map(([x, y]) => (
-        <rect key={x} x={x - 5} y={y - 7} width="9" height="8" fill="#ffc65a" />
-      ))}
+      {shops.map(([x,y],i)=>{const k=10+i;return <g key={x} role={map?"button":undefined} tabIndex={map?0:undefined} aria-label={map?title?.(k):undefined} aria-pressed={map?selected===k:undefined} onClick={map?()=>choose?.(k):undefined} onKeyDown={map?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose?.(k)}}:undefined}><circle cx={x} cy={y+1.67} r={map?9:5} fill={map&&selected===k?"#b73320":"#213e51"} stroke="#f7daa2"/>{map&&<text x={x} y={y+5} textAnchor="middle" fontSize="11" fill="#fff9e0">{k+1}</text>}</g>})}
       {route?.length > 0 && (
         <polyline
           points={shape([p, ...route.map((s) => s.p)])}
           fill="none"
-          stroke="#ffcf53"
+          stroke="#b63e2b"
           strokeWidth="4"
           strokeDasharray="7 5"
         />
@@ -102,12 +110,12 @@ function Chart({ map, state, seals }) {
       {locations.map(([x, y], i) => {
         const marked = seals.includes(HANGZHOU_SCENES[i].id);
         return (
-          <g key={i}>
+          <g key={i} role={map?"button":undefined} tabIndex={map?0:undefined} aria-label={map?title?.(i):undefined} aria-pressed={map?i===selected:undefined} onClick={map?()=>choose?.(i):undefined} onKeyDown={map?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose?.(i)}}:undefined}>
             <circle
               cx={x}
               cy={y}
               r={map ? 10 : 6}
-              fill={marked ? "#fad173" : "#a53724"}
+              fill={map&&i===selected?"#b73320":marked?"#357467":"#213e51"}
               stroke="#f7daa2"
               strokeWidth={map ? 1 : 1.6}
             />
@@ -116,7 +124,7 @@ function Chart({ map, state, seals }) {
                 x={x}
                 y={y + 5}
                 textAnchor="middle"
-                fill={marked ? "#572b1a" : "#fff9e0"}
+                fill="#fff9e0"
                 fontWeight="700"
                 fontSize="14"
               >
@@ -129,8 +137,8 @@ function Chart({ map, state, seals }) {
       <path
         transform={"translate(" + p.join(" ") + ") rotate(" + (yaw * 180) / Math.PI + ")"}
         d="M0 -18L12 12L0 7L-12 12Z"
-        fill="white"
-        stroke="#163835"
+        fill="#b43728"
+        stroke="#fff4d2"
         strokeWidth="3"
       />
     </svg>
@@ -146,6 +154,7 @@ export default function Lake({
   onFail,
   onMute,
   onLanguage,
+  clockOffset=0,
   still,
   mute,
   en,
@@ -161,6 +170,7 @@ export default function Lake({
     api = useRef({});
   const [state, update] = useState(null),
     [map, show] = useState(false),
+    [mapFocus,selectMap] = useState(0), [settings,openSettings]=useState(false), [replay,setReplay]=useState(null),
     [order, setOrder] = useState(null);
   const [memories, collect] = useState(() => {
     try {
@@ -175,6 +185,7 @@ export default function Lake({
     [error, fail] = useState(false),
     [attempt, retry] = useState(0);
   const tr = (z, e) => (en ? e : z);
+  const t = s=>translateStation(s,en);
   const title = (i) =>
     i >= 12
       ? en
@@ -221,8 +232,8 @@ export default function Lake({
     [onReady],
   );
   useEffect(() => {
-    Object.assign(api.current, { mute, keepsakes, map, workshop: order, phaseChanged, seals });
-  }, [mute, keepsakes, map, order, phaseChanged, seals]);
+    Object.assign(api.current, { mute, keepsakes, map:map||settings, workshop: order, phaseChanged, seals, replayPhase:replay,clockOffset });
+  }, [mute, keepsakes, map, settings, order, phaseChanged, seals,replay,clockOffset]);
   useEffect(() => {
     const a = api.current;
     const controller = new AbortController();
@@ -249,6 +260,7 @@ export default function Lake({
     const key = (e) => {
       if (e.key === "Escape") {
         show(false);
+        openSettings(false);
         setOrder(null);
         watch(null);
       }
@@ -257,6 +269,9 @@ export default function Lake({
     return () => window.removeEventListener("keydown", key);
   }, []);
   const { p, local, port, boat, close: near, goal, shade, shop, west } = state || {};
+  const mapRoute=useMemo(()=>{if(!map||!p)return [];try{return itinerary(p,!!boat,mapFocus)}catch{return []}},[map,mapFocus,p?.[0],p?.[1],boat]);
+  const mapDistance=mapRoute.reduce((sum,node,i)=>sum+dist(i?mapRoute[i-1].p:p,node.p),0);
+
   const action = en
     ? [
         "Turn to the snow",
@@ -380,27 +395,11 @@ export default function Lake({
   return (
     <div className={activity ? "lakeview inPools" : "lakeview"}>
       <canvas key={attempt} ref={canvas} aria-label={tr("杭州西湖漫游", "West Lake exploration")} />
-      <div className="lakebar">
-        <button onClick={close}>‹ {tr("九站", "Atlas")}</button>
-        <button disabled={!state || !!order || error || !!outlook} onClick={() => show(!map)}>
-          {map ? tr("收起", "Close") : tr("西湖十景", "West Lake")} · {seals.length}/10
-        </button>
-        <button onClick={setSound}>{mute ? tr("开声音", "Sound on") : tr("静音", "Mute")}</button>
-        <button disabled={!state || error} onClick={photo}>
-          {tr("拍照", "Photo")}
-        </button>
-        {onLanguage && <button aria-label={tr("切换英文", "Switch to Chinese")} onClick={() => onLanguage(!en)}>{en ? "中" : "EN"}</button>}
-      </div>
-      {error ? (
-        <div role="alert" className="lakeMsg">
-          <small>{tr("湖景未能打开", "Lake unavailable")}</small>
-          <button onClick={reload}>{tr("重试", "Retry")}</button>
-        </div>
-      ) : !state ? (
-        <div className="lakeMsg">
-          <small>{tr("正抵达白堤…", "Arriving at Bai Causeway…")}</small>
-        </div>
-      ) : (
+      {state&&!activity&&!error&&<StationHeader city="杭州|Hangzhou" place={west>=0?title(12+west):shop>=0?title(10+shop):near>=0?title(near):boat?"西湖船上|West Lake boat":"西湖环湖步道|Lakeside trail"} tr={t} en={en} onLanguage={onLanguage} onBack={close} clockOffset={clockOffset} onTime={()=>openSettings(v=>!v)} replay={replay!==null} replayTime={replay!==null?t(["日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][replay]):undefined}
+        task={{kind:"main",title:seals.length===10?"西湖十景已集齐|All ten scenes collected":title(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id)))),progress:`${seals.length}/10`,onClick:()=>{selectMap(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id))));show(true);openSettings(false)}}}
+        actions={[{id:"map",run:()=>{show(v=>!v);openSettings(false)},disabled:!!order||!!outlook},{id:"book",run:()=>{show(true);openSettings(false)},disabled:!!order||!!outlook},{id:"photo",run:photo},{id:mute?"mute":"sound",run:setSound},{id:"settings",run:()=>{show(false);openSettings(v=>!v)}}]}/>}
+      {settings&&state&&!activity&&<section className="lakeUnifiedSettings" aria-label={t("旅行设置|Travel settings")}><header><strong>{t("旅行设置|Travel settings")}</strong><button onClick={()=>openSettings(false)} aria-label={t("关闭|Close")}><X size={19}/></button></header><p>{t("九站统一参考北京时间，观景回放不会改变真实时钟。|Beijing time guides every city; replay does not change the clock.")}</p><div className="lake-light-options">{[null,0,1,2,3].map((v,i)=><button key={i} aria-pressed={replay===v} onClick={()=>setReplay(v)}>{t(["实时|Live","日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][i])}</button>)}</div><button onClick={setSound}>{t(mute?"开启声音|Unmute":"静音|Mute")}</button></section>}
+      {error||!state ? <StationArrival city="杭州|Hangzhou" region="浙江 · 杭州|Zhejiang · Hangzhou" title="西湖灯船迎岁|Lanterns on West Lake" subtitle="沿白堤开启西湖十景|Discover the ten scenes on Bai Causeway" art="/places/hangzhou/arrival.webp" tr={t} onBack={close} error={error?"湖景未能打开|Lake unavailable":null} onRetry={reload}/> : (
         !activity && (
           <>
             {map ? (
@@ -411,7 +410,7 @@ export default function Lake({
                     {tr("十景印记", "Seals")}　{seals.length} / 10
                   </span>
                 </header>
-                <Chart map state={state} seals={seals} />
+                <StationMapSurface><Chart map state={{...state,route:mapRoute}} seals={seals} selected={mapFocus} choose={selectMap} title={title}/><div className="lake-map-legend"><Navigation size={14}/>{t("当前位置|You")} · <i/>{t("已选路线|Selected route")} · <b>●</b>{t("已完成|Completed")}</div></StationMapSurface>
                 <div>
                   {stops.map((_, i) => {
                     const done =
@@ -424,16 +423,11 @@ export default function Lake({
                       <button
                         key={i}
                         className={i >= 12 ? "lakeWest" : i >= 10 ? "lakeStop" : ""}
-                        onClick={() => guide(i)}
+                        aria-pressed={mapFocus===i}
+                        onClick={() => selectMap(i)}
                       >
                         <span aria-hidden="true">
-                          {i < 10
-                            ? String(i + 1).padStart(2, "0")
-                            : i === 10
-                              ? "茶"
-                              : i === 11
-                                ? "灯"
-                                : "西"}
+                          {String(i+1).padStart(2,"0")}
                         </span>
                         {title(i)}
                         {done ? " ✓" : ""}
@@ -441,9 +435,11 @@ export default function Lake({
                     );
                   })}
                 </div>
+                <div className="lake-map-detail"><div><strong>{title(mapFocus)}</strong>{mapRoute.length>0&&<small> · {Math.round(mapDistance)} m</small>}<p>{mapFocus<10?(en?tr("", "Follow the selected West Lake scene."):HANGZHOU_SCENES[mapFocus].goal):mapFocus>=12?westStops[mapFocus-12].caption:t("湖畔年俗体验|Lakeside custom")}</p></div><button onClick={()=>guide(mapFocus)}><Footprints size={16}/>{t("带路|Guide me")}</button></div>
+                <button className="lake-map-close" onClick={()=>show(false)} aria-label={t("关闭地图|Close map")}><X size={17}/></button>
                 <small>
                   {tr(
-                    "点景名带路，拖动可停。柳浪闻莺听筝看扇舞，沿湖找猫，集齐可放烟花。",
+                    "选择景点后点带路，拖动可停。柳浪闻莺听筝看扇舞，沿湖找猫，集齐可放烟花。",
                     "Pick a route. Drag to stop. Find cats and visit the Willow Shore fair for fireworks.",
                   )}
                   {" · "}
@@ -502,14 +498,8 @@ export default function Lake({
                 {message}
               </div>
             )}
-            {!map && !order && !outlook && (
+            {!map && !order && !outlook && !settings && (
               <>
-                {goal === null && near >= 0 && !boat && shop < 0 && (
-                  <div key={near} className="lakeInscription">
-                    <i>{tr("西湖", "湖")}</i>
-                    {title(near)}
-                  </div>
-                )}
                 <div className="lakeMsg">
                   {goal !== null ? (
                     <button onClick={() => api.current.stop()}>

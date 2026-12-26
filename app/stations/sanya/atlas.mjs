@@ -1,3 +1,4 @@
+import {beijingDaylight} from "../../station-ui/beijing-clock.mjs";
 // One metre per unit in the game. X runs east, Z runs south. The crossing and
 // footpaths are compressed for play. They are not directions for the real sites.
 export const TAU = 2 * Math.PI;
@@ -525,43 +526,16 @@ export function footpath(start, goal, free, blocks = []) {
 // Fractional-year solar approximation. Use the civil day in China even when
 // the browser is elsewhere. Replay substitutes solar time, never the calendar.
 export const TIMES = {
-  live: '随当地时间|Local time',
+  live: '随北京时间|Beijing time',
   dawn: '朝阳|Sunrise',
   day: '晴昼|Day',
   dusk: '落日|Sunset',
   night: '灯夜|Night',
 };
 export function sunshine(at, phase = 'live') {
-  const date = new Date(at + 8 * 3600000);
-  const y = date.getUTCFullYear();
-  const n = (Date.UTC(y, date.getUTCMonth(), date.getUTCDate()) - Date.UTC(y, 0, 1)) / 86400000;
-  const rad = Math.PI / 180;
-  const lat = 18.31 * rad,
-    lon = 109.76;
-  const g = (TAU * n) / ((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000);
-  const eq =
-    229.18 *
-    (0.000075 +
-      0.001868 * Math.cos(g) -
-      0.032077 * Math.sin(g) -
-      0.014615 * Math.cos(2 * g) -
-      0.040849 * Math.sin(2 * g));
-  const decl =
-    0.006918 -
-    0.399912 * Math.cos(g) +
-    0.070257 * Math.sin(g) -
-    0.006758 * Math.cos(2 * g) +
-    0.000907 * Math.sin(2 * g) -
-    0.002697 * Math.cos(3 * g) +
-    0.00148 * Math.sin(3 * g);
-  const limb = Math.acos(
-    Math.cos(90.833 * rad) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)
-  );
-  const noon = 720 - 4 * lon - eq + 480,
-    rise = noon - (4 * limb) / rad,
-    set = noon + (4 * limb) / rad;
-  const clock = date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60;
-  const minutes = { dawn: rise + 15, day: noon - 84, dusk: set - 17, night: 1260 }[phase] ?? clock;
+  const {lat,dec:decl,noon,sunrise:rise,sunset:set,minutes:clock}=beijingDaylight(at);
+  const rad=Math.PI/180;
+  const minutes = { dawn: rise + 15, day: noon, dusk: set - 17, night: 1260 }[phase] ?? clock;
   const h = ((minutes - noon) * rad) / 4;
   const x = -Math.cos(decl) * Math.sin(h);
   const up = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(h);

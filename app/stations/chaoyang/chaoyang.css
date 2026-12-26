@@ -466,3 +466,18 @@
   .cy-stage .cy-film[data-framing=true] input[type=range] { width: 100%; min-width: 0; margin: 0; }
   .cy-film[data-framing=true] .cy-shutter { grid-column: 2; grid-row: 1/3; }
 }
+
+/* Unified travel chrome; preserve street-specific controls and real routes. */
+.cy-stage .nyh-hud .nyh-icon { min-width:0; min-height:0; padding:0; }
+.cy-stage .nyh-hud .nyh-clock { min-width:0; min-height:0; padding:3px 0 0; }
+.cy-stage .nyh-hud .nyh-task { min-width:0; min-height:0; padding:7px 8px; }
+.cy-stage .nyh-arrival h1 { margin:12px 0; }
+.cy-stage .nyh-arrival p { margin:5px 0 14px; }
+.cy-stage .nyh-arrival .nyh-icon { min-width:0; min-height:0; padding:0; }
+.cy-stage .nyh-arrival .nyh-arrival-cta { background:#9e3725; color:#fff5d8; border:1px solid #efce91; }
+.cy-stage button.cy-friend { top:calc(var(--top) + 128px); }
+.cy-plan .nyh-map-surface svg {border:none;border-radius:8px;}
+.cy-shared-arrival-actions {display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.cy-stage .cy-shared-arrival-actions button {min-height:42px;border:1px solid #dec99b;background:#233831cc;color:#fff3d8;padding:8px 14px}
+.cy-stage .cy-shared-arrival-actions .nyh-arrival-cta {background:#9e3725;color:#fff5d8;border:1px solid #efce91;}
+.cy-stage .cy-shared-arrival-actions button:disabled {opacity:.55}

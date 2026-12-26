@@ -871,3 +871,18 @@
   .cd-flight .cd-chain { gap:6px; }
   .cd-flight .cd-chain i { font-size:13px; }
 }
+
+/* Shared Hemu-style travel frame. Keep all scene-specific interactions. */
+.cd-world .nyh-hud .nyh-location strong {display:flex;line-height:1.25;font-size:clamp(12px,1.4vw,17px);}
+.cd-world .nyh-hud .nyh-clock svg {width:14px;height:14px;}
+.cd-world .nyh-hud .nyh-task svg {width:15px;height:15px;}
+.cd-world .nyh-arrival .nyh-arrival-cta {background:#9e3725;color:#fff5d8;border:1px solid #efce91;border-radius:9px;padding:11px 18px;}
+.cd-world .cd-arrival-stay {position:absolute;z-index:55;right:20px;bottom:20px;border:1px solid #e7c891;background:#22343dcc;border-radius:9px;color:#fff3d8;padding:12px 16px;}
+.cd-world .cd-map-surface {min-width:0;padding:6px;}
+.cd-world .cd-map-surface .cd-plan {border:none;border-radius:8px;}
+.cd-world .cd-map-surface .cd-plan > svg { max-height:none; }
+.cd-map-detail {padding:12px 8px 6px;border-top:1px solid #cab491;}
+.cd-world .cd-map-detail strong {font-size:15px;color:#61382b;}
+.cd-map-detail p {font-size:13px;color:#795c48;}
+.cd-world .cd-map-detail .cd-transfer {margin-top:6px;}
+@media(max-width:720px){.cd-world .nyh-hud .nyh-location strong{font-size:12px;}}

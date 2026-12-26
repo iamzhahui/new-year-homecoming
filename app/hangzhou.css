@@ -65,3 +65,5 @@
   .hz-shell .hz-top button{padding:.45rem .48rem;font-size:.75rem;min-width:0}
   .hz-shell .hz-count{min-width:0;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;font-size:.72rem;text-align:right}
 }
+
+.hz-scene-title-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}.hz-shell .nyh-hud{z-index:5}.hz-shell .nyh-arrival{z-index:20}

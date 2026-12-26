@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Camera, Download, RefreshCw } from "lucide-react";
+import { AlertCircle, Camera, Download } from "lucide-react";
 import Viewport from "./viewport.jsx";
 import { entrance,places } from "./plan.mjs";
 import { archive, bilingual, readBook,writeBook } from "./festival.mjs";
@@ -15,7 +15,10 @@ import { Panel,Top,Walking,RideBar,Settings } from "./controls.jsx";
 import { Rabbit,Paper,Sweets,Dumplings,Print } from "./crafts.jsx";
 import { Dinner,Stones,Visit } from "./courtyard.jsx";
 import { Drum,Signs,Tea,SoundCard,Stage,Bridge,IceIntro,LensBar } from "./culture.jsx";
+import {StationArrival} from "../../station-ui/StationUI.jsx";
+import {nextArrivalQuest} from "./quests.mjs";
 import "./beijing.css";
+import "../../station-ui/station-ui.css";
 
 const activities={drum:Drum,lane:Signs,ink:Print,sweet:Sweets,rabbit:Rabbit,bridge:Bridge,
   sound:SoundCard,tea:Tea,stage:Stage,stone:Stones,home:Dumplings,paper:Paper,dinner:Dinner,
@@ -37,8 +40,9 @@ function localPrefs(initialProps) {
   return s;
 }
 
-export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,clockOffset=0}) {
-  const [settings,setSettings]=useState({...initial,en:!!en,mute:!!mute,low:!!low,still:!!still});
+export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,clockOffset=0,onLanguage}) {
+  const [prefs,setSettings]=useState({...initial,en:!!en,mute:!!mute,low:!!low,still:!!still});
+  const settings=useMemo(()=>typeof en==="boolean"&&onLanguage&&prefs.en!==en?{...prefs,en}:prefs,[prefs,en,onLanguage]);
   const [audio]=useState(()=>soundscape(!onClose&&!close));
   const [book,remember]=useState({}),[hud,report]=useState(initialHud);
   const [page,setPage]=useState(null),[mission,assign]=useState(null);
@@ -80,9 +84,10 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
   function change(name,value) {
     const s={...settings,[name]:value};
     setSettings(s);
+    if(name==="en")onLanguage?.(value);
     if(name==="mute"){onMute?.(value);if(!value)audio.unlock(s);}
     audio.update(s);
-    try {localStorage.setItem(prefsKey,JSON.stringify(s));} catch {}
+    try {const saved={...s};if(onLanguage)delete saved.en;localStorage.setItem(prefsKey,JSON.stringify(saved));} catch {}
     if(name==="low") {
       config.current.restore={pos:hud.pos,yaw:hud.yaw};
       ready(false);setPage(null);retry(n=>n+1);
@@ -200,19 +205,20 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
     events.current=handlers;
   });
 
+  const nextQuest=nextArrivalQuest(book,mission?.task,hud.target);
+  const questCard={...nextQuest,onClick:()=>nextQuest.id?showMap(nextQuest.id):openBook()};
   const gameProps={id,t,book,en:settings.en,cue,audio,frame,follow,launch,listen:()=>listen(tracks[0]),win:data=>win(id,data),
     firstStroke:page?.firstStroke,
     clue:page?.clue??null,onMatch:()=>page.clue===2?win("lane",{done:true}):follow("lane",page.clue+1)};
   return <div className={"bj"+(settings.still?" bj-still":"")+(settings.en?" bj-en":"")}
     lang={settings.en?"en":"zh-CN"} onPointerDownCapture={()=>audio.unlock(settings)}>
     {mounted && <Viewport key={attempt} api={api} config={config} events={events}/>}
-    {!loaded || error?<div className="bj-loading" role="status">
-      <span className="bj-seal">京</span><h2>{t("北京 · 什刹海|Shichahai, Beijing")}</h2>
-      {error?<><p>{t("立体街景没能载入，请重试或使用省电画质。|The 3D scene could not load. Retry or use low power.")}</p>
-        <button className="bj-primary" onClick={()=>{lost(false);ready(false);setSettings({...settings,low:true});retry(n=>n+1);}}>
-          <RefreshCw/>{t("用省电画质重试|Retry in low power")}</button>
-        {exit && <button className="bj-sub" onClick={exit}>{t("返回九站|Back")}</button>}</>:<p>{t("街坊们正挂灯笼…|Hanging the lanterns…")}</p>}
-    </div>:!page?<><Top {...{t,hud,settings,change,actions,exit,book}}/>
+    {!loaded || error?<StationArrival city="北京什刹海|Shichahai, Beijing" region="北京 · 什刹海|Beijing · Shichahai"
+      title="胡同年味|Hutong New Year" art="/places/beijing/arrival.webp" tr={t}
+      subtitle="鼓楼回声、银锭观山，循着胡同灯火去团圆。|Follow the Drum Tower's echoes and hutong lanterns home."
+      error={error?"立体街景没能载入，将以省电画质重试。|The 3D scene could not load. Retry in low power.":undefined}
+      onRetry={()=>{lost(false);ready(false);setSettings({...settings,low:true});retry(n=>n+1);}}
+      onBack={exit}/>:!page?<><Top {...{t,hud,settings,change,actions,exit,book,clockOffset}} task={questCard}/>
       <Walking {...{t,hud,api,settings,change,interact,mission:mission?.task,book,cancel,openMap:showMap}}/></>:
       kind==="ice"?<RideBar {...{t,hud,api,leave}}/>:
       kind==="listen"?<Listening {...{t,hud,api,track,signal,audio}} taken={page.taken}

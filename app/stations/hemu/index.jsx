@@ -1,4 +1,5 @@
 "use client";
+import "../../station-ui/station-ui.css";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
@@ -43,6 +44,7 @@ import { packing } from "./baskets.mjs";
 import { baking } from "./bakery.mjs";
 import { Journal, PhotoStation } from "./Journal.jsx";
 import "./hemu.css";
+import {StationHeader,StationArrival,useStationLanguage} from "../../station-ui/StationUI.jsx";
 
 const startView = { pos: spawn.pos, yaw: spawn.yaw, near: "stop", track: [], time: "", phase: "day" };
 const iconOf = { live: Clock3, day: Sun, night: Moon, dawn: Sunrise, dusk: Sunset };
@@ -54,6 +56,9 @@ function preference(mute, low, still) {
 }
 export default function Hemu({
   tr: translate,
+  en: atlasEnglish,
+  onLanguage,
+  clockOffset = 0,
   close: leave,
   mute = false,
   low = false,
@@ -65,7 +70,7 @@ export default function Hemu({
     api = useRef(null),
     bookRef = useRef(emptyBook()),
     messageTimer = useRef(null);
-  const [english, language] = useState(() => translate?.("中|EN") === "EN");
+  const [english, language] = useStationLanguage(atlasEnglish,onLanguage,translate?.("中|EN") === "EN");
   const tr = english ? en : cn;
   const [status, view] = useState(startView),
     [ready, loaded] = useState(false);
@@ -272,93 +277,12 @@ export default function Hemu({
   return (
     <div className={"hem-world" + (english ? " hem-en" : "") + (prefs.still ? " hem-still" : "")}>
       <canvas key={retry} ref={canvas} className="hem-view" aria-label={tr("阿勒泰禾木雪村|Hemu snow village")} />
-      {(!entered || failure) && (
-        <div
-          className={"hem-loading" + (ready && !failure ? " hem-arrival" : "")}
-          onPointerDown={() => {
-            if (ready && !failure) enter(true);
-          }}
-        >
-          <div className="hem-opening">
-            <div className="hem-location">
-              <Peak />
-              {tr("新疆  ·  阿勒泰|Altay  ·  Xinjiang")}
-            </div>
-            <h2>{tr("雪落禾木|Snow over Hemu")}</h2>
-            {failure ? (
-              <>
-                <p>{tr(failure)}</p>
-                <button
-                  className="hem-red"
-                  onClick={() => {
-                    loaded(false);
-                    fail(null);
-                    progress(0);
-                    enter(false);
-                    restart(retry + 1);
-                  }}
-                >
-                  {tr("重新进入|Retry")}
-                </button>
-              </>
-            ) : (
-              <div
-                className="hem-road"
-                role="progressbar"
-                aria-label={tr("进入禾木|Entering Hemu")}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-              >
-                <i style={{ transform: "scaleX(" + percent / 100 + ")" }} />
-                <span>
-                  {tr(
-                    ready
-                      ? "奶盖来接你啦|Welcome to the village"
-                      : percent >= 69
-                        ? "点亮木屋的灯|Lighting the cabins"
-                        : "沿着雪道进村|Following the snow trail",
-                  )}
-                </span>
-                <span>{percent}%</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {(!entered || failure) && <StationArrival city="阿勒泰禾木|Hemu" region="新疆 · 阿勒泰|Xinjiang · Altay" title="雪落禾木|Snow over Hemu" subtitle={tr(ready?"奶盖来接你啦|Welcome to the village":"沿着雪道进村|Following the snow trail")} art="/places/hemu/welcome.webp" progress={percent} ready={ready&&!failure} error={failure} onBack={leave} tr={tr} onRetry={()=>{loaded(false);fail(null);progress(0);enter(false);restart(retry+1)}}>{ready&&!failure&&<button className="nyh-arrival-cta" onClick={()=>enter(true)}>{tr("进入雪村|Enter village")}</button>}</StationArrival>}
       {ready && entered && !failure && !panel && (
         <>
-          <div className="hem-place">
-            {leave && (
-              <button className="hem-exit" onClick={leave} aria-label={tr("返回九站|Back to China")}>
-                <ArrowLeft />
-              </button>
-            )}
-            <Peak />
-            <div>
-              <strong>
-                <span className="hem-prefix">{tr("禾木|Hemu")} · </span>
-                <span>{tr(near?.name || "雪径|Snow trail")}</span>
-              </strong>
-              <button onClick={() => open("light")}>
-                <Light size={14} />
-                {status.time}　{tr(prefs.light === "live" ? "北京时间|Beijing" : "观景回放|Replay")}
-                <ChevronRight size={12} />
-              </button>
-            </div>
-          </div>
-          <div className="hem-tools">
-            <button aria-label={tr("手账|Journal")} title={tr("手账|Journal")} onClick={() => open("book")}>
-              <BookOpen />
-              {book.stamps.length > 0 && <i />}
-            </button>
-            <button aria-label={tr("拍照|Photo")} title={tr("拍照|Photo")} onClick={download}>
-              <Camera />
-            </button>
-            <button aria-label={tr("设置|Settings")} title={tr("设置|Settings")} onClick={() => open("settings")}>
-              <Settings2 />
-            </button>
-          </div>
+          <StationHeader city="禾木|Hemu" place={near?.name||"雪径|Snow trail"} tr={tr} en={english} onLanguage={language} onBack={leave} onTime={()=>open("light")} replay={prefs.light!=="live"} replayTime={status.time} clockOffset={clockOffset}
+            task={{kind:search?"side":"main",title:search?(search.back?"送小羊回家|Walk the lamb home":"雪地寻羊|Find the lamb"):hint.action||hint.name,progress:search?`${book.lambs.length}/3`:`${book.stamps.length}/2`,onClick:()=>showMap(hint.id)}}
+            actions={[{id:"map",run:()=>showMap()},{id:"book",run:()=>open("book"),badge:book.stamps.length>0},{id:"photo",run:download},{id:prefs.mute?"mute":"sound",run:()=>setting({mute:!prefs.mute})},{id:"settings",run:()=>open("settings")}]}/>
           <button className="hem-map-toggle" aria-label={tr("雪村地图|Valley map")} onClick={() => showMap()}>
             <div>
               <Atlas status={status} selected={hint.id} tr={tr} mini />
@@ -570,7 +494,7 @@ export default function Hemu({
           {panel === "post" && <PostRide {...{ api, book, tr, save, close, viewSwitch }} />}
           {panel === "light" && (
             <Panel title={tr("山谷光影|Valley light")} {...{ tr, close }}>
-              <p>{tr("跟随禾木当地日照，或选一段光影回看。|Follow Hemu daylight or replay a time of day.")}</p>
+              <p>{tr("九站统一参考北京日照，或选一段光影回看。|Follow Beijing daylight or replay a time of day.")}</p>
               <div className="hem-options">
                 {lights.map(([id, label]) => {
                   const Icon = iconOf[id];
@@ -618,7 +542,7 @@ export default function Hemu({
                     {prefs[key] && <Check />}
                   </button>
                 ))}
-                <button onClick={() => language(!english)}>{english ? "简体中文" : "English"}</button>
+
               </div>
               {!prefs.still && (
                 <p>

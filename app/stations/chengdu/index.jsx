@@ -9,6 +9,8 @@ import {encodeShot} from "./art.mjs";
 import {soundscape} from "./sound.mjs";
 import {arrivalAssets} from "./assets.mjs";
 import {Atlas,Help,Journal,TimePanel,skies} from "./guide.jsx";
+import {StationHeader,StationArrival,useStationLanguage} from "../../station-ui/StationUI.jsx";
+import "../../station-ui/station-ui.css";
 import "./station.css";
 
 const toTime=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -93,7 +95,8 @@ function useLook(canvas,api,enabled,game){
   },[api,canvas,enabled,game]);
 }
 
-export default function ChengduStation({close,onClose,mute=false,onMute,low=false,still=false,clockOffset=0,en=false}){
+export default function ChengduStation({close,onClose,mute=false,onMute,low=false,still=false,clockOffset=0,en:parentEnglish=false,onLanguage}){
+  const [en,switchLanguage]=useStationLanguage(parentEnglish,onLanguage,parentEnglish);
   const t=localize(en),canvas=useRef(null),api=useRef(null),audio=useRef(null);
   const live=useRef({}),noticeTimer=useRef(0);
   const [book,setBook]=useState(loadLocal),[photos,setPhotos]=useState(loadPhotos),[local,setLocal]=useState(true);
@@ -268,24 +271,17 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
     <canvas ref={canvas} className="cd-scene" tabIndex={0} aria-label={t("成都街景，WASD 移动，方向键转向|Chengdu. WASD to walk, arrows to turn")}/>
     <div className="cd-shade" aria-hidden="true"/>
     {active&&<>
-      <div className="cd-hud">
-        <div className="cd-brand">
-          <Tool icon={ArrowLeft} label={t("离开成都|Leave Chengdu")} run={()=>{(onClose||close)?.();}}/>
-          <div className="cd-seal" aria-hidden="true">成<br/>都</div>
-          <button className="cd-light" aria-label={t("光景|Light & time")} onClick={()=>setPanel("sky")}>
-            <strong>{t(districts[zone.id])}</strong>
-            <span><Sky/>{light?.replay?t("晨景回看|Morning replay"):book.mode==="local"&&light?t("成都  |Chengdu  ")+toTime(light.minutes):t(modes.find(m=>m[0]===book.mode)[1])}</span>
-          </button>
-        </div>
-        <div className="cd-tools">
-          <Tool icon={MapIcon} label={t("地图|Map")} shortcut="M" run={()=>setPanel("map")}><span>{t("地图|Map")}</span></Tool>
-          <Tool icon={BookOpen} label={t("手记|Journal")} shortcut="J" run={()=>setPanel("journal")}><span>{book.done.length} / {placesCount}</span></Tool>
-          <Tool icon={Camera} label={t("留影|Photo")} shortcut="P" run={()=>begin("photo")}/>
-          <Tool icon={book.follow?Eye:PersonStanding} label={t(book.follow?"切到第一人称|First person":"切到跟随视角|Follow view")} shortcut="V" run={toggleView}/>
-          <Tool icon={muted?VolumeX:Volume2} label={t(muted?"开声音|Unmute":"静音|Mute")} run={toggleSound}/>
-          <Tool icon={CircleHelp} label={t("玩法帮助|Help")} shortcut="H" run={()=>setPanel("help")}/>
-        </div>
-      </div>
+      <StationHeader city="成都|Chengdu" place={near?.name||near?.title||near?.sign||districts[zone.id]} tr={t} en={en}
+        onLanguage={switchLanguage} onBack={onClose||close} onTime={()=>setPanel("sky")} clockOffset={clockOffset}
+        replay={book.mode!=="local"||!!light?.replay} replayTime={light?.replay?t("晨景|Morning"):book.mode!=="local"?t(modes.find(m=>m[0]===book.mode)?.[1]):null}
+        task={{kind:collect?"side":"main",title:collect?.clue||next?.name||next?.title||"重温锦官城|Explore Chengdu again",
+          progress:collect?book.prints.length+"/3":book.done.length+"/"+placesCount,onClick:collect?()=>guide(collect.id):()=>setPanel("map")}}
+        actions={[
+          {id:"map",run:()=>setPanel("map")},{id:"book",run:()=>setPanel("journal"),badge:book.done.length>0},
+          {id:"photo",run:()=>begin("photo")},{id:"settings",run:()=>setPanel("help")},
+          {id:"view",icon:book.follow?Eye:PersonStanding,label:book.follow?"第一人称|First person":"跟随视角|Follow view",run:toggleView},
+          {id:muted?"mute":"sound",run:toggleSound}
+        ]}/>
       {!player.route&&player.markers.map(m=>{
         const p=points.find(s=>s.id===m.id);
         if(!p)return null;
@@ -297,9 +293,6 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
           <i>{book.done.includes(m.id)?<Check/>:portals[m.id]?<TramFront/>:p.mark}</i>
         </button>;
       })}
-      {collect&&!near&&!player.route&&<button className="cd-clue" onClick={()=>guide(collect.id)}>
-        <b>{book.prints.length}/3</b>{t(collect.clue)}<ChevronRight/>
-      </button>}
       <div className="cd-walk-hints">
         <span><kbd>WASD</kbd>{t("走动|Walk")}</span><span><Mouse/>{t("拖动转向|Drag to look")}</span>
         <span><kbd>F</kbd>{t("互动|Play")}</span>
@@ -324,22 +317,13 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
     {ready&&panel==="sky"&&<TimePanel {...menu}/>}
     {ready&&panel==="help"&&<Help {...menu}/>}
     {toast&&<div role="status" className="cd-toast">{toast}</div>}
-    {!ready&&<div className="cd-loading">
-      <div>
-        <div className="cd-load-seal" aria-hidden="true">成都</div>
-        <h2>{t(districts[status.id]||districts.main)}</h2>
-        {status.type==="loading"?<><div className="cd-loader"/><p>{t(zone?"接驳途中…|On the way…":"正在布置灯街…|Lighting the lanterns…")}</p></>:
-          <>
-            <p role="alert">{t(status.type==="lost"?"画面已暂停，等待图形恢复。|Graphics paused. Waiting to reconnect.":"没能载入街景，请检查网络或图形加速。|Scene unavailable. Check connectivity or graphics support.")}</p>
-            <div className="cd-buttons">
-              <button onClick={()=>{if(status.type==="travelError")choose(status.id,requested.current);
-                else{activity(null);open(null);setStatus({type:"loading",id:"main"});reset(v=>v+1);}}}><RotateCcw/>{t("重试|Retry")}</button>
-              {status.type==="travelError"&&<button onClick={()=>setStatus({type:"ready",id:zone.id})}>{t("留在这里|Stay here")}</button>}
-            </div>
-          </>}
-        <button aria-label={t("离开成都|Leave Chengdu")} className="cd-load-exit" onClick={onClose||close}><X/></button>
-      </div>
-    </div>}
+    {!ready&&<StationArrival city="成都|Chengdu" region="四川 · 成都|Chengdu, Sichuan" title={districts[status.id]||districts.main}
+      subtitle={zone?"接驳途中 · 再次出发|On the way to the next stop":"锦官城里过新年|Celebrate New Year in the brocade city"}
+      art="/places/chengdu/arrival.svg" tr={t} onBack={onClose||close}
+      error={status.type==="loading"?null:status.type==="lost"?"画面已暂停，等待图形恢复。|Graphics paused. Waiting to reconnect.":"没能载入街景，请检查网络或图形加速。|Scene unavailable. Check connectivity or graphics support."}
+      onRetry={()=>{if(status.type==="travelError")choose(status.id,requested.current);else{activity(null);open(null);setStatus({type:"loading",id:"main"});reset(v=>v+1);}}}
+      />}
+    {!ready&&status.type==="travelError"&&<button className="cd-arrival-stay" onClick={()=>setStatus({type:"ready",id:zone.id})}>{t("留在这里|Stay here")}</button>}
   </div>;
 }
 const placesCount=Object.keys(byId).length;

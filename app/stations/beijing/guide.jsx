@@ -4,6 +4,7 @@ import { Footprints,MapPin,Navigation,ChevronLeft,ChevronRight,Check,BookOpen,Fa
 import { stops,places,water,buildings,trees,lane,distance,PI } from "./plan.mjs";
 import { route } from "./walk.mjs";
 import { labels,stampCount } from "./festival.mjs";
+import {StationMapSurface} from "../../station-ui/StationUI.jsx";
 
 const lanes=[
   [[42,-47],[41,-30],lane(58),lane(0),[-18,12],[-18,23],[-27,24],[-44,26]],
@@ -22,7 +23,7 @@ const districts=[
 ];
 // Keep the adjacent courtyard gates distinct on a phone. Lines point back to the real door.
 const pinSpot=s=>["qiao","lu","yan"].includes(s.id)?[59.5,s.at[1]]:s.at;
-function AtlasArt({hud,path,selected}) {
+function AtlasArt({hud,path,selected,t}) {
   const bearing=hud.yaw*180/PI;
   return <svg className="bj-illustration" viewBox="-46 -58 120 120" aria-hidden="true">
     <defs>
@@ -34,7 +35,7 @@ function AtlasArt({hud,path,selected}) {
         <path d="M0 2.3H7.4" stroke="#856346" opacity=".22" strokeWidth=".2"/>
       </pattern>
     </defs>
-    <rect x="-46" y="-58" width="120" height="120" fill="#eedfbd"/>
+    <rect x="-46" y="-58" width="120" height="120" fill="#e9e5cb"/>
     <rect x="-46" y="-58" width="120" height="120" fill="url(#bj-laneway)"/>
     {lanes.map((a,i)=><polyline key={i} points={points(a)} fill="none" stroke="#fff2d2" strokeWidth={i===0?7:4} strokeLinejoin="round"/>)}
     <polygon points={points(water)} fill="#82b5b0" stroke="#5b9394" strokeWidth=".61"/>
@@ -68,11 +69,11 @@ function AtlasArt({hud,path,selected}) {
       <path d="M25 -6l2 1l2 -2l-2 3Z M19 -10l2 1l2 -2l-2 3Z M27 -13l2 1l2 -2l-2 3Z" fill="#796147"/>
     </g>
     <g fill="#475e57" fontSize="4.8" fontFamily="serif" textAnchor="middle" fontWeight="bold">
-      <text x="-32" y="12" transform="rotate(17 -32 12)">后 海</text>
-      <text x="16" y="47" fontSize="6">前 海</text>
-      <text x="0" y="-37" transform="rotate(-28 0 -37)" fill="#845838">烟 袋 斜 街</text>
-      <text x="-25" y="-39" fontSize="3.7">西 山</text>
-      <text x="32" y="21" fill="#76583e" fontSize="3.9">团圆院</text>
+      <text x="-32" y="12" transform="rotate(17 -32 12)">{t("后海|Houhai")}</text>
+      <text x="16" y="47" fontSize="6">{t("前海|Qianhai")}</text>
+      <text x="0" y="-37" transform="rotate(-28 0 -37)" fill="#845838">{t("烟袋斜街|Yandai St")}</text>
+      <text x="-25" y="-39" fontSize="3.7">{t("西山|West Hills")}</text>
+      <text x="32" y="21" fill="#76583e" fontSize="3.9">{t("团圆院|Reunion")}</text>
     </g>
     {path && <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <polyline points={points([hud.pos,...path])} strokeWidth="1.84" stroke="#fff1c8"/>
@@ -101,15 +102,15 @@ export function Guide({t,book,hud,visit,openBook,want,play}) {
   }
   function next(by) {select(stops[(index+by+stops.length)%stops.length]);}
   return <div className="bj-guide">
-    <div className="bj-mapart">
-      <AtlasArt hud={hud} path={path} selected={sel}/>
+    <StationMapSurface className="bj-mapart">
+      <AtlasArt hud={hud} path={path} selected={sel} t={t}/>
       {stops.map((p,i)=><button key={p.id} onClick={()=>select(p)} aria-pressed={sel===p}
         className={"bj-pin"+(book[p.id]?" visited":"")} title={t(p.name)} aria-label={t(p.name)}
         aria-current={hud.near===p?"location":undefined}
         style={{left:(pinSpot(p)[0]+46)/1.2+"%",top:(pinSpot(p)[1]+58)/1.2+"%"}}>{i+1}</button>)}
-      <div className="bj-north">北<Navigation/></div>
+      <div className="bj-north">{t("北|N")}<Navigation/></div>
       <span className="bj-notice">{t("春节游图 · 游戏场景示意|Festival game map")}</span>
-    </div>
+    </StationMapSurface>
     <div className="bj-itinerary">
       <div className="bj-areas">
         {districts.map(([label,ids])=><button key={label} aria-pressed={district[1]===ids} onClick={()=>browse(ids)}

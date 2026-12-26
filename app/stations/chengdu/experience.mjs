@@ -25,7 +25,7 @@ export const districts={
 };
 export const portals={toGarden:"garden",toGrove:"grove",return:"main"};
 export const modes=[
-  ["local","成都此刻|Local time"],["morning","晨雾|Morning"],["noon","晴昼|Noon"],
+  ["local","北京时间|Beijing time"],["morning","晨雾|Morning"],["noon","晴昼|Noon"],
   ["dusk","落霞|Sunset"],["night","灯夜|Night"],["rain","春夜喜雨|Spring rain"],
 ];
 export const wishes=["阖家欢喜|Joy at home","岁岁安康|Health and peace","万事胜意|All your wishes"];

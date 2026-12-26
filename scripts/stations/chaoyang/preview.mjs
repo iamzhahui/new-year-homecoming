@@ -15,7 +15,7 @@ const rooms = localRooms();
 const scratch = await mkdtemp(join(tmpdir(), "chaoyang-vite-"));
 const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>汕头潮阳 · 塔下听头鼓｜年到万家</title><link rel="icon" href="/favicon.svg"></head>
+<title>汕头潮阳 · 一篮好彩头｜年到万家</title><link rel="icon" href="/favicon.svg"></head>
 <body><div id="root"></div><script type="module">
 import React from 'react';
 import {createRoot} from 'react-dom/client';

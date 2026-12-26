@@ -1,6 +1,6 @@
 // +x east, +y north in the Blender plan and navigation. Three uses (x, height, -y).
 export const MAIN = ["square", "turn", "finale", "drum", "card", "terrace"];
-export const EXTRAS = ["tea", "gong"];
+export const EXTRAS = ["tea", "gong", "kueh"];
 export const ORDER = [...MAIN, ...EXTRAS];
 export const RAD = Math.PI / 180;
 export const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
@@ -12,19 +12,24 @@ export const ease = t => t * t * (3 - 2 * t);
 
 const spotIds = ["drum", "card", "tea", "gong", "square", "turn"];
 const stories = {
+  kueh: {
+    action: "做红桃粿|Make a peach cake", label: "红桃粿|Cakes", tilt: -4,
+    host: "粿婶|Auntie Lin", prize: "桃粿出笼|Fresh peach cake",
+    line: "小碗捏好，包上糯米馅，再压进木印里。你瞧，一枚桃子就出来了。|Cup the dough, add the rice filling and press the wooden mould to shape a peach.",
+  },
   square: {
     action: "塔下听头鼓|Hear the first beat", label: "文光塔|Pagoda", tilt: 20,
-    host: "阿澄|Cheng", prize: "开场年笺|Opening print",
+    host: "阿澄|Cheng", prize: "塔下头鼓|First beat",
     line: "抬头看，塔尖有颗红葫芦。咱们从塔下听四声鼓，等第一排起步。|Look up for the red gourd. Listen for four beats as the front row steps out.",
   },
   turn: {
     action: "跟着鼓声逛街|Follow the troupe", label: "巡游转角|The bend", tilt: 1,
-    host: "阿澄|Cheng", prize: "观演剪影|Parade print",
+    host: "阿澄|Cheng", prize: "转角跟队|At the bend",
     line: "站在街边，看看前排转弯时，后排是怎么跟上的。|Stand at the kerb and watch how the back rows follow the first pair around the bend.",
   },
   finale: {
     action: "看终场合演|Frame the finale", label: "体育中心|Field", tilt: 2,
-    host: "小林|Lin", prize: "终场合照|Finale portrait",
+    host: "小林|Lin", prize: "终场相会|Reunion",
     line: "把看台和队伍一起拍进去吧。等大家挥手，咱们拍一张！|Fit the stands and the troupe in the frame. Catch the wave!",
   },
   drum: {
@@ -54,12 +59,34 @@ const stories = {
   },
 };
 
+// Match instrument_table("gong") in model.py. Each suspended gong has its
+// own size and centre, and the front of the brass is just ahead of the stand.
+// One projection drives both the hit areas and the mallet contact points.
+export const rack = [-2.64,0,2.64].map(offset=>{
+  const scale=1-.085*offset;
+  return { x:-16.96+.15*scale, y:-30+offset, h:.092+1.03*scale, radius:.68*scale };
+});
+export function gongView(aspect) {
+  const x=-11.78,h=1.12;
+  const span=Math.max(4.88,8.94/aspect);
+  const slope=span/(2*(x+16.81));
+  return {x,h,fov:Math.atan(slope)*360/Math.PI,targets:rack.map(g=>{
+    const height=2*(x-g.x)*slope;
+    return {left:.5+(g.y+30)/(aspect*height),top:.5+(h-g.h)/height,
+      diameter:2*g.radius/height};
+  })};
+}
+
 export function district(zone) {
-  const stops = Object.fromEntries([...zone.spots, ...zone.extra].map(p => {
+  // The cake stall stands under the existing red-peach shop sign. Its serving
+  // counter belongs to this station runtime, not the legacy six-spot walk.
+  const cake = { id: "kueh", name: "红桃粿铺|Peach cake stall", pos: [-6.52,16.8], yaw: -90,
+    hint: "选馅、捏合、压桃印|Fill, fold and stamp" };
+  const stops = Object.fromEntries([...zone.spots, ...zone.extra, cake].map(p => {
     const id = spotIds[p.id] ?? p.id;
     return [id, { ...p, id, ...stories[id], yaw: p.yaw * RAD, pitch: stories[id].tilt * RAD }];
   }));
-  return { ...zone, stops, route: makeRoute(zone.parade) };
+  return { ...zone, stops, blocks: [...zone.blocks, [-10.97,15.24,-8.49,18.36]], route: makeRoute(zone.parade) };
 }
 
 export function makeRoute(points) {
@@ -88,6 +115,7 @@ export function location([x, y]) {
     if (Math.abs(y + 17) < 4.93) return "合鼓堂|Drum hall";
     if (Math.abs(y + 30) < 4.93) return "锣鼓铺|Gong shop";
   }
+  if (x < -4.3 && Math.abs(y - 16.8) < 3.5) return "红桃粿铺|Peach cake stall";
   if (x > 73 && y < -51) return "潮阳体育中心|Sports centre";
   if (x > 25.4 && x < 35.6) return "新华路桥头|Xinhua bridge";
   if (x > 23 && y > -38) return "年礼坊街口|Print studio lane";

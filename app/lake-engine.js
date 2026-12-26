@@ -638,13 +638,15 @@ export async function explore(canvas, api, signal, update, still, low) {
   });
   on(canvas, "lostpointercapture", () => (drag = tap = null));
   function illuminate() {
-    const date = new Date(),
-      idx = westLakePhase(date),
-      { sunrise, sunset, minutes } = westLakeSolarTimes(date);
+    const date = new Date(Date.now()+(api.clockOffset||0)), solar = westLakeSolarTimes(date);
+    const {sunrise,sunset}=solar;
+    const replay=!api.activity&&Number.isInteger(api.replayPhase)?api.replayPhase:null;
+    const idx=replay??westLakePhase(date);
+    const minutes=replay===null?solar.minutes:[sunrise+10,solar.noon,sunset-8,1380][replay];
     const a = Math.PI * Math.max(0.08, Math.min(0.92, (minutes - sunrise) / (sunset - sunrise)));
-    const boundaries = [sunrise - 35, sunrise + 65, sunset - 55, sunset + 40];
+    const boundaries = [sunrise - 30, sunrise + 45, sunset - 45, sunset + 30];
     const distance = minutes - boundaries[idx];
-    const blend = distance >= 0 ? Math.min(1, distance / 24) : 1;
+    const blend = replay!==null?1:distance >= 0 ? Math.min(1, distance / 24) : 1;
     const old = (idx + 3) % 4;
     const mix = (f) => T.MathUtils.lerp(f(old), f(idx), blend);
     const color = (f) => new T.Color(f(old)).lerp(new T.Color(f(idx)), blend);

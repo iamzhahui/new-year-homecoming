@@ -1,4 +1,5 @@
 "use client";
+import "./station-ui/station-ui.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Map,
@@ -18,7 +19,8 @@ import "./festival.css";
 import World from "./World";
 import Hangzhou from "./Hangzhou";
 import Roam from "./Roam";
-import HongcunArrival from "./stations/hongcun/loading.jsx";
+import {StationArrival} from "./station-ui/StationUI.jsx";
+import {arrivals} from "./station-ui/arrivals.mjs";
 import "./hangzhou.css";
 import { createHangzhouRoomCode, HANGZHOU_ROOM_QUERY } from "./hangzhou-room.mjs";
 import { readAtlasEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
@@ -360,12 +362,12 @@ export default function Page() {
     Y(false);
     P("link");
   }
-  function launchStation(index){ if(index===0){setHangzhouTour(true);}else{const next=newYearStops[index]; if(next.id==="hongcun"){const preload=new Image();preload.src="/places/hongcun/moon-letter.webp";}walkTo(next);} }
+  function launchStation(index){ const next=newYearStops[index];const art=arrivals[next.id]?.art;if(art){const preload=new Image();preload.src=art;}if(index===0){setHangzhouTour(true);}else{walkTo(next);} }
   if(walking){
     const Station=stations[walking.id];
     const close=()=>walkTo(null);
-    return Station ? <Suspense fallback={walking.id==="hongcun"?<HongcunArrival en={en} onClose={close}/>:walking.id==="harbin"?<div className="harbin-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:walking.id==="chengdu"?<div className="chengdu-arrival-loading" role="status"><div className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div></div>:<div role="status" className="airlabel">{tr("正在进入|Entering")} {tr(walking.name)}… <button onClick={close}>{tr("返回地图|Back to map")}</button></div>}>
-      <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} pairEnabled={false} clockOffset={offset.current}/>
+    return Station ? <Suspense fallback={<StationArrival {...arrivals[walking.id]} tr={tr} onBack={close}/>}>
+      <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} onLanguage={chooseLanguage} pairEnabled={false} clockOffset={offset.current}/>
     </Suspense> : <Roam station={walking} tr={tr} close={close} mute={mute}/>;
   }
   const button = (label, icon, action) => (
@@ -375,7 +377,7 @@ export default function Page() {
   );
   return (
     <main className={still ? "still" : ""}>
-      {hangzhouTour ? <Hangzhou onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
+      {hangzhouTour ? <Hangzhou clockOffset={offset.current} onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
           {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} title={tr(headline)+" · "+tr(status)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>

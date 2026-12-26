@@ -9,6 +9,8 @@ import { streetAudio } from "./audio.mjs";
 import { startMarket } from "./walk.mjs";
 import { daylight, PHASES } from "./light.mjs";
 import { Blossom, Guide, StreetMap } from "./map";
+import { StationArrival, StationHeader, useStationLanguage } from "../../station-ui/StationUI.jsx";
+import "../../station-ui/station-ui.css";
 import { TRAIL, distance } from "./navigation.mjs";
 import { SAVE_KEY, SETTINGS_KEY, readLocal, saveLocal, play, restore, nextStop } from "./story.mjs";
 import { Welcome, Kumquat, Bouquet, Vase, Scroll, Result } from "./crafts";
@@ -77,7 +79,7 @@ function Thumbstick({engine,tr}) {
   </div>;
 }
 
-export default function Guangzhou({en=false,mute=false,onMute,close,still=false,low=false,roomEndpoint,visitor=false,invitation}) {
+export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,onMute,close,still=false,low=false,roomEndpoint,visitor=false,invitation}) {
   const saveKey=visitor?SAVE_KEY+"-visitor":SAVE_KEY;
   const optionsKey=visitor?SETTINGS_KEY+"-visitor":SETTINGS_KEY;
   const [base]=useState({en,mute,still,low});
@@ -91,7 +93,10 @@ export default function Guangzhou({en=false,mute=false,onMute,close,still=false,
   const [runtime,setEngine]=useState(null),[result,setResult]=useState(null),[cards,setCards]=useState([]);
   const returnTo=useRef(null),roomView=useRef(null);
   const [invited,setInvite]=useState(null);
-  const tr=useMemo(()=>translate(opt.en),[opt.en]);
+  const [language,setLanguage]=useStationLanguage(en,onLanguage,en);
+  const english=onLanguage?language:opt.en;
+  const tr=useMemo(()=>translate(english),[english]);
+  function switchLanguage(value){setLanguage(value);if(!onLanguage)options({en:value});}
   const announce=useCallback(text=>{
     clearTimeout(timer.current);
     tell(text);
@@ -164,7 +169,7 @@ export default function Guangzhou({en=false,mute=false,onMute,close,still=false,
     api.current=engine;
     const settings=readLocal(optionsKey);
     const saved={
-      en:typeof settings?.en==="boolean"?settings.en:base.en,
+      en:onLanguage?base.en:typeof settings?.en==="boolean"?settings.en:base.en,
       mute:base.mute||settings?.mute===true,
       low:settings?.low??(base.low||matchMedia("(max-width: 700px)").matches),
       still:base.still||(settings?.still??matchMedia("(prefers-reduced-motion: reduce)").matches),
@@ -227,42 +232,30 @@ export default function Guangzhou({en=false,mute=false,onMute,close,still=false,
   const Activity=panel==="home"&&visiting?GuestRoom:activities[panel];
   const content={zone,pose,game,partner,team,visiting,visit,apply,go,open,tr,dismiss,announce,phase,replay,api:runtime,
     finish,store,cards,clock,id:panel,from:panel};
-  return <div className={"gz-station"+(opt.still?" gz-still":"")} lang={opt.en?"en":"zh-CN"}>
+  return <div className={"gz-station"+(opt.still?" gz-still":"")} lang={english?"en":"zh-CN"}>
     <canvas key={generation} className="gz-view" ref={canvas} aria-label={tr("越秀花市步行街，方向键或 WASD 行走|Yuexiu market. Walk with arrow keys or WASD")}/>
-    {!zone||failed?<div className="gz-loading">
-      <Blossom size={56} ink="#db5d37"/><h1>{tr("广州 · 越秀迎春花市|Yuexiu Flower Market")}</h1>
-      {failed?<><p>{tr("花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.")}</p>
-        <button className="gz-solid" onClick={()=>{setFailed(false);setZone(null);setProgress(0);reload(v=>v+1);}}>{tr("重新入街|Retry")}</button></>:
-        <><progress value={progress} max="1"/><span>{tr("正在布置花街|Opening the market")} · {Math.floor(progress*100)}%</span></>}
-      {close&&<button onClick={close}>{tr("返回九站|Leave")}</button>}
-    </div>:<>
+    {!zone||failed?<StationArrival city="广州|Guangzhou" region="广东 · 广州|Guangzhou, Guangdong"
+      title="越秀迎春花市|Yuexiu Flower Market" subtitle="行花街，逛年桔，带一枝春回家。|Walk the market and bring home a little spring."
+      art="/places/guangzhou/arrival.webp" tr={tr} onBack={close} progress={Math.floor(progress*100)}
+      error={failed?"花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.":null}
+      onRetry={()=>{setFailed(false);setZone(null);setProgress(0);reload(v=>v+1);}}/>:<>
       <div className="gz-shade"/>
-      <div className="gz-tools">
-        <div className="gz-title">
-          {close?<button className="gz-glass gz-round" onClick={close} aria-label={tr("返回九站|Leave")}><ArrowLeft/></button>:
-            <span className="gz-seal"><Blossom ink="#ffebba" size={29}/></span>}
-          <div><small>{tr("广州 · 越秀|GUANGZHOU")}</small><h1>{tr("迎春花市|Flower Market")}</h1></div>
-        </div>
-        <button className="gz-time gz-glass" onClick={()=>open("time")}><Sky/>
-          <span>{phase==null?clock.clock:tr("回放|Replay")} · {tr(PHASES[clock.phase])}</span></button>
-        <nav aria-label={tr("花街工具|Market tools")}>
-          <button className="gz-glass gz-round" aria-label={tr("花街图|Market map")} onClick={()=>open("guide")} title={tr("花街图 M|Map M")}><MapIcon/></button>
-          <button className="gz-glass gz-round" aria-label={tr("花街手账|Journal")} onClick={()=>open("book")} title={tr("花街手账 J|Journal J")}><BookOpen/>
-            {game.seals.length>0&&<b className="gz-dot">{game.seals.length}</b>}</button>
-          {roomEndpoint&&<button className="gz-glass gz-round gz-social" aria-label={tr("双人同游|Visit together")} onClick={()=>open("party")} title={tr("双人同游|Visit together")}>
-            <UsersRound/>{team.room&&<b className="gz-dot">{partner?2:1}</b>}
-          </button>}
-          <button className="gz-glass gz-round gz-audio" aria-label={opt.mute?tr("打开声音|Unmute"):tr("静音|Mute")} onClick={()=>options({mute:!opt.mute})}>{opt.mute?<VolumeX/>:<Volume2/>}</button>
-          <button className="gz-glass gz-round" aria-label={tr("设置|Settings")} onClick={()=>open("settings")}><Settings2/></button>
-        </nav>
-      </div>
+      {!panel&&<StationHeader city="广州 · 越秀|Guangzhou · Yuexiu" place={p?.name||"迎春花市|Flower Market"}
+        tr={tr} en={english} onLanguage={switchLanguage} onBack={close} onTime={()=>open("time")} clockOffset={clockOffset}
+        replay={phase!==null} replayTime={phase!==null?tr(PHASES[phase]):null}
+        task={{kind:game.trail?"side":"main",title:game.trail?"寻找木棉花笺|Find kapok slips":suggested?.name||"继续行花街|Explore the market",
+          progress:game.trail?game.petals.length+"/3":game.seals.length+"/"+zone.spots.length,onClick:()=>open("guide")}}
+        actions={[
+          {id:"map",run:()=>open("guide")},{id:"book",run:()=>open("book"),badge:game.seals.length>0},{id:"photo",run:()=>open("photo")},
+          roomEndpoint?{id:"party",icon:UsersRound,label:"双人同游|Visit together",run:()=>open("party"),badge:!!team.room}:null,
+          {id:opt.mute?"mute":"sound",run:()=>options({mute:!opt.mute})},{id:"settings",run:()=>open("settings")}
+        ]}/>}
       {!panel&&<>
         <button className="gz-mini" aria-label={tr("查看地图|View map")} onClick={()=>open("guide")}>
           <StreetMap {...content} small route={pose.route} selected={pose.destination}/><span>N</span>
         </button>
         <div className="gz-help"><span>W A S D</span>{tr("行走|Walk")}<i/> <Hand/>{tr("拖动环顾|Drag to look")}</div>
         <Thumbstick engine={runtime} tr={tr}/>
-        <button className="gz-camera gz-round gz-glass" aria-label={tr("拍照|Photo")} onClick={()=>open("photo")}><Camera/></button>
         {team.room&&!going&&<button className="gz-with gz-glass" onClick={()=>open("party")}>
           <UsersRound/>{team.lost?tr("重连中|Reconnecting"):team.room.incoming?tr("同伴送礼|Gift waiting"):visiting?tr("串门中|Visiting"):house?tr("同伴邀你串门|Home invite"):partner?tr("同伴|Friend")+" · "+Math.ceil(distance(pose.pos,partner.pos))+" m":tr("等同伴|Waiting")}
         </button>}
@@ -293,7 +286,7 @@ export default function Guangzhou({en=false,mute=false,onMute,close,still=false,
         </div>}
         {panel==="settings"&&<div className="gz-controls">
           {roomEndpoint&&<button onClick={()=>open("party")}><UsersRound/>{tr("双人同游|Visit together")}</button>}
-          <button onClick={()=>options({en:!opt.en})}>{opt.en?"简体中文":"English"}</button>
+          <button onClick={()=>switchLanguage(!english)}>{english?"简体中文":"English"}</button>
           <button aria-pressed={!opt.mute} onClick={()=>options({mute:!opt.mute})}>{opt.mute?<VolumeX/>:<Volume2/>}{tr("声音|Sound")} · {opt.mute?tr("关|Off"):tr("开|On")}</button>
           <button aria-pressed={opt.music} onClick={()=>options({music:!opt.music})}>{tr("花街小调|Market melody")} · {opt.music?tr("开|On"):tr("关|Off")}</button>
           {[["musicVolume","乐曲|Music"],["fxVolume","音效|Effects"]].map(([k,label])=>

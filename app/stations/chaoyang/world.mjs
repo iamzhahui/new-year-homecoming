@@ -1,10 +1,11 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { district, nearby, location, clamp, mix, distance, wrap, radiansTo } from "./district.mjs";
+import { district, gongView, nearby, location, clamp, ease, mix, distance, wrap, radiansTo } from "./district.mjs";
 import { navigatorFor } from "./navigation.mjs";
 import { lighting } from "./lighting.mjs";
 import { hosts, troupe } from "./actors.mjs";
-import { illuminations } from "./effects.mjs";
+import { illuminations, paperShower } from "./effects.mjs";
+import { counter, lanterns, gongStriker } from "./festive.mjs";
 
 const base = "/places/chaoyang/";
 const controls = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
@@ -41,17 +42,48 @@ const face = (x, y, h, tx, ty, th, fov = 61) => ({
 
 // Cameras use the route's arc length so a column stays together when turning
 // and the last pair never clips through the first. No daily show schedule.
-export function frame(area, show, tall) {
+export function frame(area, show, aspect) {
+  const tall = aspect < .84;
   const { route } = area;
   const { id, angle = 0, elapsed = 0, view = 0 } = show;
   let camera, photo = null, lead = null;
   let pose = elapsed * Math.PI * 1.46;
   if (id === "camera") {
     camera = { ...show.base };
-  } else if (id === "square") {
-    lead = 11.62 + Math.min(1, elapsed / 5.6) * 4.2;
-    camera = angle ? face(-4.25, -4.26, 1.81, 1.15, -9.3, 1.38, tall ? 74 : 58)
+  } else if (id === "square" || id === "call") {
+    // Stay in front of the leading pair, even on the close view. On a phone
+    // frame one face instead of losing both heads off the edges of the shot.
+    const listening = id === "call";
+    lead = 11.62 + (listening ? 0 : Math.min(1, elapsed / 5.6) * 4.2);
+    const [, front] = route.at(lead);
+    // Below this width a two-shot crops both faces. Fit the whole
+    // headdress of each lead, including lateral movement, on wider screens.
+    const solo = aspect < 1.15;
+    const x = solo ? 1.16 : 0;
+    const field = solo ? 57 : clamp(Math.atan(1.8 / (2.67 * aspect)) * 360 / Math.PI,45,63);
+    if (listening) pose = .96 + .29 * Math.sin(elapsed * 2.35) - (show.strike || 0);
+    camera = angle || listening ? face(x, front - (solo ? 2.39 : 2.94), 1.49, x, front, 1.36, field)
       : face(-1.4, -25.7, 1.46, 3.32, -1, tall ? 10.16 : 9.61, tall ? 76 : 68);
+  } else if (id === "counter") {
+    const [x,y]=hosts[show.shop];
+    const sideBySide=aspect>=1.1;
+    camera=face(x+2.73,y-.24,1.63,x,y,1.55,sideBySide ? 43 : 68);
+    camera.anchor=sideBySide ? [.23,.435] : [.5,.195];
+  } else if (id === "echo") {
+    const {x,h,fov}=gongView(aspect);
+    camera=face(x,-30,h,-17,-30,h,fov);
+  } else if (id === "lights") {
+    const x = show.road ?? [-3,21,92][show.gate];
+    const bend=ease(clamp((x-83)/9,0,1));
+    camera = face(x,-45-3*bend,2.29, x+8-7*bend,-45-18*bend,2.18,tall ? 65 : 53);
+  } else if (id === "encore") {
+    camera = face(93,-56.32,1.56,93,-59.7,1.02,tall ? 61 : 54);
+  } else if (id === "give" || id === "homecoming") {
+    const finish = id === "homecoming";
+    const pull = finish ? (show.still ? 1 : ease(clamp(elapsed / 4.2, 0, 1))) : 0;
+    const x = 93 + (1 - show.pick) * 1.74 * (1 - pull * (tall ? .065 : .8));
+    camera = face(x, -56.94 + pull * 1.98, 1.49, x, -59.7, 1.36 - pull * .23, tall ? 53 : 48);
+    if (finish) lead = route.total;
   } else if (id === "turn") {
     const t = clamp(view, 0, 1);
     const s = t * 2 - .62 * t * (1 - t);
@@ -84,7 +116,7 @@ export function frame(area, show, tall) {
   if (camera) {
     camera.pitch += show.tilt || 0;
     camera.yaw += show.pan || 0;
-    camera.fov = clamp(camera.fov / (show.zoom ?? 1), 34, 84);
+    if (id!=="echo") camera.fov = clamp(camera.fov / (show.zoom ?? 1), 34, 84);
   }
   return { camera, photo, lead, pose };
 }
@@ -103,8 +135,12 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
     throw error;
   }
   const lights = lighting(scene, root, renderer, compact);
+  counter(scene);
+  const lamps = lanterns(scene);
+  const strikeGong = gongStriker(scene);
   const actors = troupe(scene, area.route);
   const blooms = illuminations(scene);
+  const papers = paperShower(scene);
   const on = (o, name, f) => o.addEventListener(name, f, { signal });
   const keys = new Set(), stick = { x: 0, y: 0 };
   const ray = new T.Raycaster(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -114,14 +150,14 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   let clockOffset = 0, targetOffset = 0, partner = null;
   const stop = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
   const cancel = () => { walking = null; lastHud = -Infinity; };
-  function focus(id) {
+  function standAt(id) {
     const spot = area.stops[id];
     pos = [...spot.pos];
     yaw = spot.yaw;
     pitch = spot.pitch;
     stop(); cancel();
   }
-  focus("square");
+  standAt("square");
 
   // Choose a reachable resident near the middle of the view. Project the
   // label from the same metre coordinates as the person. A wall between
@@ -230,7 +266,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
         if (walking.friend) faceFriend(walking.friend);
         else if (walking.id) {
           const { id, speak } = walking;
-          focus(id);
+          standAt(id);
           if (speak) onVisit(id);
         }
         else cancel();
@@ -242,7 +278,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
     return length;
   }
 
-  let width = 0, height = 0, ratio = 0, lastState;
+  let width = 0, height = 0, ratio = 0, lastState, latestSky;
   // A still view needs only a little movement. Repaint every input frame
   // while walking, and leave the GPU free under an opaque activity panel.
   let precision = 1, slow = 0;
@@ -259,14 +295,25 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
       cam.updateProjectionMatrix();
     }
     const tall = cam.aspect < .84;
-    const { camera, photo, lead = null, pose = 0 } = show ? frame(area, show, tall) : {};
+    const { camera, photo, lead = null, pose = 0 } = show ? frame(area, show, cam.aspect) : {};
     const target = camera || { x: pos[0], y: pos[1], h: 1.62, yaw, pitch, fov: tall ? 76 : 68 };
     if (cam.fov !== target.fov) { cam.fov = target.fov; cam.updateProjectionMatrix(); }
+    // Shift the optical centre, not the actor. The same shopkeeper stays at
+    // their real counter in the street and while the player works beside them.
+    if (target.anchor) {
+      const dx=w*(.5-target.anchor[0]), dy=h*(.5-target.anchor[1]);
+      const view=cam.view;
+      if (!view?.enabled || view.offsetX!==dx || view.offsetY!==dy || view.width!==w || view.height!==h)
+        cam.setViewOffset(w,h,dx,dy,w,h);
+    } else if (cam.view?.enabled) cam.clearViewOffset();
     const bob = !reduced && moving ? Math.sin(walkPhase * 5.45) * .023 : 0;
     cam.position.set(target.x, target.h + bob, -target.y);
     cam.rotation.set(target.pitch, -target.yaw, 0, "YXZ");
     clockOffset = mix(clockOffset, targetOffset, 1 - Math.exp(-dt * 1.5));
-    const sky = lights.update(cam, elapsed, show?.night ? 4 : mode, reduced, Date.now() + clockOffset, photo);
+    const key = show?.shop ? [...hosts[show.shop].slice(0,2),Math.PI/2] : show?.trio ? [target.x,-59.7,0] : show?.id === "call" ? [target.x,-13.81,Math.PI] : photo;
+    const sky = lights.update(cam, elapsed, show?.night ? 4 : mode, reduced, Date.now() + clockOffset, key);
+    lamps(cam,show,reduced);
+    strikeGong(show,reduced);
     if (!partner || !guest || reduced || distance(guest, partner) > 8) guest = partner;
     else {
       const k = 1 - Math.exp(-dt * 7.3);
@@ -274,25 +321,30 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
         guest[2] + wrap(partner[2] - guest[2]) * k];
     }
     actors({ camera: cam, time: elapsed, motion: !reduced, lead, photo, guest,
-      pose: reduced ? .17 : pose, playing: practice });
+      pose: reduced ? .87 : pose, playing: practice, show });
     blooms(elapsed, show?.id === "terrace" && show.blooms, reduced || show?.still);
+    papers(show,reduced);
     renderer.render(scene, cam);
+    latestSky = sky;
     if (elapsed - lastHud > .115) {
-      const near = nearby(area.stops, pos);
-      const path = walking ? [pos, ...walking.path] : [];
-      let remaining = 0;
-      for (let i = 1; i < path.length; i++) remaining += distance(path[i], path[i - 1]);
-      const heading = wrap(yaw);
-      const guiding = walking?.id || (walking ? "point" : null);
-      if (lastState?.pos !== pos || lastState.yaw !== heading || lastState.pitch !== pitch ||
-          lastState.width !== width || lastState.height !== height || lastState.clock !== sky.clock ||
-          lastState.guiding !== guiding || lastState.phase !== sky.phase) {
-        lastState = { pos, yaw: heading, pitch, width, height, near, resident: resident(near),
-          place: near ? area.stops[near].name : location(pos),
-          phase: sky.phase, clock: sky.clock, guiding, remaining: Math.ceil(remaining), path };
-        onHud(lastState);
-      }
+      report(sky);
       lastHud = elapsed;
+    }
+  }
+  function report(sky) {
+    const near = nearby(area.stops, pos);
+    const path = walking ? [pos, ...walking.path] : [];
+    let remaining = 0;
+    for (let i = 1; i < path.length; i++) remaining += distance(path[i], path[i - 1]);
+    const heading = wrap(yaw);
+    const guiding = walking?.id || (walking ? "point" : null);
+    if (lastState?.pos !== pos || lastState.yaw !== heading || lastState.pitch !== pitch ||
+        lastState.width !== width || lastState.height !== height || lastState.clock !== sky.clock ||
+        lastState.guiding !== guiding || lastState.phase !== sky.phase) {
+      lastState = { pos, yaw: heading, pitch, width, height, near, resident: resident(near),
+        place: near ? area.stops[near].name : location(pos),
+        phase: sky.phase, clock: sky.clock, guiding, remaining: Math.ceil(remaining), path };
+      onHud(lastState);
     }
   }
   // A background invitation tab can be throttled before its first animation
@@ -301,7 +353,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   renderer.setAnimationLoop(now => {
     if (document.hidden || !running) return;
     const active = (show && !show.still) || (walking && !locked) || drag || stick.x || stick.y || keys.size;
-    const interval = active ? (compact ? 22 : 14) : locked ? (show ? 75 : 600) : reduced ? 470 : 67;
+    const interval = show?.shop ? (reduced ? 200 : 40) : active ? (compact ? 22 : 14) : locked ? (show ? 75 : 600) : reduced ? 470 : 67;
     if (now - last < interval && now > last && lastHud !== -Infinity) return;
     if (active && (now - last > 62)) slow++;
     else slow = Math.max(0, slow - 1);
@@ -317,7 +369,13 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   }
   on(signal, "abort", release);
   return {
-    area, focus, cancel, findPath: nav.findStreet,
+    area, cancel, findPath: nav.findStreet,
+    focus(id) {
+      standAt(id);
+      // A receipt can open immediately after a jump. Reflect the new stop
+      // even while animation is throttled behind a workshop or a hidden tab.
+      if (latestSky) report(latestSky);
+    },
     meet(target) {
       const p = target?.slice(0, 2);
       if (!p) return false;

@@ -539,3 +539,21 @@
   .hb-play[data-kind="stage"][data-stage="answer"] .hb-live p {grid-column:1/-1;order:-1;}
   .hb-play[data-kind="stage"] .hb-beats span {min-width:23px;}
 }
+
+/* Shared station chrome owns the positions; keep game controls below it. */
+.hb-world .nyh-hud .nyh-icon { min-width:0;min-height:0;padding:0; }
+.hb-world .nyh-hud .nyh-clock { min-width:0;min-height:0;font-weight:500; }
+.hb-world .nyh-hud .nyh-task { min-height:0; }
+.hb-world .nyh-hud .nyh-icon svg,.hb-world .nyh-hud .nyh-back svg { width:20px;height:20px; }
+.hb-world .nyh-arrival h1 {font-size:clamp(34px,6vw,82px);margin:12px 0;}
+.hb-world .nyh-arrival p {margin:5px 0 14px;}
+.hb-world .nyh-arrival .nyh-icon {min-height:0;min-width:0;}
+.hb-world .hb-notice,.hb-world .hb-overlay:has(.hb-live) .hb-notice {top:calc(var(--top) + 136px);}
+.hb-world .hb-map-number {display:inline-grid;place-items:center;background:#1b527a;color:#fff5d7;border-radius:50%;width:21px;height:21px;font-size:12px;}
+.hb-world .hb-directory button[aria-pressed=true] .hb-map-number {background:#9c3626;}
+.hb-world .hb-chart {background:none;border-radius:7px;}
+@media (max-width:720px) {
+  .hb-world .nyh-hud .nyh-icon svg,.hb-world .nyh-hud .nyh-back svg {width:17px;height:17px;}
+  .hb-world .nyh-arrival h1 {font-size:clamp(33px,10vw,56px);}
+  .hb-world .hb-notice,.hb-world .hb-overlay:has(.hb-live) .hb-notice {top:calc(var(--top) + 152px);}
+}

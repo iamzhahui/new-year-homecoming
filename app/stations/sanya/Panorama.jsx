@@ -1,4 +1,5 @@
 import { ArrowRight, Navigation, Sailboat, Shell, Sun, Wind, Waves } from 'lucide-react';
+import { StationMapSurface } from '../../station-ui/StationUI.jsx';
 import { JOURNEYS, destination } from './journeys.mjs';
 import { BY_ID, REGIONS } from './atlas.mjs';
 
@@ -132,7 +133,7 @@ export default function Panorama({ state, tr, select, journey, chooseJourney, vi
   return (
     <>
       <div className="sy-map-main sy-panorama">
-        <div className="sy-chart">
+        <StationMapSurface><div className="sy-chart">
           <Islets />
           <b className="sy-north">
             N<Navigation size={15} fill="currentColor" />
@@ -151,6 +152,7 @@ export default function Panorama({ state, tr, select, journey, chooseJourney, vi
           ))}
           <span className="sy-south-sea">{tr('南　海|SOUTH CHINA SEA')}</span>
         </div>
+        </StationMapSurface>
         <div className="sy-itineraries">
           {Object.entries(JOURNEYS).map(([key, tour]) => {
             const Icon = icons[key];

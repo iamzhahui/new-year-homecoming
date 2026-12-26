@@ -1,6 +1,6 @@
 "use client";
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
-import {ArrowLeft, ArrowUpRight, BookOpen, Camera, Compass, Drum, Fish, Map, Moon, Settings2, Sun, UsersRound, X} from "lucide-react";
+import {ArrowUpRight, Camera, Compass, Drum, Eye, Fish, PersonStanding, UsersRound, X} from "lucide-react";
 import {byId, spawn, parade} from "./village.mjs";
 import {discoveries,riddles} from "./ox.mjs";
 import {phases} from "./daylight.mjs";
@@ -21,12 +21,12 @@ import {soundscape} from "./sound.mjs";
 import {complete,destination,fieldIds,progress as questProgress} from "./quests.mjs";
 import {Opening} from "./Opening";
 import HongcunArrival from "./loading";
-import {QuestBook,QuestTrail,Experience} from "./QuestBook";
+import {QuestBook,Experience} from "./QuestBook";
 import {CloseUp} from "./CloseUp";
+import {StationHeader,useStationLanguage} from "../../station-ui/StationUI.jsx";
 import "./adventure.css";
 
 const initial={pos:spawn.slice(0,2),yaw:spawn[2]*Math.PI/180,near:null,sky:1,minutes:720};
-const timeString=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,"0")).join(":");
 const lang=(en,text)=>text?.split("|")[en?1:0]||text?.split("|")[0]||"";
 
 function Joystick({api,t}) {
@@ -58,9 +58,9 @@ export default function Hongcun(props) {
   return hydrated?<Village {...props}/>:<HongcunArrival en={props.en} onClose={props.onClose||props.close}/>;
 }
 
-function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute,pairEnabled=true}) {
+function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute,pairEnabled=true,onLanguage,clockOffset=0}) {
   const canvas=useRef(),api=useRef(),listener=useRef(),timer=useRef();
-  const [english,setEnglish]=useState(en);
+  const [english,setEnglish]=useStationLanguage(en,onLanguage,en);
   const t=useCallback(text=>lang(english,text),[english]);
   const [phase,setPhase]=useState(0),[quiet,setQuiet]=useState(mute),[reduce,setReduce]=useState(()=>still||matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [marks,setMarks]=useState(true),[first,setFirst]=useState(false);
@@ -319,9 +319,9 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
   });
   const prefs=useRef({});
   useEffect(()=>{
-    prefs.current={phase,still:reduce,paused:!!panel||atGate,level:quest.level,marks,cinema,firstPerson:first,save:book,room,offset:connection.offset};
+    prefs.current={phase,still:reduce,paused:!!panel||atGate,level:quest.level,marks,cinema,firstPerson:first,save:book,room,offset:room?connection.offset:clockOffset};
     api.current?.set(prefs.current);
-  },[phase,reduce,panel,atGate,quest.level,marks,cinema,first,book,room,connection.offset]);
+  },[phase,reduce,panel,atGate,quest.level,marks,cinema,first,book,room,connection.offset,clockOffset]);
   useEffect(()=>{
     const ctrl=new AbortController();
     import("./engine.mjs").then(({enter})=>{
@@ -391,30 +391,27 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
   }
   return <div className={reduce?"hc is-still":"hc"} onPointerDownCapture={arm} onKeyDownCapture={arm} lang={english?"en":"zh-CN"}>
     <canvas ref={canvas} className="hc-view" aria-label={t("黄山宏村三维场景|Hongcun village in 3D")}/>
-    {atGate?<Opening {...{t,ready,choice,error,transfer,start,leave,quiet,quest}} retry={retryScene} toggle={toggleSound} invite={client.invite}/>:<>
+    {atGate?<Opening {...{t,ready,choice,error,transfer,start,leave,quiet,quest,english,setEnglish}} retry={retryScene} toggle={toggleSound} invite={client.invite}/>:<>
     {river&&<RiverControls {...{t,river,api}}/>}
     {field?.id==="upstream"&&<FollowWater key={field.leg||0} {...{api,t,sound,walk,reduce}} exit={exitField} task={field}/>}
     {field&&field.id!=="upstream"&&<CloseUp key={field.id} {...{api,t,sound,quest,guide,board,quiet,temporary,book,setup}} album={()=>{exitField();show("album");}} task={field}
       exit={exitField} finish={target=>setBook(b=>target.id==="drum"?mark(b,"corner"):complete(b,target.id))}/>}
     {!photo&&!panel&&!river&&!field&&<>
-      <div className="hc-top">
-        <div className="hc-title">
-          {leave?<button onClick={leave} aria-label={t("返回九站|Leave village")}><ArrowLeft/></button>:<i>黄山</i>}
-          <div><h1>{t("宏村|Hongcun")}</h1>
-            <button className="hc-clock" onClick={()=>show("settings")}>
-              {status.sky===3?<Moon/>:<Sun/>}{phase?t("回看|Replay")+" · ":""}{t(phases[status.sky+1])} {!phase&&timeString(status.minutes)}
-            </button>
-          </div>
-        </div>
-        <div className="hc-tools">
-          <button onClick={()=>show("map")} aria-label={t("地图|Map")}><Map/><span>{t("地图|Map")}</span></button>
-          <button onClick={()=>show("book")} aria-label={t("手账|Journal")}><BookOpen/><span>{t("手账|Journal")}</span>{earnedSeal(book)&&<i/>}</button>
-          {pairEnabled&&<button onClick={()=>show("pair")} aria-label={t("同游|Friends")}><UsersRound/>{room&&<i className={room.partner&&!room.partner.away?"is-here":""}/>}</button>}
-          <button onClick={()=>snapshot(inParade?"parade":"free")} aria-label={t("拍照|Camera")}><Camera/></button>
-          <button onClick={()=>show("settings")} aria-label={t("设置|Settings")}><Settings2/></button>
-        </div>
-      </div>
-      <QuestTrail {...{t,quest,book,guided,first,status,board,guide}} compact={street||inParade} switchView={()=>setFirst(v=>!v)}/>
+      <StationHeader city="黄山宏村|Hongcun" place={near?.name||"村中小径|Village lanes"} tr={t}
+        en={english} onLanguage={setEnglish} onBack={leave} onTime={()=>show("clock")} clockOffset={clockOffset}
+        replay={!!phase} replayTime={phase?t(phases[phase]):undefined}
+        task={{kind:quest.current?.id==="main"||quest.current?.id==="night"?"main":"side",
+          title:destination(quest.goal,book)?.name||"万家灯火 · 重温故事|All stories complete · Replay",
+          progress:quest.current?quest.current.count+"/"+quest.current.steps.length:quest.paths.reduce((n,p)=>n+p.count,0)+"/19",
+          onClick:board}}
+        actions={[
+          {id:"map",run:()=>show("map")},
+          {id:"book",run:()=>show("book"),badge:earnedSeal(book)},
+          pairEnabled&&{id:"friends",icon:UsersRound,label:"同游|Friends",run:()=>show("pair"),badge:!!room?.partner&&!room.partner.away},
+          {id:"photo",run:()=>snapshot(inParade?"parade":"free")},
+          {id:"settings",run:()=>show("settings")},
+          {id:"view",icon:first?Eye:PersonStanding,label:first?"切换到第三人称|Third person":"切换到第一人称|First person",run:()=>setFirst(v=>!v),active:first},
+        ]}/>
       {inParade&&progress&&<div className="hc-parade">
         <span>{progress.index?t("灯队|Parade")+" "+progress.index+"/"+progress.total:t("去集合|On my way")}</span>
         <button onClick={()=>{setFirst(false);setCinema(!cinema||first);}}>{t(cinema&&!first?"跟随视角|Follow":"看全队|Full view")}</button>
@@ -447,20 +444,21 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
       <div className={"hc-sheet"+(panel==="map"||panel==="ox"?" hc-guide":"")} role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
         <button className="hc-close" onClick={dismiss} aria-label={t("关闭|Close")}><X/></button>
         {panel==="ox"&&<Guide {...play} status={status} startOx peers={[]}/>}
-        {panel==="settings"&&<>
-          <h2>{t("天光与游览|Visit settings")}</h2>
+        {["settings","clock"].includes(panel)&&<>
+          <h2>{t(panel==="clock"?"时间与光影|Time and lighting":"天光与游览|Visit settings")}</h2>
           <div className="hc-row">{phases.map((text,i)=><button key={text} aria-pressed={phase===i} onClick={()=>setPhase(i)}>{t(text)}</button>)}</div>
-          <div className="hc-row"><button onClick={toggleSound} aria-pressed={!quiet}>{t("声音|Sound")}</button>{[
+          <p className="hc-dim">{t(phase?"正在观景回放，选择「北京时间」恢复真实天色。|Light replay. Choose Beijing time for live lighting.":"九站使用北京时间和北京日照参考。|Beijing time and daylight reference across all nine cities.")}</p>
+          {panel==="settings"&&<><div className="hc-row"><button onClick={toggleSound} aria-pressed={!quiet}>{t("声音|Sound")}</button>{[
             ["减弱动态|Reduce motion",reduce,()=>setReduce(!reduce)],
             ["带路光点|Trail dots",marks,()=>setMarks(!marks)],
             ["第一人称 V|First person V",first,()=>setFirst(!first)],
           ].map(([s,active,click])=><button key={s} aria-pressed={active} onClick={click}>{t(s)}</button>)}
-          <button onClick={()=>setEnglish(!english)}>{english?"简体中文":"English"}</button></div>
+          </div>
           <div className="hc-row"><button onClick={board}>{t("任务簿 Q|Quests Q")}</button>
             <button onClick={()=>{api.current?.stop();show(null);enterVillage(false);follow(false);}}>{t("回到封面|Title screen")}</button></div>
           <label className="hc-volume">{t("配乐|Music")}<input className="hc-range" type="range" min="0" max="1" step=".05" disabled={quiet} value={bgm} onChange={e=>setBgm(+e.target.value)}/></label>
           <label className="hc-volume">{t("环境与动作|Effects")}<input className="hc-range" type="range" min="0" max="1" step=".05" disabled={quiet} value={fx} onChange={e=>setFx(+e.target.value)}/></label>
-          <p className="hc-dim">{t("拖动环顾，点地或摇杆行走。键盘用 WASD 移动，方向键转向，E 互动，M 地图，J 手账，P 拍照，Esc 返回。|Drag to look, tap to walk. WASD to move, arrows to turn, E to interact, M map, J journal, P camera, Esc back.")}</p>
+          <p className="hc-dim">{t("拖动环顾，点地或摇杆行走。键盘用 WASD 移动，方向键转向，E 互动，M 地图，J 手账，P 拍照，Esc 返回。|Drag to look, tap to walk. WASD to move, arrows to turn, E to interact, M map, J journal, P camera, Esc back.")}</p></>}
         </>}
         {panel==="map"&&<Guide {...play} status={status} peers={room?.partner&&!room.partner.away?[room.partner]:[]}/>}
         {pairEnabled&&panel==="pair"&&<Pair {...play} {...{connection,status,api}} connect={code=>client.connect(code,book.home)}/>}

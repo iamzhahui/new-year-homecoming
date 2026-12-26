@@ -1,7 +1,9 @@
-import { useState, useId } from "react";
+import { useState, useId, useMemo } from "react";
 import { awakened, objective, threads } from "./quest.mjs";
 import { Icon } from "./Art.jsx";
 import { STOPS, ids } from "./stops.mjs";
+import { StationMapSurface } from "../../station-ui/StationUI.jsx";
+import { trails } from "./paths.mjs";
 
 const marks={
   gate:[791,298],tree:[535,293],fish:[678,187],slide:[388,98],
@@ -130,20 +132,22 @@ function Land({uid}) {
 function Chart({tr,selected,onPick,data,plan}) {
   const uid=useId().replace(/[^a-z0-9]/gi,"");
   const [x,y]=xy([data.x,data.y]);
+  const roads=useMemo(()=>trails(plan),[plan]);
+  const path=useMemo(()=>selected?roads.route([data.x,data.y],plan.stops[selected][0]):[],[roads,plan,selected,data.x,data.y]);
   return <svg className="hb-chart" viewBox="0 0 900 548" role="group" aria-label={tr("冰城游园图|Ice park map")}>
     <Land uid={uid}/>
-    {data.path.length>0 && <polyline points={points([[data.x,data.y],...data.path])}
+    {(path.length||data.path.length)>0 && <polyline points={points([[data.x,data.y],...(path.length?path:data.path)])}
       fill="none" stroke={red} strokeDasharray="9 5" strokeWidth="4" strokeLinecap="round"/>}
-    {ids.map(id=>{
+    {ids.map((id,index)=>{
       const [a,b]=marks[id], active=id===selected, done=data.book.done.includes(id);
       const [dx,dy]=xy(plan.stops[id][0]);
       const name=tr(pathNames[id]),w=Math.max(74,name.length*(/^[a-z]/i.test(name)?13:22)+18)+(done?21:0);
-      return <g key={id} transform={`translate(${a},${b})`} onClick={()=>onPick(id)} aria-hidden="true" className="hb-print">
+      return <g key={id} transform={`translate(${a},${b})`} onClick={()=>onPick(id)} role="button" tabIndex={0} aria-label={name} aria-pressed={active} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onPick(id);}}} className="hb-print">
         {active && <><path d={`M0 0L${dx-a} ${dy-b}`} stroke={red} strokeDasharray="4 3" strokeWidth="2.2"/>
           <circle cx={dx-a} cy={dy-b} r="7" fill={red} stroke="#fffcf7" strokeWidth="2"/></>}
         <ellipse cx="0" cy="2" rx="43" ry="8" fill="#498bb1" opacity=".24"/>
         <rect x="-54" y="-57" width="108" height="98" fill="transparent"/>
-        <Print id={id}/>
+        <Print id={id}/><g transform="translate(-35,-37)"><circle r="13" fill={active?red:deep} stroke={cream} strokeWidth="2"/><text y="5" fontSize="15" textAnchor="middle" fill={cream}>{index+1}</text></g>
         {objective(data.book)===id && <g transform="translate(33,-41)"><circle r="15" fill="#af3019" stroke="#ffedbb" strokeWidth="2"/><path d="M2 -10 A10 10 0 1 0 10 3 Q-2 6 2 -10" fill="#ffd774"/></g>}
         <rect x={-w/2} y="9" width={w} height="33" rx="7" fill={active?red:cream} stroke={active?"#fff8d4":"#869ead"} strokeWidth="2"/>
         <text x={done?-9:0} y="32" fill={active?"white":deep} fontWeight="650" fontSize="21" textAnchor="middle">{name}</text>
@@ -167,7 +171,7 @@ export function Atlas({tr,data,plan,go,jump}) {
     selected==="tree" && objective(book)==="tree" ? "三片月光已齐，去塔前连星拼月。|Trace the three lights into the sky." : info.note;
   return <div className="hb-atlas">
     <div className="hb-cartography">
-      <Chart {...{tr,data,plan,selected}} onPick={pick}/>
+      <StationMapSurface><Chart {...{tr,data,plan,selected}} onPick={pick}/></StationMapSurface>
       <div className="hb-caption"><Icon name="direction" size={16}/>
         {tr("蓝箭头是你的位置。园区按游戏距离绘制。|Blue marks your position. Distances are compressed for play.")}</div>
     </div>
@@ -179,8 +183,8 @@ export function Atlas({tr,data,plan,go,jump}) {
         <button onClick={()=>jump(selected)}><Icon name="fly"/>{tr("直接到达|Jump there")}</button>
       </div>
     </div>
-    <div className="hb-directory">{ids.map(id=><button key={id} aria-pressed={id===selected} onClick={()=>pick(id)}>
-      {data.book.done.includes(id)?<Icon name="check" size={16}/>:<Icon name={id} size={16}/>}
+    <div className="hb-directory">{ids.map((id,index)=><button key={id} aria-pressed={id===selected} onClick={()=>pick(id)}>
+      {data.book.done.includes(id)?<Icon name="check" size={16}/>:<span className="hb-map-number">{index+1}</span>}
       {tr(STOPS[id].name)}
     </button>)}</div>
   </div>;

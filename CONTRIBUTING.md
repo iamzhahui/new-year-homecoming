@@ -36,3 +36,7 @@ npm run build
 - 三亚：`art/south/sanya/bay-kit.blend` 包含 12 组可编辑模型。保存手工修改后，按 [三亚集成说明](docs/stations/sanya/integration.md) 中的 `kit.py -- --export-only` 仅重新导出 `bay-kit.bin`；不带该选项会重新生成并写回 .blend。
 - 杭州：`art/hangzhou/library/lake-kit.blend` 是布局后的可编辑资产库。现有 `lake-kit.py` 先导出运行资源，再移动根对象形成展览布局并保存 .blend，所以不能直接把这个新布局的整体场景导成 web 资源。请与杭州站一起明确要编辑的 Collection、原始坐标、pivot 和变换；在独立副本验证导出一致性，不盲重跑生成器覆盖源文件。
 - 新模型 PR 同时包含可编辑 .blend、对应导出资源、需要的脚本/文档、原创资产来源，并核验对象命名、路径/碰撞、加载、坐标与模型尺寸。若要更换资源字节，应同时更新版本化加载键或缓存策略；实际运行画面与 Blender 原稿需分别验收。
+
+## 九站界面统一标准
+
+所有新站点迭代必须先阅读 [九站统一 UI/交互规范](docs/design/nine-station-ui-framework.md)。公共 HUD、北京时间、首页语言、任务入口、地图视觉与入城封面统一维护在 `app/station-ui/`；各站只适配真实地点、进度、导航、照片和玩法回调，保持自己的地图数据、模型及任务，不重新发明一套公共操作栏。集成时必须保留用户已发布的统一组件，尤其不能因切换语言重置场景、房间或存档。公共样式或接口变更先与集成方协调。

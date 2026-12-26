@@ -3,6 +3,7 @@
 import {Opening} from "./Opening";
 import "./station.css";
 import "./opening.css";
+import "../../station-ui/station-ui.css";
 
 // This route and the nine-station Suspense boundary can use the same artwork
 // without importing the village controller or waiting for the Three.js chunk.

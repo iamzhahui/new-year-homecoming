@@ -4,6 +4,7 @@ import { byId, places, rooms, homes, trees, lake, pond, channels, slabs, stands 
 import { destination } from "./quests.mjs";
 import { OxStudy } from "./OxStudy";
 import { route, distance } from "./walk.mjs";
+import {StationMapSurface} from "../../station-ui/StationUI.jsx";
 
 const point=([x,y])=>[280+5.4*x,248-5.4*y];
 const polyline=arr=>arr.map(p=>point(p).join(",")).join(" ");
@@ -21,7 +22,7 @@ const short={
   breakfast:"早点铺|Kitchen",market:"年货街|Market",canal:"水圳|Canal",hall:"乐叙堂|Lexu",
 };
 
-function Grounds(){
+function Grounds({t}){
   return <g aria-hidden="true">
     <defs>
       <pattern id="hc-water" width="41" height="22" patternUnits="userSpaceOnUse">
@@ -61,31 +62,32 @@ function Grounds(){
       <text x="0" y="-13" textAnchor="middle" fontSize="15">N</text>
       <path d="M0-8L9 15 0 9-9 15z" />
     </g>
-    <text x="329" y="444" fill="#396f68" letterSpacing="12" fontSize="23" fontFamily="STKaiti,serif">南湖</text>
+    <text x="329" y="444" fill="#396f68" letterSpacing="3" fontSize="23" fontFamily="STKaiti,serif">{t("南湖|South Lake")}</text>
   </g>;
 }
 
 export function VillageMap({t,status,book,chosen,onChoose,path,peers=[],target}) {
   const [x,y]=point(status.pos);
   return <svg className="hc-plan" viewBox="0 0 560 560" role="group" aria-label={t("宏村游览图，北上南下|Hongcun map, north up")}>
-    <Grounds/>
+    <Grounds t={t}/>
     {path&&<polyline points={polyline([status.pos,...path])} stroke="#b9502e" strokeWidth="4" strokeDasharray="5 8" strokeLinecap="round" fill="none"/>}
     {places.map(p=>{
       const [a,b]=point([p.x,p.y]),[u,v]=layout[p.id];
       const picked=chosen===p.id, done=book.done.includes(p.id);
-      const text=t(short[p.id]), w=12+Math.max(3,text.length*(text.charCodeAt(0)>128?1:.55))*17;
+      const text=t(short[p.id]);
       return <g key={p.id} role="button" tabIndex="0" aria-label={t(p.name)} aria-pressed={picked}
         className="hc-map-place" onClick={()=>onChoose(p.id)}
         onKeyDown={e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();onChoose(p.id);}}}>
-        <rect x={u-w/2-6} y={v-27} width={w+12} height="54" rx="12" fill="transparent" stroke="none"/>
+        <title>{text}</title>
+        <circle cx={u} cy={v} r="22" fill="transparent" stroke="none"/>
         <line x1={a} y1={b} x2={u} y2={v} stroke={picked?"#b63523":"#604e3b"} strokeWidth={1.75}/>
         <circle cx={a} cy={b} r="4.8" stroke="#fff3d4" strokeWidth="1.4" fill={p.indoor?"#b7412f":"#284e43"}/>
-        <rect x={u-w/2} y={v-16.5} width={w} height="33" rx="6" fill={picked?"#ab3927":"#fff9e9"} stroke={picked?"#8f291a":"#afa184"} strokeWidth={picked?2.5:1.3}/>
-        <text x={u} y={v+.5} textAnchor="middle" dominantBaseline="central" fontSize="17" fontWeight="650" fill={picked?"#fff9e5":"#243f37"}>{text}</text>
-        {target?.place===p.id?<g transform={`translate(${u+w/2} ${v-15})`} pointerEvents="none">
-          <circle r="12" stroke="#fff6d6" strokeWidth="2" fill="#b5311b"/>
-          <path d="M0 -8L2 -2 7 0 2 2 0 8-2 2-7 0-2-2Z" fill="#ffdf83"/>
-        </g>:done&&<g transform={`translate(${u+w/2} ${v-14})`}><circle r="9.4" fill="#236c53"/><path d="M-4 0l3 3 6-7" fill="none" stroke="#fff5d2" strokeWidth="2.4"/></g>}
+        <circle cx={u} cy={v} r={picked?17:15} fill={picked?"#b73320":done?"#357467":"#213e51"} stroke="#fff5d9" strokeWidth="2"/>
+        <text x={u} y={v+.5} textAnchor="middle" dominantBaseline="central" fontSize="17" fontWeight="700" fill="#fff7e0">{p.number}</text>
+        {target?.place===p.id?<g transform={`translate(${u+13} ${v-13})`} pointerEvents="none">
+          <circle r="10" stroke="#fff6d6" strokeWidth="2" fill="#b5311b"/>
+          <path d="M0 -7L2 -2 6 0 2 2 0 7-2 2-6 0-2-2Z" fill="#ffdf83"/>
+        </g>:done&&<g transform={`translate(${u+13} ${v-13})`}><circle r="8" fill="#236c53"/><path d="M-4 0l3 3 6-7" fill="none" stroke="#fff5d2" strokeWidth="2.4"/></g>}
       </g>;
     })}
     {peers.map(p=><g key={p.id} transform={`translate(${point(p.pos).join(" ")})`} pointerEvents="none">
@@ -115,15 +117,15 @@ export function Guide({t,book,startOx=false,status,visit,peers,show,save,walk,so
         <button onClick={()=>{study(false);setList(!list);}}>{list?<Foldout/>:<List/>}{t(list?"看地图|Map":"地名录|List")}</button>
       </div>
     </div>
-    {ox?<OxStudy {...{short,point,t,book,save,walk,sound,visit}}><Grounds/></OxStudy>:<div className="hc-guide-body">
+    {ox?<OxStudy {...{short,point,t,book,save,walk,sound,visit}}><Grounds t={t}/></OxStudy>:<div className="hc-guide-body">
       {list?<div className="hc-catalog">
         {places.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={chosen===p.id}>
           {book.done.includes(p.id)?<Check/>:<span>{String(p.number).padStart(2,"0")}</span>}{t(p.name)}
         </button>)}
-      </div>:<VillageMap {...{t,status,book,chosen,path,peers,target}} onChoose={choose}/>}
+      </div>:<StationMapSurface><VillageMap {...{t,status,book,chosen,path,peers,target}} onChoose={choose}/></StationMapSurface>}
       <div className="hc-map-detail">
         <div className="hc-dim">{t(selected.real?"实景取材|Village landmark":"游戏布景|Story location")} · {t(selected.indoor?"可入内|Indoors":"户外|Outdoors")}</div>
-        <h3>{t(selected.name)}</h3>
+        <h3><span className="hc-map-number">{String(selected.number).padStart(2,"0")}</span> {t(selected.name)}</h3>
         <b>{tracked?t("任务|Quest")+" · "+t(target.name):t(selected.action)}</b>
         <p>{t(tracked?target.hint:selected.line)}</p>
         <div className="hc-route-options">
@@ -135,6 +137,7 @@ export function Guide({t,book,startOx=false,status,visit,peers,show,save,walk,so
         </button>}
         <div className="hc-legend"><Navigation size={15}/>{t("当前位置|You")}<i/>{t("可入内|Indoors")}<i/>{t("户外|Outside")}{!!peers?.length&&<><i className="hc-friend-dot"/>{t("同伴|Friend")}</>}</div>
         <small className="hc-dim">{t("游戏示意，路程按村景折算。|Distances refer to the game world.")}</small>
+        {!list&&<div className="hc-pin-list">{places.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={chosen===p.id}><b>{p.number}</b>{t(short[p.id])}{book.done.includes(p.id)&&<Check size={12}/>}</button>)}</div>}
       </div>
     </div>}
   </>;

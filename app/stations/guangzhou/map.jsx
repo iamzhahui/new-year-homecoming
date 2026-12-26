@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Check, Compass, Footprints, LocateFixed, MapPinned } from "lucide-react";
 import { lengthOf, mapAnchor, TRAIL } from "./navigation.mjs";
 import { nextStop } from "./story.mjs";
+import { StationMapSurface } from "../../station-ui/StationUI.jsx";
 
 export const locations = {
   westgate:["花门","Gate"],kumquat:["年桔","Citrus"],scroll:["挥春","Scrolls"],flower:["花档","Flowers"],
@@ -83,7 +84,7 @@ export function StreetMap({zone,pose,game,selected,route=[],pick,custom,partner,
     const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
     custom([pt.x,-pt.y]);
   }
-  return <svg className="gz-map" viewBox={view} role="img" onClick={custom?pinpoint:undefined} aria-label={tr("广州花街导览图|Guangzhou market map")}>
+  return <svg className="gz-map" viewBox={view} role={pick?"group":"img"} onClick={custom?pinpoint:undefined} aria-label={tr("广州花街导览图|Guangzhou market map")}>
     {terrain}
     {!small&&<g fontSize="2.13" fontWeight="bold" fill="#805837" letterSpacing=".26">
       <text x="30" y="-8.96" textAnchor="middle">{tr("西湖路|Xihu Rd")}</text>
@@ -102,7 +103,9 @@ export function StreetMap({zone,pose,game,selected,route=[],pick,custom,partner,
     </g>}
     {zone.spots.map((p,i)=>{
       const done=game.seals.includes(p.id),active=p.id===selected, [x,y]=mapAnchor(p);
-      return <g key={p.id} onClick={pick?e=>{e.stopPropagation();pick(p.id);}:undefined}
+      return <g key={p.id} role={pick?"button":undefined} tabIndex={pick?0:undefined} aria-pressed={pick?active:undefined} aria-label={pick?tr(p.name):undefined}
+        onKeyDown={pick?e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();e.stopPropagation();pick(p.id);}}:undefined}
+        onClick={pick?e=>{e.stopPropagation();pick(p.id);}:undefined}
         transform={`translate(${x} ${-y})`} className={pick?"gz-map-pin":undefined}>
         {!small&&<circle r="3.21" fill="transparent"/>}
         <circle r={small?1.12:active?2.61:2.12} fill={active?"#a5271d":done?"#246655":"#83402e"}
@@ -137,7 +140,7 @@ export function Guide({zone,pose,game,api,go,tr,partner,dismiss}) {
   }
   return <div className="gz-guide">
     <div>
-      <div className="gz-map-paper"><StreetMap {...{zone,pose,game,tr,selected,pick,partner,custom}} route={path}/></div>
+      <StationMapSurface className="gz-map-paper"><StreetMap {...{zone,pose,game,tr,selected,pick,partner,custom}} route={path}/></StationMapSurface>
       <div className="gz-map-key"><span><LocateFixed/>{tr("你在这里|You")}</span><span><Check/>{game.seals.length}/{zone.spots.length} {tr("花印|seals")}</span>
         <span>{partner?<><i/>{tr("同伴|Friend")}</>:tr("可点空地|Tap a path")}</span></div>
     </div>

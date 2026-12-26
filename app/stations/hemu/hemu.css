@@ -1626,3 +1626,13 @@
     padding-right: 8px;
   }
 }
+
+/* Shared station header supersedes the old local HUD. Keep route controls and the real mini-map. */
+.hem-world .hem-way{top:calc(max(20px,env(safe-area-inset-top)) + 112px);max-width:min(50vw,400px)}
+.hem-world .hem-map-toggle{top:calc(max(20px,env(safe-area-inset-top)) + 54px)}
+.hem-world .nyh-hud .nyh-icon{border-radius:50%;min-height:0;font-size:13px;padding:0;gap:0}
+.hem-world .nyh-hud .nyh-clock{justify-content:flex-start;text-align:left;font-size:11px;gap:4px;padding:3px 0 0;color:#f6e5c6}
+.hem-world .nyh-hud .nyh-task{justify-content:flex-start;text-align:left;padding:7px 8px;gap:8px}
+.hem-world .nyh-arrival .nyh-arrival-cta{padding:11px 18px;background:#9e3725;color:#fff5d8;border:1px solid #efce91;border-radius:9px}
+@media(max-width:720px){.hem-world .hem-way{top:calc(max(8px,env(safe-area-inset-top)) + 105px);max-width:52vw}.hem-world .hem-map-toggle{top:calc(max(8px,env(safe-area-inset-top)) + 86px)}.hem-world .nyh-hud .nyh-task{padding:5px 7px;gap:5px}}
+@media(max-width:720px){.hem-world .hem-way{top:calc(max(8px,env(safe-area-inset-top)) + 128px)}}

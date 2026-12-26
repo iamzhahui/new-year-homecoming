@@ -1,0 +1,44 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {ArrowLeft,ArrowRight,BookOpen,Camera,Clock3,Compass,Flag,Map as MapIcon,MapPin,Moon,Settings2,Sun,Sunrise,Sunset,Volume2,VolumeX,X} from 'lucide-react';
+import {beijingClock} from './beijing-clock.mjs';
+export const STATION_ACTIONS={map:[MapIcon,'地图|Map'],book:[BookOpen,'手账|Journal'],photo:[Camera,'拍照|Photo'],settings:[Settings2,'设置|Settings'],sound:[Volume2,'声音|Sound'],mute:[VolumeX,'开启声音|Unmute'],task:[Flag,'任务|Quest']};
+const actionOrder=id=>({map:0,book:1,photo:2,task:3,view:4,sound:5,mute:5,settings:6}[id]??4);
+const phaseLabels={dawn:'日出|Dawn',day:'白昼|Day',dusk:'夕照|Sunset',night:'夜晚|Night'};
+const phaseIcons={dawn:Sunrise,day:Sun,dusk:Sunset,night:Moon};
+export const translateStation=(s,en=false)=>String(s??'').split('|')[en?1:0]||String(s??'').split('|')[0];
+// Parent-controlled language is canonical in the nine-city atlas. Standalone previews still work.
+export function useStationLanguage(en,onLanguage,initial=false){
+ const [local,setLocal]=useState(!!initial);const value=typeof en==='boolean'&&onLanguage?en:local;
+ return [value,next=>{const v=!!next;setLocal(v);onLanguage?.(v)}];
+}
+export function useBeijingClock(offset=0){
+ const [clock,setClock]=useState(()=>beijingClock());
+ useEffect(()=>{const update=()=>setClock(beijingClock(Date.now()+(Number.isFinite(offset)?offset:0)));update();const id=setInterval(update,1000);return()=>clearInterval(id)},[offset]);return clock;
+}
+// Owns common visual position and controls, never gameplay state. Pass actual live place/task/callbacks.
+export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onLanguage,onBack,backLabel="返回九站|Back to China",onTime,replay=false,replayTime,clockOffset=0,task,actions=[],className=''}){
+ const clock=useBeijingClock(clockOffset);const Phase=phaseIcons[clock.phase]||Clock3;
+ return <div className={'nyh-hud '+className} data-station-hud="unified">
+  <div className="nyh-hud-left"><div className="nyh-location">
+   {onBack&&<button type="button" className="nyh-icon nyh-back" title={tr(backLabel)} aria-label={tr(backLabel)} onClick={onBack}><ArrowLeft/></button>}
+   <MapPin className="nyh-map-pin" aria-hidden="true"/><div className="nyh-loc-text"><strong><span>{tr(city)}</span>{place&&<><i>·</i><span className="nyh-place-name">{tr(place)}</span></>}</strong>
+   <button className="nyh-clock" type="button" onClick={onTime} disabled={!onTime} title={tr('时间与光影|Time and lighting')}><Phase size={14}/><span>{clock.time} {tr('北京时间|Beijing')}</span><span className="nyh-phase">{tr(phaseLabels[clock.phase])}</span>{replay&&<em>{tr('观景回放|Replay')}{replayTime?' '+replayTime:''}</em>}{onTime&&<ArrowRight size={12}/>}</button></div>
+  </div>{task?.title&&<button type="button" className="nyh-task" onClick={task.onClick} disabled={!task.onClick}><Flag size={15}/><span><small>{tr(task.kind==='side'?'支线任务|Side quest':'主线任务|Main quest')}{task.progress?' · '+task.progress:''}</small><b>{tr(task.title)}</b></span>{task.onClick&&<ArrowRight size={14}/>}</button>}</div>
+  <div className="nyh-toolbar" aria-label={tr('旅行工具|Travel tools')}>
+  {onLanguage&&<button type="button" className="nyh-icon nyh-language" title={tr('切换语言|Switch language')} aria-label={tr('切换语言|Switch language')} onClick={()=>onLanguage(!en)}>{en?'中':'EN'}</button>}
+  {actions.filter(a=>a&&a.run).sort((a,b)=>actionOrder(a.id)-actionOrder(b.id)).map(a=>{const [Icon,label]=STATION_ACTIONS[a.id]||[a.icon,a.label];const labelText=tr(a.label||label||a.id);return <button className={'nyh-icon'+(a.active?' is-active':'')} type="button" key={a.id} title={labelText} aria-label={labelText} aria-pressed={a.active} disabled={a.disabled} onClick={a.run}>{Icon&&<Icon/>}{a.badge&&<i/>}</button>})}</div>
+ </div>;
+}
+// Reuse a real station's existing artwork. No generic stock scene, no fictional route.
+export function StationArrival({city,region,title,subtitle,art,progress,ready=false,error,onRetry,onBack,backLabel="返回九站|Back to China",tr=t=>translateStation(t),children,className=''}){
+ return <section className={'nyh-arrival '+className} data-station-arrival="unified" style={art?{'--nyh-arrival-art':`url(${JSON.stringify(art)})`}:undefined} aria-busy={!ready&&!error}>
+  {onBack&&<button type="button" className="nyh-icon nyh-arrival-back" aria-label={tr(backLabel)} onClick={onBack}><ArrowLeft/></button>}
+  <div className="nyh-arrival-copy"><div className="nyh-arrival-region"><Compass size={16}/>{tr(region||city)}</div><h1>{tr(title||city)}</h1>{subtitle&&<p>{tr(subtitle)}</p>}
+  {error?<><p role="alert">{tr(error)}</p>{onRetry&&<button type="button" className="nyh-arrival-cta" onClick={onRetry}>{tr('重新进入|Retry')}</button>}</>:<>
+   {children}{!ready&&<div className="nyh-arrival-road" role="progressbar" aria-label={tr('正在进入|Entering')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number.isFinite(progress)?Math.max(0,Math.min(100,progress)):undefined}><i style={Number.isFinite(progress)?{width:Math.max(0,Math.min(100,progress))+'%'}:undefined} className={!Number.isFinite(progress)?'indeterminate':''}/><span>{tr('正在加载城市场景|Loading city scene')}{Number.isFinite(progress)?' · '+Math.round(progress)+'%':''}</span></div>}</>}
+  </div>
+ </section>;
+}
+// Wrap the genuine per-city map canvas/SVG plus its existing destination selection/route actions.
+export function StationMapSurface({children,className=''}){return <div className={'nyh-map-surface '+className} data-station-map="unified">{children}</div>}

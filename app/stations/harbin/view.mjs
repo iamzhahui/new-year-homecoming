@@ -135,7 +135,7 @@ export function initView(canvas,{model,plan},signal,game) {
     camera.position.set(eye[0],eye[2],-eye[1]);
     camera.lookAt(look[0],look[2],-look[1]);
     camera.updateMatrixWorld();
-    const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now(),elapsed,dt,game.options,s?.id==="finale",s?.id==="moon");
+    const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now()+(game.options.clockOffset||0),elapsed,dt,game.options,s?.id==="finale",s?.id==="moon");
     ice.light(day,warm,horizon,eye,lights);
     const aboard=s?.id==="wheel";
     rim.visible=support.visible=!aboard;

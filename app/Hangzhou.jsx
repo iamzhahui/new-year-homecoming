@@ -1,6 +1,8 @@
 "use client";
+import "./station-ui/station-ui.css";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Lake from "./Lake";
+import {StationHeader, StationArrival, translateStation} from "./station-ui/StationUI.jsx";
 import { HANGZHOU_SOUVENIR_KEY, readSouvenirs, defaultLamp, wishes } from "./lake-craft.mjs";
 import { westLakePhase } from "./hangzhou-scenes.mjs";
 import {
@@ -78,7 +80,7 @@ function localValue(key) {
     return null;
   }
 }
-export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLanguage }) {
+export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLanguage, clockOffset=0 }) {
   const [play, setPlay] = useState(null),
     [status, setStatus] = useState("loading"),
     [seals, setSeals] = useState(() => hangzhouSealIds(localValue(HANGZHOU_SEALS_KEY)));
@@ -278,7 +280,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
   const [silent, setSilent] = useState(mute);
   function start(id, quiet = silent) {
     setSilent(quiet);
-    const p = westLakePhase();
+    const p = westLakePhase(new Date(Date.now()+clockOffset));
     setPhase(p);
     setStatus("loading");
     setWish("");
@@ -413,6 +415,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
         onFail={setStatus}
         onMute={onMute}
         onLanguage={onLanguage}
+        clockOffset={clockOffset}
         close={onClose}
         {...{ still, mute, en, names, seals, low, keepsakes, remember }}
       />
@@ -421,53 +424,13 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
           className="hz-shell poolUI hz-in-scene"
           aria-label={ui("杭州西湖十景", "Ten Scenes of West Lake")}
         >
-          <header className="hz-top">
-            <button onClick={play ? leave : onClose}>
-              {play ? ui("回到湖边", "Resume walk") : ui("返回九站", "Back to nine stops")}
-            </button>
-            <button
-              onClick={() => {
-                setSilent(!silent);
-                onMute(!silent);
-                if (!silent) audio.current?.suspend().catch(() => {});
-              }}
-            >
-              {silent ? ui("开声音", "Sound on") : ui("静音", "Mute")}
-            </button>
-            {onLanguage && <button aria-label={ui("切换英文", "Switch to Chinese")} onClick={() => onLanguage(!en)}>{en ? "中" : "EN"}</button>}
-            <span className="hz-count">
-              {ui("十景手账", "Scene journal")} · {seals.length}/10
-            </span>
-          </header>
+          <StationHeader city="杭州|Hangzhou" place={metadata.title+"|"+EN.get(play.id)} tr={s=>translateStation(s,en)} en={en} onLanguage={onLanguage} clockOffset={clockOffset} onBack={leave} backLabel="回到湖边|Return to lakeside"
+            task={{kind:"main",title:play.complete?"本景印记已收集|Scene seal collected":metadata.title+"|"+EN.get(play.id),progress:`${seals.length}/10`,onClick:()=>document.querySelector(".hz-tray")?.scrollIntoView({block:"end"})}}
+            actions={[{id:"photo",run:()=>setPhoto(lakeRef.current?.capture()||""),disabled:status!=="ready"||!play.complete},{id:silent?"mute":"sound",run:()=>{setSilent(!silent);onMute(!silent);if(!silent)audio.current?.suspend().catch(()=>{})}}]}/>
           {play ? (
             <>
-              <div className="hz-place">
-                <p>
-                  {en && play.id === "three-pools" ? "Xiaoyingzhou · West Lake" : metadata.district} · {ui(PHASE_TEXT[phase], "Playtime view")}{" "}
-                </p>
-                <h2 tabIndex={-1} ref={header}>
-                  {ui(metadata.title, EN.get(play.id))}
-                </h2>
-              </div>
-              {status !== "ready" && (
-                <div className="hz-load" role="status">
-                  {status === "loading" ? (
-                    ui("正在准备湖景…", "Preparing the lake…")
-                  ) : (
-                    <>
-                      <p>
-                        {ui(
-                          "没能载入湖景，进度已保留。",
-                          "Could not load the lake. Your progress is safe.",
-                        )}
-                      </p>
-                      <button onClick={() => lakeRef.current?.recover()}>
-                        {ui("重试", "Retry")}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
+              <h2 className="hz-scene-title-sr" tabIndex={-1} ref={header}>{ui(metadata.title,EN.get(play.id))}</h2>
+              {status!=="ready"&&<StationArrival city="杭州|Hangzhou" region="浙江 · 杭州|Zhejiang · Hangzhou" title={metadata.title+"|"+EN.get(play.id)} art="/places/hangzhou/arrival.webp" tr={s=>translateStation(s,en)} onBack={leave} backLabel="回到湖边|Return to lakeside" error={status==="loading"?null:"没能载入湖景，进度已保留。|Could not load the lake. Your progress is safe."} onRetry={()=>lakeRef.current?.recover()}/>}
               <div className="hz-tray">
                 <div className="hz-feed" aria-live="polite">
                   {!boat && (

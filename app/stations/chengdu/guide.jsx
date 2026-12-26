@@ -1,10 +1,11 @@
 import React, {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowRight,Camera,Check,ChevronRight,Clock,Download,Footprints,
   CloudRain,Moon,Navigation,Sun,Sunrise,Sunset,TramFront,X} from "lucide-react";
-import {byId,districts,places,fieldStops,routePoints,modes,wishes,hasGift} from "./experience.mjs";
+import {byId,districts,places,fieldStops,routePoints,suggest,modes,wishes,hasGift} from "./experience.mjs";
 import {blooms,cinnabar} from "./blooms.mjs";
 import {guidedWalk,lengthOf} from "./navigation.mjs";
 import {paintings} from "./activities.mjs";
+import {StationMapSurface} from "../../station-ui/StationUI.jsx";
 import {silks} from "./brocade.mjs";
 import {keepsake,paperCut,savePrint,sugarCanvas,brocade,fieldPrint,fullVisit} from "./art.mjs";
 
@@ -102,7 +103,7 @@ function FlowerBook({t,book,change,hide}){
 function PaintedMap({area,points,t,book,player,choose,highlight,showFlowers,route,selected}){
   const grove=area.id==="grove",main=area.id==="main";
   const [px,py]=project(area,player.pos);
-  return <div className="cd-plan" data-area={area.id}>
+  return <StationMapSurface className="cd-map-surface"><div className="cd-plan" data-area={area.id}>
     <svg viewBox="0 0 360 438" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <pattern id="cd-leaves" patternUnits="userSpaceOnUse" width="45" height="51">
@@ -206,29 +207,29 @@ function PaintedMap({area,points,t,book,player,choose,highlight,showFlowers,rout
       <Hibiscus found={book.blooms}/>
       <b>{t("寻芙蓉|Blooms")} · {book.blooms.length}/5</b>
     </button>}
-    {points.map(p=>{
+    {points.map((p,index)=>{
       const [x,y]=project(area,p.pos);
       return <button key={p.id} className="cd-map-pin" style={{left:u(x),top:u(y)}}
         title={t(p.name)} aria-label={t(p.name)} onClick={()=>choose(p.id)}
-        {...highlight(p.id)} data-preview={selected===p.id} data-done={book.done.includes(p.id)}><span>{mark(p)}</span></button>;
+        {...highlight(p.id)} data-preview={selected===p.id} data-done={book.done.includes(p.id)}><span>{index+1}</span></button>;
     })}
     {player.area===area.id&&<div className="cd-position" aria-label={t("我的位置|Here")}
       style={{left:u(px),top:u(py),transform:`translate(-50%,-50%) rotate(${player.yaw-45}deg)`}}><Navigation/></div>}
-  </div>;
+  </div></StationMapSurface>;
 }
 
 export function Atlas(props){
   const {zones,book,t,player,choose,initial}=props;
   const [areaId,look]=useState(initial||player.area);
-  const [selected,see]=useState("");
+  const [selected,see]=useState(player.route||suggest(initial||player.area,book));
   const flowers=areaId==="flowers";
-  const change=id=>{see("");look(id);};
+  const change=id=>{see(id==="flowers"?"":suggest(id,book));look(id);};
   const area=zones.find(z=>z.id===areaId)||zones[0];
   const points=routePoints(area,book);
   const ride=areaId!==player.area;
   const preview=points.find(p=>p.id===selected);
   const route=!ride&&preview?[player.pos,...guidedWalk(area,player.pos,preview)]:[];
-  const highlight=id=>({onPointerEnter:()=>see(id),onFocus:()=>see(id)});
+  const highlight=id=>({"aria-pressed":selected===id});
   return <Panel {...props} label={t("成都游览图|Explore Chengdu")} style="cd-atlas">
     <div className="cd-tabs">
       {zones.map(z=><button key={z.id} aria-pressed={z.id===areaId} onClick={()=>change(z.id)}>
@@ -237,17 +238,21 @@ export function Atlas(props){
     </div>
     {flowers?<FlowerBook {...props}/>:<>
     <div className="cd-atlas-body">
-      <PaintedMap {...{area,points,t,book,player,selected,highlight,route}} showFlowers={()=>change("flowers")} choose={id=>choose(areaId,id)}/>
+      <PaintedMap {...{area,points,t,book,player,selected,highlight,route}} showFlowers={()=>change("flowers")} choose={id=>see(id)}/>
       <div className="cd-route-list">
         <div className="cd-caption">{ride?<TramFront/>:<Footprints/>}
           {route.length>1?t(preview.name)+" · "+Math.ceil(lengthOf(route))+" m":t(ride?"乘虚拟接驳车，再步行到目的地|Ride, then walk to your stop":"选个目的地，沿灯点步行前往|Choose a stop for a guided walk")}
         </div>
         {ride&&<button className="cd-transfer" onClick={()=>choose(areaId,null)}><TramFront/>{t("在入口下车|Ride to entrance")}<ChevronRight/></button>}
-        {points.map(s=><button key={s.id} onClick={()=>choose(areaId,s.id)} data-stop={s.id} {...highlight(s.id)} data-preview={selected===s.id}>
-          <i data-done={book.done.includes(s.id)}>{mark(s)}</i>
+        {points.map((s,index)=><button key={s.id} onClick={()=>see(s.id)} data-stop={s.id} {...highlight(s.id)} data-preview={selected===s.id}>
+          <i data-done={book.done.includes(s.id)}>{index+1}</i>
           <span>{t(s.name)}</span>
           {book.done.includes(s.id)?<Check/>:<ChevronRight/>}
         </button>)}
+        {preview&&<div className="cd-map-detail"><strong>{t(preview.name||preview.title)}</strong>
+          <p>{t(preview.line||preview.clue||"沿地图路线前往|Follow the mapped path")}</p>
+          <button className="cd-transfer" onClick={()=>choose(areaId,selected)}><Footprints/>{t(ride?"接驳后步行|Ride then walk":"带我去|Guide me")}<ChevronRight/></button>
+        </div>}
       </div>
     </div>
     <p className="cd-footnote">{t(areaId==="grove"?"基地为独立缩景，中间站已省略。仅日间观察，夜晚可回看晨景。|A condensed, separate route. Daytime viewing and a morning replay after dark.":areaId==="main"?"戏台西侧穿红墙竹径，通往武侯庙会外场。游园路线为游戏创作。|The red lane west of the stage leads to the fair. This route is fictional.":"西岸竹椅品茶，东岸放飞白鹭。顺着石阶过双桥，可沿江绕行一圈。|Tea on the west bank, silk egrets on the east. Climb the steps and walk both bridges.")}</p>
@@ -371,7 +376,7 @@ export function TimePanel(props){
       return <button key={id} aria-pressed={book.mode===id} onClick={()=>{change({...book,mode:id});hide();}}>
         <Icon/><span>{t(name)}</span>{book.mode===id&&<Check/>}</button>;
     })}</div>
-    <p className="cd-footnote">{t("「成都此刻」跟随当地日照。「春夜喜雨」可在锦里和望江楼撑伞夜游。熊猫基地夜间只回看晨景。|Local time follows the sun in Chengdu. Walk under a parasol in Spring rain at Jinli and Wangjiang. The panda walk replays morning after dark.")}</p>
+    <p className="cd-footnote">{t("「北京时间」跟随九站统一日照。「春夜喜雨」可在锦里和望江楼撑伞夜游。熊猫基地夜间只回看晨景。|Live lighting follows the nine-city Beijing solar clock. Walk under a parasol in Spring rain at Jinli and Wangjiang. The panda walk replays morning after dark.")}</p>
   </Panel>;
 }
 

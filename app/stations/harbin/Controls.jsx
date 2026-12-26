@@ -9,7 +9,7 @@ import { distance, bearing, turn } from "./paths.mjs";
 export const skies=["time","dawn","sun","dusk","moon"];
 export const headings={
   clock:"冰城光影|Light over Harbin", map:"冰城游园图|Park map",
-  book:"冰城手账|Harbin journal"
+  book:"冰城手账|Harbin journal",settings:"旅行设置|Travel settings"
 };
 export function Sheet({panel,tr,close,children}) {
   const box=useRef(null);
@@ -32,7 +32,7 @@ export function Sheet({panel,tr,close,children}) {
 
 export function Clock({tr,mode,set,time}) {
   return <div className="hb-phases">
-    <p>{tr("哈尔滨当地时间 |Harbin local time ")}{time}{tr("。回放时，园里换光，钟表照走。|. Preview a different sky without changing the clock.")}</p>
+    <p>{tr("北京时间 |Beijing time ")}{time}{tr("。回放时，园里换光，钟表照走。|. Preview a different sky without changing the clock.")}</p>
     <div className="hb-row">{times.map((item,i)=>
       <button key={i} aria-pressed={mode===i} onClick={()=>set("mode",i)}>
         <Icon name={skies[i]}/>{tr(item)}</button>)}</div>
@@ -107,7 +107,7 @@ function Focus({tr,game,item,charge}){
     <Icon name="fire"/>{tr("按住照亮|Hold to light")} · {tr(item.name)}
   </button>;
 }
-export function Walk({data,game,tr,plan,start,open,make}) {
+export function Walk({data,game,tr,plan,start,open,make,unifiedHeader=false}) {
   const {destination,near,book,charge}=data;
   const info=STOPS[near], done=book.done;
   const item=nearbySpirit(book,[data.x,data.y]);
@@ -123,7 +123,7 @@ export function Walk({data,game,tr,plan,start,open,make}) {
       <Stick {...{game,tr}}/>
       <span>{tr("WASD 移动　拖动转身|WASD to walk · Drag to look")}</span>
     </div>
-    {!item && <Tracking {...{data,plan,tr,open}}/>}
+    {!unifiedHeader && !item && <Tracking {...{data,plan,tr,open}}/>}
     {walking ? <div className="hb-walkbar"><button onClick={game.stop}><Icon name="pause"/>
       {STOPS[destination]?tr(STOPS[destination].name):tr("走过去|Walking")} · {tr("停一下|Stop")}</button></div> :
       !data.casting && (info || item) && <div className="hb-encounter">

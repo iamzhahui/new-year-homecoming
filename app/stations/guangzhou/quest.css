@@ -138,7 +138,6 @@
 @media(max-width:650px) and (orientation:portrait) {
   .gz-task-dock {bottom:calc(var(--b) + 114px)}
   .gz-task-dock .gz-act {padding:0 19px;gap:8px}
-  .gz-station:has(> .gz-story) .gz-stick {width:94px;height:94px}
   .gz-station .gz-task-dock .gz-walk {padding:0 15px}
   .gz-station .gz-tea-game button {padding:7px 10px}
   .gz-tea-game .gz-tea {max-height:30dvh}
@@ -168,7 +167,6 @@
   .gz-station .gz-tea-game button {padding:7px;font-size:13px}
 }
 @media(max-height:680px) and (orientation:portrait) {
-  .gz-station:has(> .gz-story) .gz-stick {width:77px;height:77px}
   .gz-station:has(> .gz-story) button.gz-camera {bottom:var(--b);width:52px;height:52px}
   .gz-task-dock {bottom:calc(var(--b) + 85px)}
   .gz-task-dock.gz-do-words,.gz-task-dock.gz-do-couplet,.gz-task-dock.gz-do-pour {gap:3px}
@@ -205,7 +203,6 @@
   .gz-station .gz-task-dock .gz-act,.gz-station .gz-task-dock .gz-walk {min-height:45px;font-size:16px}
   .gz-station .gz-task-dock .gz-note {font-size:14px;padding-block:4px}
   .gz-station .gz-mini {display:none}
-  .gz-station:has(> .gz-story) .gz-stick {width:73px;height:73px}
   .gz-station .gz-with {left:auto;right:var(--x);bottom:auto;top:61px}
   .gz-station .gz-letters button {height:46px;width:53px;font-size:24px}
   .gz-station .gz-choices-row button {min-height:44px}
@@ -226,7 +223,7 @@
 }
 
 /* In the nine-city layout, let the live location and tool rows size themselves.
-   The clue replaces the duplicate link to the map until the quest is over. */
+   Keep the live petal count above the speaker and their clue. */
 .gz-station:has(> .nyh-hud) {
   display:flex;flex-direction:column;align-items:flex-start
 }
@@ -238,7 +235,6 @@
 .gz-station .nyh-hud :is(.nyh-hud-left,.nyh-toolbar) {position:static;min-width:0}
 .gz-station .nyh-hud .nyh-toolbar {flex-shrink:0}
 .gz-station .nyh-hud .nyh-loc-text strong {display:flex;gap:1px 5px;font-size:clamp(12px,1.35vw,17px)}
-.gz-station:has(> :is(.gz-story,.gz-resume,.gz-celebration)) .nyh-hud .nyh-task {display:none}
 .gz-station .nyh-hud ~ :is(.gz-story,.gz-resume,.gz-celebration) {position:relative;top:auto;margin-top:8px}
 @media(max-width:720px) {
   .gz-station .nyh-hud .nyh-location {padding:5px}
@@ -249,8 +245,7 @@
   .gz-station .nyh-hud ~ :is(.gz-story,.gz-resume,.gz-celebration) {margin-top:5px}
 }
 @media(max-width:420px) {
-  .gz-station .nyh-hud .nyh-toolbar {max-width:115px}
-  .gz-station .nyh-hud .nyh-hud-left {width:calc(100% - 120px)}
+  .gz-station .nyh-hud .nyh-hud-left {width:51vw}
   .gz-station .nyh-hud .nyh-location {width:100%}
 }
 @media(max-height:540px) and (orientation:landscape) {
@@ -258,5 +253,3 @@
   .gz-station .nyh-hud .nyh-location {padding-block:3px}
   .gz-station .nyh-hud .nyh-loc-text strong {font-size:12px}
 }
-
-.gz-station .gz-quest-kind{display:block;font:600 10px/1.2 system-ui,sans-serif;letter-spacing:0;color:#e9c894;margin-bottom:2px}

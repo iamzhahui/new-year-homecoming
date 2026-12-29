@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eye, UserRound, X } from "lucide-react";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { useEffect } from "react";
+import { travelAction } from "../../station-ui/travel-controls.mjs";
+import { Eye, UserRound, X } from "lucide-react";
 
 // Only live views mount this control. V cannot change the lens while
 // composing a photo, handing off a gift or operating a close-up tool.
 export function ViewSwitch({ first, toggle, tr }) {
   useEffect(() => {
     function shortcut(e) {
-      if (e.code !== "KeyV" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-      if (e.target.closest?.("input,textarea,select,[contenteditable]")) return;
-      e.preventDefault();
-      toggle();
+      travelAction(e, { view: toggle });
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -52,46 +51,8 @@ export function Panel({ title, close, tr, children, tag, kind = "" }) {
 }
 
 export function Joystick({ api, tr }) {
-  const hold = useRef(null);
-  const [offset, set] = useState([0, 0]);
-  function move(e) {
-    if (hold.current !== e.pointerId || !api.current) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.x - r.width / 2,
-      y = e.clientY - r.y - r.height / 2;
-    const norm = Math.max(r.width * 0.31, Math.hypot(x, y));
-    const u = x / norm,
-      v = y / norm;
-    set([u * r.width * 0.27, v * r.height * 0.27]);
-    api.current.moveStick(u, -v);
-  }
-  function end() {
-    api.current?.moveStick(0, 0);
-    hold.current = null;
-    set([0, 0]);
-  }
-  return (
-    <div
-      role="group"
-      className="hem-stick"
-      aria-label={tr("移动摇杆|Movement stick")}
-      onPointerDown={(e) => {
-        if (hold.current != null) return;
-        hold.current = e.pointerId;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        move(e);
-      }}
-      onPointerMove={move}
-      onLostPointerCapture={end}
-      onPointerCancel={end}
-    >
-      <ChevronUp />
-      <ChevronRight />
-      <ChevronDown />
-      <ChevronLeft />
-      <i style={{ transform: "translate(" + offset[0] + "px," + offset[1] + "px)" }} />
-    </div>
-  );
+  return <TravelStick className="hem-stick" tr={tr}
+    onMove={(right, forward) => api.current?.moveStick(right, forward)} />;
 }
 
 export function Peak() {

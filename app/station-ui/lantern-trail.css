@@ -1,0 +1,128 @@
+/* The task and lamp share one row so mission-specific controls keep their space. */
+.nyh-hud[data-station-hud] .nyh-hud-left {grid-template-columns:minmax(0,1fr);min-width:0}
+.nyh-hud[data-station-hud] .nyh-quests {display:flex;gap:5px;max-width:100%;min-width:0;align-items:stretch}
+.nyh-hud[data-station-hud] .nyh-quests .nyh-task {min-width:0;min-height:44px;gap:6px;line-height:1.16;justify-content:flex-start;flex:1}
+.nyh-hud .nyh-quests .nyh-task b {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nyh-hud[data-station-hud] button.nyh-lantern {
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:4px 9px;min-height:44px;min-width:0;flex:none;
+ font:650 12px/1.2 system-ui,sans-serif;letter-spacing:.02em;color:#fff0c5;background:#243a3df2;
+ border:1px solid #e0bd7f;border-radius:8px;box-shadow:0 3px 12px #10233247;white-space:nowrap;text-align:left;
+}
+.nyh-hud[data-station-hud] button.nyh-lantern:is(.is-ready,:hover,:focus-visible){background:linear-gradient(130deg,#af3926,#87261e);border-color:#ffc87b}
+.nyh-hud[data-station-hud] .nyh-lantern .lt-lamp,.festival+nav button.lt-open .lt-lamp {width:21px;height:28px;flex:none;stroke-width:1.45}
+.nyh-hud[data-station-hud] .nyh-lantern small{display:block;font:550 10px/1.2 system-ui;font-variant-numeric:tabular-nums;color:#ffdc96;margin-top:2px}
+.nyh-hud[data-station-hud] .nyh-toolbar button.nyh-icon {width:44px;height:44px;min-width:0;min-height:0;box-shadow:0 3px 9px #0d202a40;padding:0;display:grid;place-content:center;border-radius:50%;line-height:1}
+.nyh-hud[data-station-hud] .nyh-toolbar .nyh-icon svg {width:20px;height:20px;stroke-width:1.9;margin:0}
+.nyh-hud[data-station-hud] .nyh-toolbar .nyh-icon:hover{background:#893b2c;color:#fff5d9;border-color:#ffdc96}
+.nyh-hud[data-station-hud] button.nyh-clock{min-height:0;min-width:0;justify-content:flex-start;text-align:left}
+.nyh-hud[data-station-hud] .nyh-location .nyh-back {flex-shrink:0;min-width:0;min-height:0;padding:0}
+.festival+nav button.lt-open {background:#243e41;color:#fff0cc;gap:6px;box-shadow:0 3px 10px #122f333b;white-space:nowrap;font-variant-numeric:tabular-nums}
+.festival+nav button.lt-open .lt-lamp{color:#ffd598}
+.lt-dialog {
+ width:min(460px,calc(100vw - 24px));max-width:none;max-height:min(92dvh,820px);overscroll-behavior:contain;
+ position:fixed;inset:0;margin:auto;padding:0;border:1px solid #f0c57c;border-radius:18px;
+ font:500 14px/1.48 system-ui,sans-serif;background:#fcf2d9;color:#223f40;
+ box-shadow:0 28px 95px #051f2c63,0 4px 20px #1a161233;overflow:auto;
+}
+.lt-dialog::backdrop {background:#091d28a1;backdrop-filter:blur(4px)}
+.lt-dialog * {box-sizing:border-box}
+.lt-dialog button {cursor:pointer;touch-action:manipulation}
+.lt-dialog button:focus-visible{outline:3px solid #297b82;outline-offset:2px}
+.lt-dialog button:hover {transform:none}
+.lt-dialog .lt-close {
+ position:sticky;float:right;top:8px;right:8px;z-index:4;width:40px;min-height:40px;height:40px;margin:8px 8px -48px 0;
+ border:1px solid #ffe7b99c;padding:0;background:#193638e8;color:#fff4d7;box-shadow:none;display:grid;place-items:center;
+}
+.lt-letter {position:relative;background-size:cover;background-position:center;padding:20px 56px 17px 22px;color:#fff7df;text-shadow:0 1px 4px #0006}
+.lt-overline {font-size:11px;font-weight:650;letter-spacing:.12em;color:#ffda92;font-variant-numeric:tabular-nums}
+.lt-dialog h2 {margin:5px 0;font:750 26px/1.2 'Songti SC',Georgia,serif;letter-spacing:.035em}
+.lt-dialog h3 {font-size:20px;margin:5px 0 10px;color:#264543;font-family:'Songti SC',Georgia,serif}
+.lt-story {font-size:13px;max-width:310px;line-height:1.55}
+.lt-stamp {position:absolute;right:15px;bottom:22px;transform:rotate(8deg);padding:3px 5px;border:3px double;border-radius:6px;color:#fcf0ce8c;background:#2036377d;font:bold 23px/1.1 STKaiti,serif}
+.lt-stamp.is-lit{color:#ffebbc;background:#ac3224}
+.lt-dots {display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:10px;font:600 11px/1.5 system-ui;color:#ffe4aa}
+.lt-dots i {height:9px;width:9px;border:1px solid #f8dfa6;border-radius:50%}
+.lt-dots i.is-lit {background:#ffd47c;box-shadow:0 0 7px #ffd878}
+.lt-dots i:last-child {margin-right:4px}
+.lt-body {padding:14px 20px 18px;background:linear-gradient(154deg,#fff8e7,#f8e9ca)}
+.lt-body p {color:#5b5b4b;font-size:14px;line-height:1.55;margin:8px 0 15px}
+.lt-body .lt-heading,.lt-actions,.lt-heading>span {display:flex;align-items:center;gap:6px}
+.lt-body .lt-heading {justify-content:space-between;line-height:1.45;font-size:13px;color:#476059;margin-bottom:9px}
+.lt-heading svg {flex:none}
+.lt-actions {justify-content:space-between;gap:10px}
+.lt-body button:is(.lt-direct,.lt-primary,.lt-text,.lt-stop),.lt-cities button {
+ border-radius:9px;font-size:14px;font-weight:650;box-shadow:none;padding:8px 12px;line-height:1.35;
+}
+.lt-body .lt-primary {flex:1;width:100%;background:#a53420;border:1px solid #932513;color:#fff4d7}
+.lt-body .lt-direct {flex:1;background:#e7e9d8;border:1px solid #adb399;color:#2e524e}
+.lt-body .lt-text {background:none;border:0;color:#8c341e;min-height:35px;padding:4px 1px;white-space:nowrap}
+.lt-body .lt-primary:hover,.lt-body .lt-direct:hover {background:#254c4c;color:#fff4d7}
+.lt-list {max-height:clamp(110px,33dvh,290px);overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;scrollbar-width:thin;overscroll-behavior:contain;scrollbar-color:#bca47c transparent}
+.lt-list button.lt-stop {background:#fff8e7;border:1px solid #d8c4a0;justify-content:flex-start;text-align:left;min-width:0;font-size:13px;gap:8px;padding:9px}
+.lt-list .lt-stop i {display:grid;place-items:center;border-radius:50%;width:23px;height:23px;background:#2b5054;color:#fff4d4;flex:none;font:600 12px system-ui}
+.lt-list .lt-stop i.is-lit {background:#437456}
+.lt-list .lt-stop span {min-width:0;overflow-wrap:anywhere}
+.lt-stop small,.lt-cities small {font:500 11px/1.35 system-ui;display:block;opacity:.82;margin-top:2px}
+.lt-stop em {font-size:10px;font-style:normal;color:#9e3824;margin-left:4px}
+.lt-list .lt-stop:is([aria-pressed=true],:hover) {border-color:#b44828;background:#ffebc8;color:#7b301e}
+.lt-list .lt-stop[aria-pressed=true] i{background:#a7351f}
+.lt-destination {margin-top:10px;padding-top:10px;border-top:1px solid #d7bc91}
+.lt-destination .lt-heading {color:#863b22;font-weight:650}
+.lt-won {text-align:center;padding-top:8px}
+.lt-sun {width:95px;height:95px;display:grid;place-items:center;margin:auto;color:#a7371c;background:radial-gradient(#ffda78,transparent 71%)}
+.lt-sun .lt-lamp {width:54px;height:72px}
+.lt-won .lt-actions{margin-top:8px}
+.lt-album {text-align:center;padding-top:25px}
+.lt-album .lt-overline {color:#a04228}
+.lt-cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.lt-cities button{display:flex;flex-direction:column;padding:12px 4px;gap:4px;background:#fff7e4;border:1px solid #d7c49f;font-size:13px;overflow-wrap:anywhere}
+.lt-cities button:hover{border-color:#a13d29;background:#ffefc8}
+.lt-cities span{color:#867962;border:3px double;padding:4px 6px;border-radius:5px;font:700 24px/1.1 STKaiti,serif}
+.lt-cities .is-lit span{background:#ab321e;color:#ffedc7;transform:rotate(-7deg)}
+@media(max-width:760px) {
+ .nyh-hud[data-station-hud] .nyh-toolbar {gap:2px;max-width:43vw}
+ .nyh-hud[data-station-hud] .nyh-toolbar button.nyh-icon {width:clamp(33px,10.25vw,42px);height:clamp(33px,10.25vw,42px)}
+ .nyh-hud[data-station-hud] .nyh-toolbar .nyh-icon svg {width:18px;height:18px}
+ .nyh-hud[data-station-hud] .nyh-quests .nyh-task {gap:3px;padding:5px 6px}
+ .nyh-hud[data-station-hud] .nyh-quests .nyh-task>svg {display:none}
+ .nyh-hud[data-station-hud] button.nyh-lantern {font-size:11px;padding:3px 6px;gap:3px}
+ .nyh-hud[data-station-hud] button.nyh-lantern .lt-lamp{width:17px;height:22px}
+ .festival+nav button.lt-open {padding:0 9px;gap:3px}
+ .festival+nav button.lt-open .lt-lamp {width:16px;height:21px}
+}
+@media(max-width:380px) {
+ .lt-body {padding:12px}.lt-letter{padding:15px 50px 14px 14px}
+ .lt-list button.lt-stop{font-size:12px;padding:6px;gap:5px}
+ .festival+nav button.lt-open .lt-lamp,.nyh-hud[data-station-hud] button.nyh-lantern .lt-lamp{display:none}
+ .festival+nav {right:6px;max-width:calc(100vw - 12px);gap:4px}
+ .festival+nav button {padding:0 6px;white-space:nowrap}
+}
+@media(max-height:500px) {
+ .lt-dialog {max-height:96dvh}
+ .lt-letter {padding:10px 54px 10px 15px}
+ .lt-letter .lt-story,.lt-letter .lt-stamp {display:none}
+ .lt-letter h2{font-size:19px;margin:2px 0}.lt-dots{margin-top:3px}
+ .lt-dialog .lt-body {padding:8px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lt-dialog[open] {animation:lt-enter .22s ease-out}
+ .lt-sun .lt-lamp {animation:lt-sway .72s ease-out;transform-origin:50% 0}
+ @keyframes lt-enter {from{opacity:0;translate:0 7px}}
+ @keyframes lt-sway {0%{transform:rotate(-15deg) scale(.68)}50%{transform:rotate(9deg)}80%{transform:rotate(-4deg)}}
+}
+
+/* The larger shared joystick now occupies the old desktop flower-market map slot. */
+.gz-station:has(.nyh-hud) button.gz-mini,
+.cy-stage:has(.nyh-hud) button.cy-mini {
+ top:calc(max(20px,env(safe-area-inset-top)) + 66px);bottom:auto;left:auto;
+ right:max(18px,env(safe-area-inset-right));width:124px;height:124px;
+}
+@media(max-width:760px) {
+ .cy-stage:has(.nyh-hud) button.cy-mini,.gz-station:has(.nyh-hud) button.gz-mini {
+  top:calc(max(8px,env(safe-area-inset-top)) + 100px);right:max(8px,env(safe-area-inset-right));
+  width:92px;height:92px;
+ }
+}
+@media(max-height:440px){
+ .cy-stage:has(.nyh-hud) button.cy-mini,.gz-station:has(.nyh-hud) button.gz-mini{display:none}
+}

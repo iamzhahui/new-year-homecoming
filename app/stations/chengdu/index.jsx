@@ -1,4 +1,7 @@
 "use client";
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { editableOrModified, travelAction, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import React, {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {ArrowLeft,BookOpen,Camera,Check,ChevronRight,CircleHelp,Footprints,Map as MapIcon,
   Mouse,Eye,PersonStanding,Pause,RotateCcw,TramFront,Volume2,VolumeX,X} from "lucide-react";
@@ -14,37 +17,19 @@ import "../../station-ui/station-ui.css";
 import "./station.css";
 
 const toTime=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-const movement=["KeyW","KeyA","KeyS","KeyD","ShiftLeft","ShiftRight"];
+const movement=[...WALK_KEYS,"ShiftLeft","ShiftRight"];
 const viewKeys=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"];
 const init={near:null,area:"main",route:null,pos:[0,0],markers:[],yaw:0};
 const canLook=id=>!!bloomById[id]||["4","stars","tower","photo","parade"].includes(id);
-const speaking=code=>["Space","KeyF"].includes(code);
 
 function Tool({icon:Icon,label,title,run,shortcut,children}){
   return <button type="button" aria-label={label} title={title||label+(shortcut?" · "+shortcut:"")}
     aria-keyshortcuts={shortcut} onClick={run}><Icon/>{children}</button>;
 }
 
-function Stick({api,t}){
-  const active=useRef(null),nub=useRef(null);
-  function move(e){
-    if(active.current!==e.pointerId)return;
-    const b=e.currentTarget.getBoundingClientRect();
-    const dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
-    const r=Math.max(b.width*.316,Math.hypot(dx,dy));
-    const x=dx/r,y=dy/r;
-    api.stick(x,-y);
-    nub.current.style.transform=`translate(${x*b.width*.306}px,${y*b.width*.306}px)`;
-  }
-  function end(){
-    active.current=null;api.stick(0,0);
-    if(nub.current)nub.current.style.transform="";
-  }
-  return <div className="cd-stick" aria-label={t("走动摇杆|Movement stick")}
-    onPointerDown={e=>{e.preventDefault();active.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);move(e);}}
-    onPointerMove={move} onPointerCancel={end} onLostPointerCapture={end} onPointerUp={end}>
-    <span ref={nub}/>
-  </div>;
+function Stick({api,t}) {
+  return <TravelStick className="cd-stick" tr={t}
+    onMove={(right, forward) => api.stick(right, forward)} />;
 }
 
 function useLook(canvas,api,enabled,game){
@@ -80,7 +65,7 @@ function useLook(canvas,api,enabled,game){
       if(Math.hypot(p.x-p.sx,p.y-p.sy)>4)p.moved=true;
       if(p.moved){
         const k=bloomById[game]?.255:game?.173:.242;
-        api.current.turn(dx*k,-dy*k);
+        api.current.turn(game?dx*k:-dx*k,game?-dy*k:dy*k);
       }
     },opts);
     el.addEventListener("pointerup",e=>{
@@ -88,6 +73,9 @@ function useLook(canvas,api,enabled,game){
       if(p&&!p.moved&&(!game||game==="parade"))api.current.tap(e.clientX,e.clientY);
     },opts);
     el.addEventListener("lostpointercapture",e=>touches.delete(e.pointerId),opts);
+    el.addEventListener("pointercancel",e=>touches.delete(e.pointerId),opts);
+    window.addEventListener("blur",()=>touches.clear(),opts);
+    document.addEventListener("visibilitychange",()=>touches.clear(),opts);
     el.addEventListener("wheel",e=>{
       e.preventDefault();api.current.zoom(Math.sign(e.deltaY)*3.4);
     },{...opts,passive:false});
@@ -197,7 +185,7 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
   const collect=zone?.id==="main"&&nextPrint(book);
   const Sky=skies[book.mode];
   function key(e){
-    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+    if(e.defaultPrevented||editableOrModified(e))return;
     const code=e.code;
     if(code==="Escape"&&!e.repeat){
       e.preventDefault();
@@ -206,22 +194,27 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
     }
     if(!ready)return;
     if(panel){
-      if((panel==="map"&&code==="KeyM")||(panel==="journal"&&code==="KeyJ"))setPanel(null);
+      if(!e.repeat&&((panel==="map"&&code==="KeyM")||(panel==="journal"&&code==="KeyJ")))setPanel(null);
       return;
     }
     if(((!game||game==="parade")&&movement.includes(code))||((!game||canLook(game))&&viewKeys.includes(code))){
       e.preventDefault();api.current.key(code,true);return;
     }
-    if(!e.repeat&&code==="KeyV"&&(!game||game==="photo")){toggleView();return;}
-    if(game||e.repeat||code==="Space"&&e.target?.closest?.("button:focus-visible"))return;
-    if(speaking(code)){
-      e.preventDefault();
+    if(game){
+      if(game==="photo")travelAction(e,{view:toggleView});
+      return;
+    }
+    if(e.repeat)return;
+    const interact=()=>{
       const nearby=api.current.near();
       if(nearby&&!player.route)begin(nearby);
       else goNext();
-    }else if(code==="KeyM")setPanel("map");
-    else if(code==="KeyJ")setPanel("journal");
-    else if(code==="KeyP")begin("photo");
+    };
+    if(travelAction(e,{
+      interact,companion:interact,view:toggleView,map:()=>setPanel("map"),
+      journal:()=>setPanel("journal"),photo:()=>begin("photo"),
+    }))return;
+    if(code==="Space"&&!e.target?.closest?.("button")){e.preventDefault();interact();}
     else if(code==="KeyG")goNext();
     else if(code==="KeyH")setPanel("help");
   }
@@ -268,18 +261,20 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
   const menu={t,hide:()=>setPanel(null),book,player,zones,choose,change};
   return <div className="cd-world" lang={en?"en":"zh-CN"} data-status={status.type} data-location={zone?.id}
     data-view={book.follow?"follow":"first"} data-motion={still?"reduced":"full"} data-night={!!light&&light.lamp>.51}>
-    <canvas ref={canvas} className="cd-scene" tabIndex={0} aria-label={t("成都街景，WASD 移动，方向键转向|Chengdu. WASD to walk, arrows to turn")}/>
+    <canvas ref={canvas} className="cd-scene" tabIndex={0} aria-label={t("成都街景，W/↑ 前进，S/↓ 后退，A/D 平移，左右键转身|Chengdu. W/up forward, S/down back, A/D strafe, left/right turn")}/>
     <div className="cd-shade" aria-hidden="true"/>
     {active&&<>
       <StationHeader city="成都|Chengdu" place={near?.name||near?.title||near?.sign||districts[zone.id]} tr={t} en={en}
         onLanguage={switchLanguage} onBack={onClose||close} onTime={()=>setPanel("sky")} clockOffset={clockOffset}
         replay={book.mode!=="local"||!!light?.replay} replayTime={light?.replay?t("晨景|Morning"):book.mode!=="local"?t(modes.find(m=>m[0]===book.mode)?.[1]):null}
+        lanterns={lanternTrail("chengdu",byId,player.near,id=>choose(byId[id].area,id),{
+          area:zone.id,regions:districts,moving:!!player.route,stop:()=>api.current.stop()})}
         task={{kind:collect?"side":"main",title:collect?.clue||next?.name||next?.title||"重温锦官城|Explore Chengdu again",
           progress:collect?book.prints.length+"/3":book.done.length+"/"+placesCount,onClick:collect?()=>guide(collect.id):()=>setPanel("map")}}
         actions={[
           {id:"map",run:()=>setPanel("map")},{id:"book",run:()=>setPanel("journal"),badge:book.done.length>0},
           {id:"photo",run:()=>begin("photo")},{id:"settings",run:()=>setPanel("help")},
-          {id:"view",icon:book.follow?Eye:PersonStanding,label:book.follow?"第一人称|First person":"跟随视角|Follow view",run:toggleView},
+          {id:"view",active:!book.follow,run:toggleView},
           {id:muted?"mute":"sound",run:toggleSound}
         ]}/>
       {!player.route&&player.markers.map(m=>{
@@ -295,14 +290,14 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
       })}
       <div className="cd-walk-hints">
         <span><kbd>WASD</kbd>{t("走动|Walk")}</span><span><Mouse/>{t("拖动转向|Drag to look")}</span>
-        <span><kbd>F</kbd>{t("互动|Play")}</span>
+        <span><kbd>E</kbd>{t("互动|Play")}</span>
       </div>
       <Stick api={engine.api} t={t}/>
       <div className="cd-objective">
         {player.route?<button onClick={()=>api.current.stop()} className="cd-guiding" data-walking={player.route}>
           <Pause/><span>{t(activeGuide?.name||"步行中|Walking")} · {player.path} m</span>
         </button>:near?<button className="cd-interact" data-near={near.id} onClick={()=>begin(near.id)}>
-          <kbd>F</kbd><span>{t(near.kind==="bloom"?near.title:near.name)}</span><ChevronRight/>
+          <kbd>E</kbd><span>{t(near.kind==="bloom"?near.title:near.name)}</span><ChevronRight/>
         </button>:next&&<button className="cd-guiding" onClick={goNext} data-next={next.id}>
           <Footprints/><span>{t("去|To ")}{t(next.name)}</span><kbd>G</kbd>
         </button>}

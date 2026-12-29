@@ -1,5 +1,6 @@
 "use client";
-import { useEffect,useRef,useState } from "react";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { useEffect,useRef } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Camera, Check, ChevronLeft,
   ChevronRight, CirclePause, Eye, Footprints, Hand, Map as MapIcon, Moon, Navigation,
   RotateCcw, Settings2, Sun, Sunrise, Sunset, Volume2, VolumeX } from "lucide-react";
@@ -76,40 +77,25 @@ export function GuidePage({t,title,children,close,kind}) {
   </section>;
 }
 
-export function Top({t,hud,settings,change,actions,exit,book,clockOffset,task}) {
+export function Top({t,hud,settings,change,actions,exit,book,clockOffset,task,lanterns}) {
   const {phase,mute}=settings;
   return <StationHeader city="北京什刹海|Shichahai" place={hud.near?.name||"胡同街巷|Hutong lanes"} tr={t}
     en={settings.en} onLanguage={value=>change("en",value)}
     onBack={exit} onTime={actions.clock} clockOffset={clockOffset}
-    replay={!!phase} replayTime={phase?t(phases[phase]):undefined} task={task}
+    replay={!!phase} replayTime={phase?t(phases[phase]):undefined} task={task} lanterns={lanterns}
     actions={[
       {id:"map",run:actions.map},
       {id:"book",run:actions.book,badge:stampCount(book)>0},
       {id:"photo",run:actions.camera},
+      {id:"view",active:settings.first,run:()=>change("first",!settings.first)},
       {id:"settings",run:actions.settings},
       {id:mute?"mute":"sound",run:()=>change("mute",!mute),label:mute?"开启声音|Unmute":"静音|Mute"},
     ]}/>;
 }
 
 export function Joystick({api,t}) {
-  const [stick,offset]=useState([0,0]);
-  function push(e) {
-    if(!e.currentTarget.hasPointerCapture(e.pointerId) || !api.current)return;
-    const {left,top,width,height}=e.currentTarget.getBoundingClientRect();
-    const x=e.clientX-left-width/2,y=e.clientY-top-height/2;
-    const limit=width*.337, d=Math.max(Math.hypot(x,y),limit);
-    api.current.movePad(x/d,-y/d);offset([limit*x/d,limit*y/d]);
-  }
-  function reset() {
-    api.current?.movePad(0,0);
-    offset([0,0]);
-  }
-  return <div className="bj-stick" aria-label={t("移动摇杆|Movement stick")}
-    onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);push(e);}}
-    onPointerMove={push} onLostPointerCapture={reset} onPointerCancel={reset}>
-    <ArrowUp/><ArrowLeft/><ArrowDown/><ArrowRight/>
-    <i style={{transform:"translate("+stick[0]+"px,"+stick[1]+"px)"}}/>
-  </div>;
+  return <TravelStick className="bj-stick" tr={t}
+    onMove={(right, forward) => api.current?.movePad(right, forward)} />;
 }
 
 export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,openMap}) {
@@ -125,7 +111,6 @@ export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,
     <div className="bj-viewtools">
       <Round title={t("正对前方|Recenter")} onClick={()=>api.current.recenter()}>
         <Navigation style={{transform:"rotate("+(-hud.yaw*180/Math.PI-45)+"deg)"}}/></Round>
-      <Round title={t("第一视角|First person")} active={settings.first} onClick={()=>change("first",!settings.first)}><Eye/></Round>
     </div>
     {hud.travelling?<div className="bj-route">
       <Footprints/><div><b>{t(target)}</b><small>{t(mission==="drum"?"回声越来越近|Follow the echo":"正在带路|Walking")} · {Math.ceil(hud.remaining)} m</small></div>
@@ -135,12 +120,12 @@ export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,
       {hud.partner && <div className="bj-greetings">
         <button onClick={()=>api.current.greet("wave")}><Hand/>{t("招手|Wave")}<kbd>G</kbd></button>
         <button onClick={()=>api.current.greet("bow")}>{t("拜年|Bow")}<kbd>H</kbd></button>
-        {hud.canShare && <button title={t("把糖葫芦递给街坊|Offer your tanghulu")} onClick={()=>api.current.greet("give")}>{t("递一串|Share")}<kbd>J</kbd></button>}
+        {hud.canShare && <button title={t("把糖葫芦递给街坊|Offer your tanghulu")} onClick={()=>api.current.greet("give")}>{t("递一串|Share")}</button>}
       </div>}
       {other && <div className="bj-continue">
         <button onClick={()=>interact(other.id)}>{t(other.activity)}<ChevronRight/></button>
       </div>}
-      {hud.near && <button onClick={()=>interact(hud.near.id)}>{t(hud.near.activity)}<kbd>F</kbd></button>}
+      {hud.near && <button onClick={()=>interact(hud.near.id)}>{t(hud.near.activity)}<kbd>E</kbd></button>}
     </div>:<button className="bj-find" onClick={()=>openMap(closest().id)}><MapIcon/>{t(closest().name)}<ChevronRight/></button>}
   </>;
 }
@@ -187,7 +172,7 @@ export function Settings({t,change,settings:s,camera,timeOnly,reset}) {
         <button className="bj-sub" onClick={reset}><RotateCcw/>{t("回鼓楼街口|Return to tower")}</button>
       </div>
       <small>{t("点路面行走，点街坊走近招手，拖动画面环顾。做过糖葫芦就能分给街坊。|Tap the ground to walk, tap a neighbour to approach and wave, or drag to look around. Make tanghulu to share it.")}</small>
-      <small>{t("WASD 走动，左右键转身，G 招手，H 拜年，J 递一串，F 动手，1–6 选材料或动作，Esc 返回，M 地图，B 手账，R 回正。|WASD move, arrows turn, G wave, H bow, J share, F act, 1–6 choose, Esc back, M map, B journal, R recenter.")}</small>
+      <small>{t("W/↑ 前进、S/↓ 后退、A/D 平移，左右键转身。E 互动，M 地图，J 手账，P 拍照，V 切换视角，Esc 返回。G 招手、H 拜年、T 送礼、R 回正；工坊 F 动手、1–6 选材料。|W/↑ forward, S/↓ back, A/D strafe, left/right turn. E interact, M map, J journal, P photo, V view, Esc back. G wave, H bow, T gift, R recenter; workshop F acts, 1–6 selects.")}</small>
       <small>{t("沿用鼓楼、烟袋斜街、银锭桥与前后海的方位。铺子、住户及冰场路线为春节游戏创作。|Landmarks follow local geography. Shops, residents and rink courses are fictional.")}</small>
     </>}
   </div>;

@@ -1,4 +1,7 @@
 "use client";
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { editableOrModified, travelAction } from "../../station-ui/travel-controls.mjs";
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
 import {ArrowUpRight, Camera, Compass, Drum, Eye, Fish, PersonStanding, UsersRound, X} from "lucide-react";
 import {byId, spawn, parade} from "./village.mjs";
@@ -30,26 +33,8 @@ const initial={pos:spawn.slice(0,2),yaw:spawn[2]*Math.PI/180,near:null,sky:1,min
 const lang=(en,text)=>text?.split("|")[en?1:0]||text?.split("|")[0]||"";
 
 function Joystick({api,t}) {
-  const thumb=useRef(),id=useRef(null);
-  const drag=e=>{
-    if(e.pointerId!==id.current)return;
-    const box=e.currentTarget.getBoundingClientRect(), radius=box.width*.31;
-    const x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
-    const scale=Math.max(radius,Math.hypot(x,y));
-    thumb.current.style.transform=`translate(${x*radius/scale}px,${y*radius/scale}px)`;
-    api.current?.joystick(x/scale,-y/scale);
-  };
-  const end=e=>{
-    if(e.pointerId!==id.current)return;
-    id.current=null;
-    api.current?.joystick(0,0);
-    thumb.current.style.transform="";
-  };
-  return <div role="group" aria-label={t("行走摇杆|Move joystick")} className="hc-stick"
-    onPointerDown={e=>{id.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);drag(e);}}
-    onPointerMove={drag} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-    <i/><b ref={thumb}/>
-  </div>;
+  return <TravelStick className="hc-stick" tr={t}
+    onMove={(right, forward) => api.current?.joystick(right, forward)} />;
 }
 
 const subscribe=()=>()=>{};
@@ -339,22 +324,25 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
   },[lite,retry]);
   useEffect(()=>{
     const action=e=>{
-      if(atGate||field)return;
+      if(atGate||field||e.defaultPrevented||editableOrModified(e)||e.repeat)return;
       if(river){
-        if((e.key==="Escape"||e.code==="KeyP")&&!e.repeat)api.current?.pauseRiver();
+        if(e.code==="Escape"||e.code==="KeyP")api.current?.pauseRiver();
         return;
       }
-      if(e.key==="Escape"){if(panel||photo)dismiss();else api.current?.stop(true);return;}
-      if(e.target instanceof HTMLInputElement||e.repeat||e.metaKey||e.ctrlKey||e.altKey||panel||photo||!ready)return;
-      if(e.code==="KeyV")setFirst(v=>!v);
+      if(panel||photo){travelAction(e,{back:dismiss});return;}
+      if(!ready)return;
+      const stop=()=>api.current?.stop(true);
+      if(travelAction(e,{
+        back:status.walking||inParade?stop:leave, view:()=>setFirst(v=>!v),
+        map:()=>show("map"),journal:()=>show("book"),
+        interact:status.walking||inParade?stop:primary,
+        companion:friend&&!inParade&&!status.walking?greet:null,
+        photo:()=>snapshot(inParade?"parade":"free"),
+      }))return;
       if(e.code==="KeyQ")board();
       if(e.code==="KeyB"&&friend&&!inParade&&!status.walking)greet();
       if(e.code==="KeyR"&&inParade)api.current?.wave();
       if(e.code==="KeyG"&&pairEnabled)show("pair");
-      if(e.code==="KeyM")show("map");
-      if(e.code==="KeyJ")show("book");
-      if(e.code==="KeyE")primary();
-      if(e.code==="KeyP")snapshot(inParade?"parade":"free");
     };
     window.addEventListener("keydown",action);
     return ()=>window.removeEventListener("keydown",action);
@@ -400,6 +388,8 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
       <StationHeader city="黄山宏村|Hongcun" place={near?.name||"村中小径|Village lanes"} tr={t}
         en={english} onLanguage={setEnglish} onBack={leave} onTime={()=>show("clock")} clockOffset={clockOffset}
         replay={!!phase} replayTime={phase?t(phases[phase]):undefined}
+        lanterns={!inParade&&lanternTrail("hongcun",byId,status.near,id=>visit(id),{
+          jump:id=>visit(id,true),moving:status.walking,stop:()=>api.current.stop(true)})}
         task={{kind:quest.current?.id==="main"||quest.current?.id==="night"?"main":"side",
           title:destination(quest.goal,book)?.name||"万家灯火 · 重温故事|All stories complete · Replay",
           progress:quest.current?quest.current.count+"/"+quest.current.steps.length:quest.paths.reduce((n,p)=>n+p.count,0)+"/19",
@@ -409,6 +399,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
           {id:"book",run:()=>show("book"),badge:earnedSeal(book)},
           pairEnabled&&{id:"friends",icon:UsersRound,label:"同游|Friends",run:()=>show("pair"),badge:!!room?.partner&&!room.partner.away},
           {id:"photo",run:()=>snapshot(inParade?"parade":"free")},
+          {id:quiet?"mute":"sound",run:toggleSound},
           {id:"settings",run:()=>show("settings")},
           {id:"view",icon:first?Eye:PersonStanding,label:first?"切换到第三人称|Third person":"切换到第一人称|First person",run:()=>setFirst(v=>!v),active:first},
         ]}/>
@@ -458,7 +449,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
             <button onClick={()=>{api.current?.stop();show(null);enterVillage(false);follow(false);}}>{t("回到封面|Title screen")}</button></div>
           <label className="hc-volume">{t("配乐|Music")}<input className="hc-range" type="range" min="0" max="1" step=".05" disabled={quiet} value={bgm} onChange={e=>setBgm(+e.target.value)}/></label>
           <label className="hc-volume">{t("环境与动作|Effects")}<input className="hc-range" type="range" min="0" max="1" step=".05" disabled={quiet} value={fx} onChange={e=>setFx(+e.target.value)}/></label>
-          <p className="hc-dim">{t("拖动环顾，点地或摇杆行走。键盘用 WASD 移动，方向键转向，E 互动，M 地图，J 手账，P 拍照，Esc 返回。|Drag to look, tap to walk. WASD to move, arrows to turn, E to interact, M map, J journal, P camera, Esc back.")}</p></>}
+          <p className="hc-dim">{t("拖动环顾，点地或摇杆行走。W/↑ 前进，S/↓ 后退，A/D 平移，左右键转身，E 互动，M 地图，J 手账，P 拍照，V 视角，Esc 返回。|Drag to look, tap to walk. W/up forward, S/down back, A/D strafe, left/right turn, E interact, M map, J journal, P photo, V view, Esc back.")}</p></>}
         </>}
         {panel==="map"&&<Guide {...play} status={status} peers={room?.partner&&!room.partner.away?[room.partner]:[]}/>}
         {pairEnabled&&panel==="pair"&&<Pair {...play} {...{connection,status,api}} connect={code=>client.connect(code,book.home)}/>}

@@ -410,6 +410,7 @@ export default function Hangzhou({ en, still, mute, low, onMute, onClose, onLang
         }
         phaseChanged={changePhase}
         activity={activity}
+        leaveActivity={leave}
         lakeRef={lakeRef}
         onReady={setStatus}
         onFail={setStatus}

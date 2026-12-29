@@ -1,3 +1,6 @@
+import { lanternTrail } from "./station-ui/lantern-trail.mjs";
+import { TravelStick } from "./station-ui/TravelStick.jsx";
+import { travelAction } from "./station-ui/travel-controls.mjs";
 import "./station-ui/station-ui.css";
 import { useEffect, useRef, useState, useImperativeHandle, useMemo, useId } from "react";
 import {
@@ -183,6 +186,7 @@ export default function Lake({
   low,
   phaseChanged,
   activity,
+  leaveActivity,
   lakeRef,
   onReady,
   onFail,
@@ -261,6 +265,7 @@ export default function Lake({
         : en
           ? names[i]
           : HANGZHOU_SCENES[i].title;
+  const lampStops = useMemo(()=>stops.map((_,i)=>({name:title(i)})),[en]);
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => talk(""), 4300);
@@ -319,20 +324,6 @@ export default function Lake({
       });
     return () => controller.abort();
   }, [still, low, attempt, onFail]);
-  useEffect(() => {
-    const key = (e) => {
-      if (e.key === "Escape") {
-        book.open(null);
-        dance(false);
-        show(false);
-        openSettings(false);
-        setOrder(null);
-        watch(null);
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   const race = state?.race;
   const { p, local, port, boat, close: near, goal, shade, shop, west } = state || {};
   const mapRoute=useMemo(()=>{if(!map||!p)return [];try{return itinerary(p,!!boat,mapFocus)}catch{return []}},[map,mapFocus,p?.[0],p?.[1],boat]);
@@ -469,6 +460,43 @@ export default function Lake({
       );
   };
   const openBook = (page) => { show(false);openSettings(false);book.open(page); };
+  function primaryInteraction(){
+    if(!state||activity||outlook||order||map||settings||journalOpen||solo||challenge||race)return;
+    if(goal!==null){api.current.stop?.();return;}
+    if(west>=0){talk("");if(west===0||west===2)api.current.splash?.();watch({id:"west",stop:west,lens:0});return;}
+    if(shop>=0&&!boat){talk("");setOrder({id:shop,choice:shop===0?keepsakes.tea||defaultTea:keepsakes.lamp||defaultLamp});return;}
+    if(near>=0&&!state.sitting&&shop<0){enjoy();return;}
+    if(port>=0){api.current.board?.();return;}
+    if(state.seat>=0){api.current.rest?.();return;}
+    if(state.act>=0&&api.current.perform?.(state.act)){if(state.act===1)dance(true);else mark("act"+state.act,shows[state.act]);return;}
+    if(local>=0&&!boat){api.current.greet?.(local);book.run(["greet",local]);return;}
+  }
+  function back() {
+    if (activity) leaveActivity?.();
+    else if (journalOpen) book.open(null);
+    else if (settings) openSettings(false);
+    else if (map) show(false);
+    else if (order) setOrder(null);
+    else if (outlook) watch(null);
+    else if (solo) dance(false);
+    else if (race) api.current.endRace?.();
+    else if (state?.sitting) api.current.rest?.();
+    else if (goal != null) api.current.stop?.();
+    else close?.();
+  }
+  useEffect(()=>{
+    const key=e=>{
+      if (travelAction(e, { back })) return;
+      if(!state||error||activity||outlook||order||solo||race||map||settings||journalOpen)return;
+      travelAction(e, {
+        interact: challenge ? (challenge === "bell" ? () => hitRef.current?.() : null) : primaryInteraction,
+        companion: !challenge && state.cat >= 0 ? petCat : null,
+        map: () => show(true), journal: () => openBook(0), photo,
+      });
+    };
+    window.addEventListener("keydown",key);
+    return ()=>window.removeEventListener("keydown",key);
+  });
   const setSound = () => {
     if (userSound === null) onMute(!mute);
     else {
@@ -503,6 +531,9 @@ export default function Lake({
     <div className={activity ? "lakeview inPools" : "lakeview"}>
       <canvas key={attempt} ref={canvas} aria-label={tr("杭州西湖漫游", "West Lake exploration")} />
       {state&&!activity&&!error&&<StationHeader city="杭州|Hangzhou" place={west>=0?title(12+west):shop>=0?title(10+shop):near>=0?title(near):boat?"西湖船上|West Lake boat":"西湖环湖步道|Lakeside trail"} tr={t} en={en} onLanguage={onLanguage} onBack={close} clockOffset={clockOffset} onTime={()=>{book.open(null);show(false);openSettings(v=>!v)}} replay={replay!==null} replayTime={replay!==null?t(["日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][replay]):undefined}
+        lanterns={!race&&!order&&!outlook&&!journalOpen&&!map&&!settings&&!challenge&&!solo&&lanternTrail(
+          "hangzhou", lampStops, west>=0?12+west:shop>=0?10+shop:near>=0?near:null,
+          id=>guide(Number(id)), {moving:goal!==null, stop:()=>api.current.stop?.()})}
         task={race?{kind:"side",title:"五福行舟|Five blessings",progress:`${race.lit}/5`,onClick:()=>openBook(1)}:book.task?{kind:"main",title:book.task.title.join("|"),progress:book.log.replay!=null?t("重温|Replay"):`${book.log.step+1}/10`,onClick:()=>openBook(0)}:!book.log.days.includes(book.day)?{kind:"side",title:todayTask(book.day).title.join("|"),onClick:()=>openBook(1)}:{kind:"side",title:seals.length===10?"西湖十景已集齐|All ten scenes collected":title(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id)))),progress:`${seals.length}/10`,onClick:()=>{book.open(null);selectMap(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id))));show(true);openSettings(false)}}}
         actions={[{id:"map",run:()=>{book.open(null);show(v=>!v);openSettings(false)},disabled:!!order||!!outlook},{id:"book",run:()=>openBook(0),disabled:!!order||!!outlook},{id:"photo",run:photo},{id:mute?"mute":"sound",run:setSound},{id:"settings",run:()=>{book.open(null);show(false);openSettings(v=>!v)}}]}/>}
       {settings&&state&&!activity&&<section className="lakeUnifiedSettings" aria-label={t("旅行设置|Travel settings")}><header><strong>{t("旅行设置|Travel settings")}</strong><button onClick={()=>openSettings(false)} aria-label={t("关闭|Close")}><X size={19}/></button></header><p>{t("九站统一参考北京时间，观景回放不会改变真实时钟。|Beijing time guides every city; replay does not change the clock.")}</p><div className="lake-light-options">{[null,0,1,2,3].map((v,i)=><button key={i} aria-pressed={replay===v} onClick={()=>setReplay(v)}>{t(["实时|Live","日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][i])}</button>)}</div><button onClick={setSound}>{t(mute?"开启声音|Unmute":"静音|Mute")}</button></section>}
@@ -812,7 +843,11 @@ export default function Lake({
                     hitRef={hitRef}
                   />
                 ) : null}
-                {!solo && (
+                {!solo && !race && !challenge && !journalOpen && (
+                  <TravelStick className="lakeStick" tr={t}
+                    onMove={(right, forward) => api.current.stick?.(right, forward)} />
+                )}
+                {!solo && (race || challenge) && !journalOpen && (
                   <div className="lakeKeys">
                     {keys.map(([code, s, name, english]) => (
                       <button

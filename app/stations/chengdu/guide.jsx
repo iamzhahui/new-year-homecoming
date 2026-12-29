@@ -381,11 +381,11 @@ export function TimePanel(props){
 }
 
 const help=[
-  ["走动|Walk","点地面或拖摇杆，也可以用 WASD，按住 Shift 快走。|Tap the ground, use the stick or WASD. Hold Shift to walk faster."],
-  ["看四周|Look","拖动画面或按方向键，滚轮拉近拉远。|Drag or use the arrow keys. Scroll to zoom."],
+  ["走动|Walk","点地面或拖摇杆，W/↑ 前进、S/↓ 后退、A/D 平移，Shift 快走。|Tap the ground or use the stick. W/↑ forward, S/↓ back, A/D strafe, Shift to walk faster."],
+  ["看四周|Look","拖动画面或按左右方向键转身，滚轮拉近拉远。|Drag or use left/right arrows to turn. Scroll to zoom."],
   ["视角|View","按 V 或点右上角的视角按钮，切换第一人称和跟随。跟随时停下脚步，拖动就能绕到正面拍照。|V or the view button toggles first person. Stand still and drag to orbit for a portrait."],
   ["找路|Directions","点地图选地点，或按 G 去下一站。自己走动即可停下引导。|Choose a map stop, or press G for the next one. Steer to cancel."],
-  ["体验|Play","走近后按 F 或点金色按钮。按 Esc 退出当前互动。|Get close and press F or the gold button. Esc leaves an activity."],
+  ["体验|Play","走近后按 E 或点金色按钮。按 Esc 退出当前互动。|Get close and press E or the gold button. Esc leaves an activity."],
   ["川剧|Opera","打完四次板，选「跟师傅接招」。记住展扇、拂袖、亮相的顺序。过三轮拿戏冠，去地图里的「寻芙蓉」换戴。|After four cues, mirror the master. Remember Fan, Sweep and Pose. Three rounds unlock a crown in Map → Blooms."],
   ["寻芙蓉|Blooms","地图里翻开「寻芙蓉」。五朵花都要自己找，每朵藏一色新衣，找齐再得花簪。|Open Blooms on the map. Five hidden flowers unlock five outfits and a pair of hairpins."],
   ["手记|Journal","M 看图，J 翻手记，P 留影。照片和印记保存在本机。|M for map, J for journal, P for photo. Progress stays on this device."],

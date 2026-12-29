@@ -23,7 +23,7 @@ const {outputFiles}=await build({
       'export * from "./'+name+'.jsx"').join("\n")},
   write:false,bundle:true,format:"esm",platform:"node",jsx:"automatic",loader:{".css":"empty"},
   plugins:[{name:"shared-react",setup(b){
-    b.onResolve({filter:/^(react(\/jsx-runtime)?|lucide-react)$/},({path})=>
+    b.onResolve({filter:/^(react(\/jsx-runtime)?|react-dom|lucide-react)$/},({path})=>
       ({path:import.meta.resolve(path),external:true}));
   }}],
 });

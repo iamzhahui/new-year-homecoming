@@ -1,3 +1,4 @@
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
 import { useEffect, useRef } from "react";
 import { Icon, Seal, Print } from "./Art.jsx";
 import { times } from "./light.mjs";
@@ -41,9 +42,9 @@ export function Clock({tr,mode,set,time}) {
 export function Help({tr}) {
   return <details className="hb-help">
     <summary>{tr("游园小抄|Controls")}</summary>
-    <p>{tr("点雪地行走，拖动画面转身。靠近后，点向导或按 F。遇到发光的贴画，长按它或按住 F。也能用摇杆、WASD 和 Shift 快走。|Tap snow to walk, drag to look. Tap guides or press F. Hold a charm or F to wake it. Use the stick, WASD, Shift to run.")}</p>
+    <p>{tr("点雪地行走，拖动画面转身。靠近后，点向导或按 E。遇到发光的贴画，长按它或按住 F。也能用摇杆、WASD 和 Shift 快走。|Tap snow to walk, drag to look. Tap guides or press E. Hold a charm or F to wake it. Use the stick, WASD, Shift to run.")}</p>
     <p>{tr("点手里的年灯或按 L 指路。集齐月光后再点，就能放出灯上的图案。|Tap your lantern or press L to find your way. After moonrise, launch a firework.")}</p>
-    <p>{tr("M 地图　J 手账　F 互动　P 拍照　Esc 返回|M map · J journal · F interact · P photo · Esc back")}</p>
+    <p>{tr("M 地图　J 手账　E 互动　P 拍照　Esc 返回|M map · J journal · E interact · P photo · Esc back")}</p>
     <p>{tr("数字键选剪纸和祝签，↑ 提灯。← → 转冰芯或冰鱼，F 点亮冰芯或连星，空格拍福。|Number keys choose prints and wishes. ↑ lifts your lantern. ← → turn a crystal or carp. F lights crystals or connects stars. Space photographs 福.")}</p>
     <p>{tr("双人同屏可同时触摸，或分别用 A、L。冰铃用 1–7 拨响，↑ 送出。冰鼓按 F 听，1–3 敲。采冰和冰尜可用空格。|For two players use two fingers or A and L. Play chimes with 1–7 and ↑. F hears the drums, 1–3 strikes. Press Space to pull or spin.")}</p>
     <p>{tr("进度和照片保存在本机浏览器。|Progress and photos stay in this browser.")}</p>
@@ -51,31 +52,8 @@ export function Help({tr}) {
 }
 
 function Stick({game,tr}) {
-  const thumb=useRef(null), id=useRef(null);
-  function release() {
-    game.steer(0,0);
-    id.current=null;
-    if (thumb.current) thumb.current.style.transform="";
-  }
-  function move(e) {
-    if(id.current!==e.pointerId)return;
-    const q=e.currentTarget.getBoundingClientRect();
-    const x=e.clientX-q.x-q.width/2,y=e.clientY-q.y-q.height/2;
-    const d=q.width*.31,div=Math.max(d,Math.hypot(x,y));
-    game.steer(x/div,-y/div);
-    thumb.current.style.transform="translate("+x*d/div+"px,"+y*d/div+"px)";
-  }
-  function start(e) {
-    if(id.current!==null)return;
-    id.current=e.pointerId;
-    e.currentTarget.setPointerCapture(id.current);
-    game.audio.resume();
-    move(e);
-  }
-  return <div className="hb-stick" role="group" aria-label={tr("方向摇杆|Movement stick")}
-    onPointerDown={start} onPointerMove={move} onLostPointerCapture={release}>
-    <i/><i/><i/><i/><span ref={thumb}><Icon name="walk" size={22}/></span>
-  </div>;
+  return <TravelStick className="hb-stick" tr={tr}
+    onStart={() => game.audio.resume()} onMove={(right, forward) => game.steer(right, forward)} />;
 }
 
 function Tracking({data,plan,tr,open}) {

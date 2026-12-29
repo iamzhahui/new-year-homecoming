@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Pause, Play, X } from "lucide-react";
 import { answer, count, hasRibbons, interval, moves, newShow, qualified, sets } from "./encore.mjs";
@@ -73,7 +74,7 @@ export function Join({ t, shot, sound, run, recordDance, award, home }) {
       else timer=requestAnimationFrame(tick);
     }
     function key(e) {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.defaultPrevented || editableOrModified(e)) return;
       const move={ArrowLeft:0,KeyA:0,ArrowDown:1,KeyS:1,ArrowRight:2,KeyD:2}[e.code];
       if (move!==undefined) { e.preventDefault();hit(move); }
     }

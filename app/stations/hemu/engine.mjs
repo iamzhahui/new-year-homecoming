@@ -1,9 +1,11 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, travelAction, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
 import { dispose, loadKit } from "./art.mjs";
 import { blizzard, mountains, skyRig } from "./weather.mjs";
 import { village, footprints } from "./scenery.mjs";
 import { walker, neighbours, stableHorses, horseColours, threads } from "./figures.mjs";
-import { boxes, buildings, clamp, ground, insideBox, mix, nearest, onBridge } from "./valley.mjs";
+import { boxes, buildings, clamp, ground, insideBox, mix, nearest, onBridge, places } from "./valley.mjs";
 import { advance, cancelGuide, guide, jump, mount, newJourney, turn, walkTo } from "./journey.mjs";
 import { riverside } from "./riverside.mjs";
 import { makeSnowman, snowFight } from "./field.mjs";
@@ -31,7 +33,7 @@ const locals = [
   [6, -21.5, 1],
   [-11, 22, 0.98],
 ];
-const sceneKeys = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const sceneKeys = new Set(WALK_KEYS);
 
 export async function start(canvas, signal, notify, event, initial, progress = () => {}) {
   const kit = await loadKit(signal, progress);
@@ -64,6 +66,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
   scene.add(hearth.room);
   const land = village(valley, kit, initial.low),
     tracks = footprints(valley, initial.low);
+  const trailLights = lanternModels(valley, "hemu", { places, ground }, initial.low);
   progress(91);
   const folk = neighbours(valley, kit, locals),
     ponies = stableHorses(valley, kit);
@@ -136,7 +139,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
   });
   on(canvas.parentNode, "pointerdown", wake, { capture: true });
   on(window, "keydown", (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || e.target.closest?.("input,textarea,select")) return;
+    if (e.defaultPrevented || editableOrModified(e)) return;
     wake();
     if (course) {
       if (e.target.closest?.("button") && e.code === "Space") return;
@@ -166,16 +169,18 @@ export async function start(canvas, signal, notify, event, initial, progress = (
       return;
     }
     if (state.paused) return;
-    if (flock.current != null) {
-      if (e.code === "KeyE" && !e.repeat) {
-        if (flock.ready) event("lamb", flock.current);
+    if (travelAction(e, {
+      interact: () => {
+        if (flock.current == null) event("interact", nearest(j.pos)?.id);
+        else if (flock.ready) event("lamb", flock.current);
         else if (!j.guided) flock.go(j);
-      }
-    } else {
-      if (e.code === "KeyF" && !e.repeat && dogs.near(j) != null) event("dog", dogs.near(j));
-      if (e.code === "KeyE" && !e.repeat) event("interact", nearest(j.pos)?.id);
-    }
-    if (e.code === "KeyM" && !e.repeat) event("map");
+      },
+      companion: flock.current == null ? () => {
+        const dog = dogs.near(j);
+        if (dog != null) event("dog", dog);
+      } : null,
+      map: () => event("map"),
+    })) return;
     if (!sceneKeys.has(e.code)) return;
     e.preventDefault();
     keys.add(e.code);
@@ -233,9 +238,8 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     }
     drag = null;
   });
-  on(canvas, "lostpointercapture", () => {
-    drag = null;
-  });
+  for (const event of ["pointercancel", "lostpointercapture"])
+    on(canvas, event, e => { if (drag?.id === e.pointerId) drag = null; });
   on(
     canvas,
     "wheel",
@@ -384,9 +388,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     }
     const held = (k) => Number(keys.has(k));
     if (!state.paused) {
-      const strafe = held("KeyD") - held("KeyA") + stick.x;
-      const forward = (held("KeyW") || held("ArrowUp")) - (held("KeyS") || held("ArrowDown")) + stick.y;
-      const orbit = held("ArrowRight") - held("ArrowLeft");
+      const {right:strafe,forward,turn:orbit}=walkAxes(held,stick.x,stick.y);
       if (orbit) {
         j.yaw += orbit * dt * 2.28;
         orbitUntil = elapsed + 1.5;
@@ -445,6 +447,7 @@ export async function start(canvas, signal, notify, event, initial, progress = (
     }
     const solar = rig.update(sight.camera, state.light, dt);
     land.update(state.still ? 0 : elapsed, rig.light, sight.camera, state.low);
+    trailLights(sight.camera, state.still ? 0 : elapsed, solar.weights[0], !photo && !activity && !match && !post.active);
     boughs.frame(dt, state, pov);
     const afterglow = spectacle.frame(sight.camera, dt, solar.weights[0], state, canvas.height);
     if (afterglow) rig.reflect(afterglow);

@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import {useEffect,useLayoutEffect,useState} from "react";
 import {ArrowRight,Camera,Check,Lightbulb,ListChecks,RotateCcw,Undo2,Volume2,X} from "lucide-react";
 import {postcard,savePhoto,vantage} from "./postcards.mjs";
@@ -116,7 +117,7 @@ export function CloseUp({task,t,api,sound,finish,exit,quest,guide,board,quiet,te
   }
   useEffect(()=>{
     const keyboard=e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+      if(e.repeat||e.defaultPrevented||editableOrModified(e))return;
       if(e.key==="Escape")exit();
       if(/^[1-9]$/.test(e.key))press(Number(e.key)-1);
     };

@@ -1,3 +1,5 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { district, gongView, nearby, location, clamp, ease, mix, distance, wrap, radiansTo } from "./district.mjs";
@@ -8,7 +10,6 @@ import { illuminations, paperShower } from "./effects.mjs";
 import { counter, lanterns, gongStriker } from "./festive.mjs";
 
 const base = "/places/chaoyang/";
-const controls = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 function dispose(scene) {
   const used = new Set();
   scene.traverse(o => {
@@ -137,6 +138,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   const lights = lighting(scene, root, renderer, compact);
   counter(scene);
   const lamps = lanterns(scene);
+  const trailLights = lanternModels(scene, "chaoyang", { area }, compact);
   const strikeGong = gongStriker(scene);
   const actors = troupe(scene, area.route);
   const blooms = illuminations(scene);
@@ -198,7 +200,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   }
 
   on(window, "keydown", e => {
-    if (locked || e.altKey || e.ctrlKey || e.metaKey || !controls.includes(e.code)) return;
+    if (locked || e.defaultPrevented || editableOrModified(e) || !WALK_KEYS.includes(e.code)) return;
     e.preventDefault();
     cancel(); keys.add(e.code);
   });
@@ -245,9 +247,8 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
     if (locked) return 0;
     const before = pos;
     const held = name => Number(keys.has(name));
-    yaw += (held("ArrowRight") - held("ArrowLeft")) * dt * 1.91;
-    const f = (held("KeyW") || held("ArrowUp")) - (held("KeyS") || held("ArrowDown")) + stick.y;
-    const r = held("KeyD") - held("KeyA") + stick.x;
+    const {forward:f,right:r,turn}=walkAxes(held,stick.x,stick.y);
+    yaw += turn * dt * 1.91;
     if (f || r) {
       const d = dt * 4.83 / Math.max(1, Math.hypot(f, r));
       pos = nav.slide(pos, (f * Math.sin(yaw) + r * Math.cos(yaw)) * d,
@@ -313,6 +314,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
     const key = show?.shop ? [...hosts[show.shop].slice(0,2),Math.PI/2] : show?.trio ? [target.x,-59.7,0] : show?.id === "call" ? [target.x,-13.81,Math.PI] : photo;
     const sky = lights.update(cam, elapsed, show?.night ? 4 : mode, reduced, Date.now() + clockOffset, key);
     lamps(cam,show,reduced);
+    trailLights(cam, reduced ? 0 : elapsed, sky.weights[3], !show && !practice);
     strikeGong(show,reduced);
     if (!partner || !guest || reduced || distance(guest, partner) > 8) guest = partner;
     else {

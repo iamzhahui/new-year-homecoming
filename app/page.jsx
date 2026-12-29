@@ -19,6 +19,7 @@ import "./festival.css";
 import World from "./World";
 import Hangzhou from "./Hangzhou";
 import Roam from "./Roam";
+import {LanternAlbum} from "./station-ui/LanternTrail.jsx";
 import {StationArrival} from "./station-ui/StationUI.jsx";
 import {arrivals} from "./station-ui/arrivals.mjs";
 import "./hangzhou.css";
@@ -530,6 +531,7 @@ export default function Page() {
       )}
 
       {!hangzhouTour&&<nav>
+        {city<0&&<LanternAlbum en={en} disabled={dest>=0} go={id=>go(newYearStops.findIndex(s=>s.id===id))}/>}
         {city>=0&&<button onClick={() => P("book")}>
           <Stamp />
           <span aria-label={tr("旧版旅程印章|Original journey stamps")}>{book.toString(2).split("1").length - 1}/{stops.length}</span>
@@ -616,7 +618,7 @@ export default function Page() {
                 ))}
                 <p>
                   {tr(
-                    "杭州按北京时间与当地日出日落自动变光。减少闪动会关闭西湖烟花。|West Lake follows local sunrise and sunset. Reduce motion disables its fireworks.",
+                    "九站按北京时间切换昼夜。「减少闪动」会关闭西湖烟花。|All cities follow Beijing time. Reduce motion disables West Lake fireworks.",
                   )}
                 </p>
               </>

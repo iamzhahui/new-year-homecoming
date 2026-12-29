@@ -1,3 +1,5 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from 'three';
 import {
   BY_ID,
@@ -25,7 +27,6 @@ const builders = {
   town: async () => (await import('./west.mjs')).buildTown,
   cape: async () => (await import('./west.mjs')).buildCape,
 };
-const walks = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const pressKeys = ['Space', 'Enter', 'KeyE'];
 const tmp = new T.Vector3();
 function axes(yaw, forward, side) {
@@ -150,6 +151,8 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
         next.hosts = hosts(art);
         next.actor = traveler(root, art);
         art.finish();
+        // The coast and island share one bay scene. Other districts reuse local coordinates.
+        next.trailLights = lanternModels(root, 'sanya', { STOPS, REGIONS, name, floorAt }, prefs.low);
         if (world) {
           world.sky.dispose();
           release(world.root, keep);
@@ -203,13 +206,11 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
   }
   function manual(dt) {
     const pos = actor.body.position;
-    const lr = down('ArrowRight') - down('ArrowLeft');
+    const {forward,right:side,turn:lr}=walkAxes(down,hold.x,hold.y);
     yaw += lr * dt * 2.04;
-    const side = down('KeyD') - down('KeyA') + hold.x;
-    const forward = down('KeyW') - down('KeyS') + down('ArrowUp') - down('ArrowDown') - hold.y;
     if (Math.abs(side) + Math.abs(forward) > 0.06) stopRoute();
     let { x, z } = axes(yaw, forward, side);
-    let stepSize = dt * (keys.has('ShiftLeft') || route ? 5.4 : 3.87);
+    let stepSize = dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') || route ? 5.4 : 3.87);
     if (route) {
       const p = route.path[0],
         d = distance(p, pos);
@@ -515,7 +516,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     if (game) {
       const input = {
         x: clamp(down('KeyD') + down('ArrowRight') - down('KeyA') - down('ArrowLeft') + hold.x, -1, 1),
-        y: clamp(down('KeyW') + down('ArrowUp') - down('KeyS') - down('ArrowDown') - hold.y, -1, 1),
+        y: clamp(down('KeyW') + down('ArrowUp') - down('KeyS') - down('ArrowDown') + hold.y, -1, 1),
         press: actionDown,
       };
       if (!paused) wake = game.frame(dt, time, input);
@@ -542,6 +543,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
         sun.night > 0.45 && !['reef', 'shark'].includes(game?.start.id) && !game?.chimeShow,
         audio
       );
+    world.trailLights(cam, prefs.still ? 0 : time, sun.night, !game && !trip);
     world.set.update(time, focus, trip ? 'ferry' : game?.start.id);
     world.hosts(time, focus, game?.start.id);
     if (sun.clock !== lightTime) {
@@ -595,8 +597,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     audio.visibility(document.hidden);
   });
   on(window, 'keydown', (e) => {
-    if (paused || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target?.matches('input,textarea,select')) return;
+    if (paused || e.defaultPrevented || editableOrModified(e)) return;
     const focusedButton = e.target?.matches('button');
     const racing = game?.start.id === 'race' && e.target?.matches('.sy-play .sy-primary');
     if (focusedButton && (e.code === 'Enter' || (e.code === 'Space' && !racing))) return;
@@ -611,7 +612,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
         actionDown = true;
         act();
       }
-    } else if (walks.includes(e.code) || e.code === 'ShiftLeft') {
+    } else if (WALK_KEYS.includes(e.code) || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       e.preventDefault();
       keys.add(e.code);
       audio.unlock();
@@ -622,7 +623,7 @@ export async function start(canvas, signal, api, report, prefs, onAction) {
     if (pressKeys.includes(e.code)) actionDown = false;
   });
   on(canvas, 'pointerdown', (e) => {
-    if (paused || drag) return;
+    if (paused || drag || e.button !== 0) return;
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(e.pointerId);
     audio.unlock();

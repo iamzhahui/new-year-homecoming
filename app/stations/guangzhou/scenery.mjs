@@ -1,3 +1,4 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { furnish,turntable } from "./decor.mjs";
@@ -14,6 +15,7 @@ export function disposeTree(group) {
   const resources = new Set();
   group.traverse(o => {
     if (o.geometry) resources.add(o.geometry);
+    if (o.isInstancedMesh) resources.add(o);
     if (o.shadow) resources.add(o.shadow);
     if (o.material) for (const mat of [o.material].flat()) {
       resources.add(mat);
@@ -214,6 +216,7 @@ export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loa
     noise=finish.noise;
     const people=populate(scene,zone,low,nav);
     const decor=furnish(scene,zone,disposeTree);
+    const trailLights=lanternModels(scene,"guangzhou",{zone,eyeHeight},low);
     preview=turntable(renderer,disposeTree);
     const lighting=illuminate(scene,zone,renderer,finish.lamps,low,clock);
     let width=0,height=0,ratio=0;
@@ -244,7 +247,9 @@ export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loa
         camera.position.set(x,eye,-y);
         camera.rotation.set(pitch,-yaw,0,"YXZ");
       }
-      decor.tick(lighting(camera,phase,now),now,still);
+      const glow=lighting(camera,phase,now);
+      decor.tick(glow,now,still);
+      trailLights(camera,still?0:now*.001,glow,!view&&!fixed);
       people.tick(camera,view,now,still);
       renderer.render(scene,camera);
     }

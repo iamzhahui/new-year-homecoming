@@ -1,3 +1,4 @@
+import { WALK_KEYS, editableOrModified, travelAction } from "../../station-ui/travel-controls.mjs";
 import { moonPoint, onLamp, bellHit, closest, cups, drums, gripsRope, shelfDrop } from "./touch.mjs";
 import { ready } from "./quest.mjs";
 import { matched } from "./play.mjs";
@@ -179,27 +180,27 @@ export function bind(canvas,game,display,signal,callbacks) {
   });
   on(window,"keyup",e=>{
     game.keys.delete(e.code);
-    if(e.code==="KeyF")game.unlight();
+    if(e.code==="KeyF"||e.code==="KeyE")game.unlight();
     if (["KeyA","KeyL"].includes(e.code)) act("release",Number(e.code==="KeyL"));
   });
   on(window,"keydown",e=>{
-    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
-    if (e.code==="Escape") {e.preventDefault();callbacks.back();return;}
+    if (e.defaultPrevented || editableOrModified(e)) return;
+    if (travelAction(e,{back:callbacks.back})) return;
     if (game.paused || e.target?.matches("input,select,textarea")) return;
     if (["Space","Enter"].includes(e.code) && e.target?.matches("button"))return;
     if (e.repeat) return;
     game.audio.resume();
     const s=game.round, n=Number(e.key)-1;
     if (!s) {
-      if (e.code==="KeyJ")return callbacks.book();
-      if (e.code==="KeyL")return game.raiseLamp(e.shiftKey);
-      if (e.code==="KeyM") return callbacks.map();
-      if (e.code==="KeyP") return callbacks.shot();
-      if (e.code==="KeyF") {
+      const interact=()=>{
         if(game.spirit)return game.focus(game.spirit.id);
         if(game.near==="tree" && ready(game.book) && !game.book.reunited)return game.begin("moon");
         if(game.near)return game.begin(game.near);
-      }
+      };
+      if(travelAction(e,{interact,companion:interact,map:callbacks.map,journal:callbacks.book,photo:callbacks.shot}))return;
+      if(e.code==="KeyL")return game.raiseLamp(e.shiftKey);
+      if(WALK_KEYS.includes(e.code))e.preventDefault();
+      else if(e.code!=="ShiftLeft"&&e.code!=="ShiftRight")return;
       game.keys.add(e.code);
       return;
     }

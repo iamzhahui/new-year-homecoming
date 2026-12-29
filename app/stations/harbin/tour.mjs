@@ -1,3 +1,4 @@
+import { walkAxes } from "../../station-ui/travel-controls.mjs";
 import { bearing, clamp, distance, lerp, nearSpot, trails, turn } from "./paths.mjs";
 import { act, newRound, result, step } from "./play.mjs";
 import { roundCamera } from "./cameras.mjs";
@@ -127,9 +128,7 @@ export function tour(plan, options, inform) {
   }
   function walk(dt) {
     const down=k=>Number(keys.has(k));
-    let f=(down("KeyW")||down("ArrowUp"))-(down("KeyS")||down("ArrowDown"))+stick[1];
-    let side=down("KeyD")-down("KeyA")+stick[0];
-    const steer=down("ArrowRight")-down("ArrowLeft");
+    let {forward:f,right:side,turn:steer}=walkAxes(down,stick[0],stick[1]);
     const mag=Math.max(1,Math.hypot(f,side));
     if (f || side || steer) stop();
     f/=mag;side/=mag;
@@ -155,7 +154,7 @@ export function tour(plan, options, inform) {
       pitch=lerp(pitch,turnTo[1],s);
       if (Math.abs(turn(yaw,turnTo[0]))+Math.abs(turnTo[1]-pitch)<.004) turnTo=null;
     } else if (f || side) {
-      const speed = dt * (keys.has("ShiftLeft") ? 8 : 4.65);
+      const speed = dt * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 8 : 4.65);
       const old=[...pos];
       roads.move(pos, (f*Math.sin(yaw)+side*Math.cos(yaw))*speed,
         (f*Math.cos(yaw)-side*Math.sin(yaw))*speed);

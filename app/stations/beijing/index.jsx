@@ -1,4 +1,5 @@
 "use client";
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, Download } from "lucide-react";
 import Viewport from "./viewport.jsx";
@@ -228,8 +229,8 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
         prev.target===h.target && prev.travelling===h.travelling && prev.near===h.near &&
         prev.partner===h.partner && prev.canShare===h.canShare && prev.birds===h.birds && prev.watch===h.watch && !h.riding && !prev.riding?prev:h);
     },
-    shortcut:code=>({KeyB:actions.book,KeyM:actions.map,KeyC:actions.camera})[code]?.(),
-    escape:()=>{if(page)hide();else if(hud.travelling)cancel();else actions.settings();},
+    shortcut:code=>({KeyJ:actions.book,KeyB:actions.book,KeyM:actions.map,KeyP:actions.camera,KeyC:actions.camera,KeyV:()=>change("first",!settings.first)})[code]?.(),
+    escape:()=>{if(page)hide();else if(hud.travelling||mission)cancel();else exit?.();},
     interact,act,settled,speaking:audio.speaking,arrive:arrived,shutter:saveShot,collect,cue,visibility:audio.pause,
     foot:()=>cue("foot",0,0,.32),
     blocked:()=>notify("这儿走不通，换条巷子试试。|That path is blocked. Try another alley."),
@@ -252,7 +253,9 @@ export default function Beijing({en,mute,low,still,onMute,onClose,close,onGift,c
       subtitle="鼓楼回声、银锭观山，循着胡同灯火去团圆。|Follow the Drum Tower's echoes and hutong lanterns home."
       error={error?"立体街景没能载入，将以省电画质重试。|The 3D scene could not load. Retry in low power.":undefined}
       onRetry={()=>{lost(false);ready(false);setSettings({...settings,low:true});retry(n=>n+1);}}
-      onBack={exit}/>:!page?<><Top {...{t,hud,settings,change,actions,exit,book,clockOffset}} task={questCard}/>
+      onBack={exit}/>:!page?<><Top {...{t,hud,settings,change,actions,exit,book,clockOffset}} task={questCard}
+        lanterns={!mission&&lanternTrail("beijing",sites,hud.near?.id,id=>visit(id,false),{
+          jump:id=>visit(id,true),moving:hud.travelling,stop:cancel})}/>
       <Walking {...{t,hud,api,settings,change,interact,mission:mission?.task,book,cancel,openMap:showMap}}/></>:
       job?<PlayBar {...gameProps} job={job} act={act}/>:
       kind==="ice"?<RideBar {...{t,hud,api,leave}}/>:

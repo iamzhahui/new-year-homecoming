@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Drum, Footprints, Repeat2, RotateCcw, Check, CirclePlay } from "lucide-react";
 import { CUES, DRUM, STEP, PHRASES, createTake, strike, humanCount, nextBeat, recording, timing } from "./score.mjs";
@@ -136,7 +137,7 @@ export default function Rhythm({ t, sound, earn, openBook, practice, openRoom, b
       raf = requestAnimationFrame(frame);
     }
     function onKey(e) {
-      if (!["KeyF","KeyJ"].includes(e.code) || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (!["KeyF","KeyJ"].includes(e.code) || e.repeat || e.defaultPrevented || editableOrModified(e)) return;
       e.preventDefault(); tap((e.code === "KeyF") !== reversed ? DRUM : STEP);
     }
     function visibility() {

@@ -1,3 +1,5 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
 import {ensureLive,loadSculpture,release} from "./assets.mjs";
 import {season} from "./environment.mjs";
@@ -9,7 +11,7 @@ import {lightWalk,paradeStep,refreshTrail,paradeStart} from "./brocade.mjs";
 import {scenery} from "./scenery.mjs";
 import {clamp,smooth} from "./daylight.mjs";
 import {blank} from "./art.mjs";
-import {routePoints} from "./experience.mjs";
+import {byId,routePoints} from "./experience.mjs";
 import {degree,bearing,distance,toward,guidedWalk,visible,floorGoal,slide,nearSpot,lookouts,
   bankHeight,standingHeight,touchGround,onStairs,
   canSnap,towerView,liftDuration,along,lengthOf,followView} from "./navigation.mjs";
@@ -251,6 +253,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
     world.cast.update(book);
     timeLight();world.cast.frame(elapsed,.016,action,camera,false,avatar);
     world.env.frame(elapsed,false);
+    world.trailLights(camera,still?0:elapsed,1-world.env.uniforms.day.value);
     renderer.render(world.scene,camera);
     callbacks.area(area,zones);
     reportAfter=0;lastReport="";last=0;
@@ -274,6 +277,8 @@ export async function walk(canvas,callbacks,signal,options,assets){
       next.env=env;
       env.dress(model);
       next.cast=scenery(scene,zone,model,library,env,low,still);
+      // Portals and temporary print clues have their own markers.
+      next.trailLights=lanternModels(scene,"chengdu",{zone,byId,standingHeight},low);
       ensureLive(signal);
       next.architecture=zone;
       world=next;area={...zone,blocks:[...zone.blocks,...next.cast.people]};
@@ -331,11 +336,10 @@ export async function walk(canvas,callbacks,signal,options,assets){
     trip.following=true;
   }
   function move(dt){
-    let dx=held[0]+Number(keys.has("KeyD"))-Number(keys.has("KeyA"));
-    let dy=held[1]+Number(keys.has("KeyW"))-Number(keys.has("KeyS"));
+    let {right:dx,forward:dy,turn:lookH}=walkAxes(k=>keys.has(k),held[0],held[1]);
     const mag=Math.hypot(dx,dy);
-    const lookH=Number(keys.has("ArrowRight"))-Number(keys.has("ArrowLeft"));
-    const lookV=Number(keys.has("ArrowUp"))-Number(keys.has("ArrowDown"));
+    // In close-up activities keep the original tilt controls; free roam uses Up/Down to walk.
+    const lookV=roaming()?0:Number(keys.has("ArrowUp"))-Number(keys.has("ArrowDown"));
     if(lookH||lookV)turn(lookH*dt*(custom?54:99),lookV*dt*66);
     if(!roaming())return 0;
     const stairs=area.id==="garden"&&onStairs(...pos);
@@ -556,6 +560,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
     setView(camera,pose);
     const cheer=area.id==="main"&&(showUntil>elapsed||action.celebrate);
     world.env.frame(elapsed,!!cheer,action);
+    world.trailLights(camera,still?0:elapsed,1-world.env.uniforms.day.value,!action.id);
     world.cast.frame(elapsed,dt,action,camera,!!cheer,avatar);
     const trail=racing()?action.parade.trail:auto;
     route.draw(trail.length?[pos,...trail]:[],still?0:elapsed,area);

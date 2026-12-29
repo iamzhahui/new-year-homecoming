@@ -1,4 +1,7 @@
 'use client';
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { editableOrModified, travelAction } from "../../station-ui/travel-controls.mjs";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -22,8 +25,6 @@ import {
   X,
   Waves,
   FastForward,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import { BY_ID, REGIONS, TIMES, transfers } from './atlas.mjs';
 import { JOURNAL_KEY, PREF_KEY, loadLocal, persist, readJournal, readSettings, record } from './journal.mjs';
@@ -40,46 +41,8 @@ const neutral = { ready: false, region: 'coast', near: '', where: null };
 const decode = (en, s) => s?.split('|')[Number(en)] || s?.split('|')[0] || '';
 
 function Stick({ api, tr }) {
-  const dot = useRef(),
-    pointer = useRef(null);
-  function move(e) {
-    if (pointer.current !== e.pointerId) return;
-    const box = e.currentTarget.getBoundingClientRect(),
-      r = box.width * 0.34;
-    const x = (e.clientX - box.left - box.width * 0.5) / r,
-      y = (e.clientY - box.top - box.height * 0.5) / r;
-    const k = Math.max(1, Math.hypot(x, y));
-    dot.current.style.transform = 'translate(' + (r * x) / k + 'px,' + (r * y) / k + 'px)';
-    api.current.stick(x / k, y / k);
-  }
-  function reset() {
-    pointer.current = null;
-    dot.current.style.transform = '';
-    api.current.stick?.(0, 0);
-  }
-  return (
-    <div
-      role="group"
-      aria-label={tr('摇杆移动|Move stick')}
-      className="sy-stick"
-      onPointerDown={(e) => {
-        if (pointer.current !== null) return;
-        pointer.current = e.pointerId;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        api.current.audio?.unlock();
-        move(e);
-      }}
-      onPointerMove={move}
-      onPointerUp={reset}
-      onLostPointerCapture={reset}
-    >
-      <ChevronUp />
-      <ChevronRight />
-      <ChevronDown />
-      <ChevronRight />
-      <b ref={dot} />
-    </div>
-  );
+  return <TravelStick className="sy-stick" tr={tr}
+    onStart={() => api.current.audio?.unlock()} onMove={(right, forward) => api.current.stick?.(right, forward)} />;
 }
 function Sheet({ wide, heading, tr, close, children }) {
   const node = useRef(null);
@@ -198,7 +161,7 @@ function Preferences({ tr, prefs, settings, close }) {
       ))}
       <p>
         {tr(
-          'WASD 或摇杆移动，拖动环顾。按 E 互动，M 看地图，Esc 返回。|Move with WASD or the stick. Drag to look. E to interact, M for map, Esc to return.'
+          'W/↑ 前进、S/↓ 后退、A/D 平移，左右键转身，拖动环顾。E 互动，M 地图，J 手账，P 拍照，V 切换视角，Esc 返回。|W/↑ forward, S/↓ back, A/D strafe, left/right turn, drag to look. E interact, M map, J journal, P photo, V view, Esc back.'
         )}
       </p>
       <small>
@@ -374,19 +337,21 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
 
   useEffect(() => {
     function shortcut(e) {
-      if (!ready || panel || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === 'KeyM' && visiting) show('map');
-      if (e.code === 'Escape') {
+      if (!ready || e.repeat || editableOrModified(e)) return;
+      if (panel) {travelAction(e, {back: hide});return;}
+      if (visiting && travelAction(e,{map:()=>show('map'),journal:()=>show('book'),photo:snap,view:()=>settings({first:!prefs.first})}))return;
+      travelAction(e, {back: () => {
         if (seated) api.current.rest();
         else if (game) api.current.exitGame();
         else if (route) api.current.stopRoute();
         else if (sailing) api.current.land();
-        else show('settings');
-      }
+        else if (result) showResult(null);
+        else close?.();
+      }});
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [game, panel, ready, route, sailing, seated, visiting]);
+  }, [game, panel, ready, route, sailing, seated, visiting,prefs,book,result,close,journey,nextStop]);
 
   const targetTrip=journey && nextStop ? journey : null;
   const suggested=JOURNEYS.dawn.stops.find(id=>!book.done[id]);
@@ -400,6 +365,7 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
     visiting&&{id:"map",run:()=>show("map")},
     visiting&&{id:"book",run:()=>show("book"),badge:book.stamp},
     visiting&&{id:"photo",run:snap},
+    visiting&&{id:"view",active:prefs.first,run:()=>settings({first:!prefs.first})},
     {id:prefs.mute?"mute":"sound",run:()=>settings({mute:!prefs.mute})},
     visiting?{id:"settings",run:()=>show("settings")}:{id:"pause",icon:Pause,label:"暂停|Pause",run:()=>show("pause")}
   ];
@@ -434,6 +400,9 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
           <StationHeader city="三亚|Sanya" place={location} tr={tr} en={english}
             onLanguage={value=>onLanguage?onLanguage(value):settings({en:value})} onBack={visiting?close:undefined}
             onTime={()=>show("settings")} replay={phase!=="live"} replayTime={phase!=="live"?state.time:undefined}
+            lanterns={visiting&&!panel&&lanternTrail("sanya",BY_ID,state.near,id=>go(id,true),{
+              jump:id=>go(id),area:state.region,regions:REGIONS,canWalk:p=>p.area===state.region,
+              moving:!!route,stop:()=>api.current.stopRoute()})}
             clockOffset={clockOffset} task={currentTask} actions={actions}/>
           {notice && (
             <div role="status" className="sy-toast">

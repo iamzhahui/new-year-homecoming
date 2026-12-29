@@ -1,10 +1,11 @@
+import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import { aimPitch } from "./sights.mjs";
 import { drawScroll } from "./paper.mjs";
 import { createNavigator, distance, bearing, headingStep, lengthOf, turn, TRAIL } from "./navigation.mjs";
 
 const root = "/places/guangzhou/";
 const dir = degrees => degrees*Math.PI/180;
-const travelKeys = ["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowRight","ArrowLeft","ShiftLeft","ShiftRight"];
+const travelKeys = [...WALK_KEYS,"ShiftLeft","ShiftRight"];
 const clamp = (v,l,h) => Math.max(l,Math.min(h,v));
 
 // A transient gateway error at the door should leave the illustration
@@ -166,13 +167,12 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
     },
   });
   on(window,"keydown",e=>{
-    if (state.blocked || e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.("input,select,textarea,[contenteditable]"))return;
+    if (state.blocked || e.defaultPrevented || editableOrModified(e))return;
     if (travelKeys.includes(e.code)) {
       e.preventDefault();
       keys.add(e.code);
       if(!e.code.startsWith("Shift"))stop();
-    } else if(e.code==="KeyE"&&!e.repeat)interact();
-    else if(e.code==="Escape") {stop();refresh();}
+    }
   });
   on(window,"keyup",e=>keys.delete(e.code));
   on(window,"blur",reset);
@@ -222,9 +222,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
   function advance(dt) {
     const before=state.pos;
     const held=k=>Number(keys.has(k));
-    const forward=Math.max(held("KeyW"),held("ArrowUp"))-Math.max(held("KeyS"),held("ArrowDown"))-stick[1];
-    const right=held("KeyD")-held("KeyA")+stick[0];
-    const rotate=held("ArrowRight")-held("ArrowLeft");
+    const {forward,right,turn:rotate}=walkAxes(held,stick[0],stick[1]);
     if (goal) {
       let left=dt*(state.still?9:6.7);
       while(path.length && left>0){

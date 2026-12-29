@@ -1,5 +1,8 @@
 "use client";
 
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { editableOrModified, travelAction } from "../../station-ui/travel-controls.mjs";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Camera, ChevronRight, Map, Settings2, UsersRound, Volume2, VolumeX, X } from "lucide-react";
 import { award, hasRibbons } from "./encore.mjs";
@@ -28,41 +31,8 @@ import "./chaoyang.css";
 import "./story.css";
 
 function Stick({ api, t }) {
-  const current = useRef(null);
-  const knob = useRef(null);
-  function move(e) {
-    if (e.pointerId !== current.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    const radius = Math.hypot(x, y);
-    if (radius < rect.width * .055) {
-      knob.current.style.transform = "";
-      api.current?.stick(0, 0);
-      return;
-    }
-    const l = Math.max(rect.width * .32, radius);
-    knob.current.style.transform = "translate(" + x / l * 28 + "px," + y / l * 28 + "px)";
-    api.current?.stick(x / l, -y / l);
-  }
-  function release(e) {
-    if (current.current !== e.pointerId) return;
-    current.current = null;
-    knob.current.style.transform = "";
-    api.current?.stick(0, 0);
-  }
-  return <div className="cy-stick" role="group" aria-label={t("行走摇杆|Movement stick")}
-    onPointerDown={e => {
-      if (current.current !== null) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      api.current?.cancel();
-      current.current = e.pointerId;
-      move(e);
-    }}
-    onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-    {[0, 90, 180, 270].map(deg => <ChevronRight key={deg} style={{transform: "rotate("+deg+"deg) translateX(37px)"}} />)}
-    <i ref={knob}/>
-  </div>;
+  return <TravelStick className="cy-stick" tr={t}
+    onStart={() => api.current?.cancel()} onMove={(right, forward) => api.current?.stick(right, forward)} />;
 }
 
 function Seal() {
@@ -275,21 +245,28 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
   useEffect(() => {
     if (!engine) return;
     function key(e) {
-      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === "Escape") { if (panel==="arrival") return; if (panel) dismiss(); else engine.cancel(); return; }
-      if (panel || ["SELECT","INPUT","TEXTAREA"].includes(e.target.tagName)) return;
-      if (e.code === "KeyM") setPanel("map");
+      if (e.defaultPrevented || e.repeat || editableOrModified(e)) return;
+      if (panel) {
+        travelAction(e, { back: panel === "arrival" ? close : dismiss });
+        return;
+      }
+      if (!hud) return;
+      if (travelAction(e, {
+        back: hud.guiding ? () => engine.cancel() : back,
+        map: () => setPanel("map"), journal: openBook, photo: () => setPanel("camera"),
+        interact: () => {
+          if (hud.guiding) engine.cancel();
+          else if (offerHere) setPanel(near.id);
+          else if (task) follow(true);
+        },
+      })) return;
       if (e.code === "KeyQ") setPanel(run ? "basket" : "arrival");
       if (e.code === "KeyB") openBook();
       if (e.code === "KeyC") setPanel("camera");
-      if (e.code === "KeyE" && !hud.guiding) {
-        if (offerHere) setPanel(near.id);
-        else if (task) follow(true);
-      }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [engine, hud?.guiding, panel, near, offerHere, task, follow, openBook, dismiss, run]);
+  }, [engine, hud?.guiding, !!hud, panel, near, offerHere, task, follow, openBook, dismiss, run, close]);
 
   const request = companion && duet.snapshot.wanted;
   function meetUp() {
@@ -312,6 +289,9 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
       {...{ begin, roam, close, silent, toggle }}/> : !panel ? <>
       <StationHeader city="汕头潮阳|Chaoyang" place={hud.place} tr={t} en={en} onLanguage={switchLanguage}
         onBack={back} onTime={()=>setPanel("settings")} clockOffset={clockOffset} replay={mode!==0} replayTime={mode?hud.clock:null}
+        lanterns={lanternTrail("chaoyang",area.stops,hud.near,id=>{
+          if(!engine.guide(id)) setPanel("map");
+        },{jump:id=>engine.focus(id),moving:!!hud.guiding,stop:()=>engine.cancel()})}
         task={{kind:"main",title:job?.title||(delivered(run)?"团圆鼓 · 年篮已送达|Reunion · Basket delivered":"一篮好彩头|A basket of luck"),
           progress:(run?.step||0)+"/"+errands.length,onClick:openPocket}}
         actions={[

@@ -1,3 +1,5 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, travelAction, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
 import { buildDisplays } from "./workshops.mjs";
 import { street,loadTown } from "./scenery.mjs";
@@ -39,6 +41,7 @@ export async function roam(canvas,signal,options,events) {
   engine.shadowMap.type=T.PCFShadowMap;
   const climate=createWeather(scene,low);
   const view=street(scene,kit,low);
+  const trailLights=lanternModels(scene,"beijing",{sites,height,roomAt},low);
   const cast=people(scene);
   const iceShow=rink(scene,cast,kit);
   const display=buildDisplays(scene,cast);
@@ -211,29 +214,37 @@ export async function roam(canvas,signal,options,events) {
     tilt=track.site==="bridge"?.028:track.site==="tea"?.025:-.15;
     lastReport=-1;
   }
-  const codes=["KeyW","KeyS","KeyA","KeyD","KeyQ","KeyE","ArrowLeft","ArrowRight","ArrowUp",
-    "ArrowDown","ShiftLeft","ShiftRight","Space","KeyG","KeyH","KeyJ","KeyF","KeyR","KeyM","KeyB","KeyC","Digit1","Digit2","Digit3","Digit4","Digit5","Digit6"];
+  const movement=[...WALK_KEYS,"ShiftLeft","ShiftRight"];
+  function interact() {
+    if(options.current.track)events.collect();
+    else if(focus==="lens")events.shutter();
+    else if(near)events.interact(near.id);
+  }
   on(window,"keydown",e=>{
-    if(e.code==="Escape"){events.escape();return;}
-    if(e.metaKey||e.altKey||e.ctrlKey||options.current.paused || !codes.includes(e.code))return;
-    if(!options.current.play&&e.code.startsWith("Digit"))return;
-    if(e.target.closest?.("input,select,textarea") || (e.code==="Space" && e.target.closest?.("button")))return;
-    e.preventDefault();
-    if(e.repeat)return;
+    if(e.defaultPrevented||editableOrModified(e))return;
+    if(travelAction(e,{back:events.escape})||options.current.paused)return;
+    if(e.code==="Space" && e.target?.closest?.("button"))return;
     if(options.current.play) {
-      if(e.code==="KeyF" || e.code==="Space")events.act({});
-      else if(e.code.startsWith("Digit"))events.act({choice:Number(e.code.slice(-1))-1});
+      if(!e.repeat && (e.code==="KeyF" || e.code==="Space")){e.preventDefault();events.act({});}
+      else if(!e.repeat && /^Digit[1-6]$/.test(e.code))events.act({choice:Number(e.code.slice(-1))-1});
       return;
     }
-    if(e.code==="KeyJ")greet("give");
+    if(movement.includes(e.code) || (ride && ["KeyE","KeyQ","Space"].includes(e.code))){
+      e.preventDefault();
+      if(!e.repeat)key(e.code,true);
+      return;
+    }
+    if(e.repeat||ride)return;
+    if(travelAction(e,{interact,companion:interact}))return;
+    if(e.code==="Space"){e.preventDefault();interact();return;}
+    if(e.code==="KeyT")greet("give");
     else if(e.code==="KeyG"||e.code==="KeyH")greet(e.code==="KeyH"?"bow":"wave");
-    else if(e.code==="KeyF" || (e.code==="Space" && !ride)) {
-      if(options.current.track)events.collect();
-      else if(focus==="lens")events.shutter();
-      else if(near)events.interact(near.id);
-    } else if(e.code==="KeyR")recenter();
-    else if(["KeyM","KeyB","KeyC"].includes(e.code) && !ride && !focus && !options.current.track)events.shortcut(e.code);
-    else key(e.code,true);
+    else if(e.code==="KeyR")recenter();
+    else if(!focus&&!options.current.track){
+      const shortcut=()=>events.shortcut(e.code);
+      if(e.code==="KeyB"||e.code==="KeyC")shortcut();
+      else travelAction(e,{map:shortcut,journal:shortcut,photo:shortcut,view:shortcut});
+    }
   });
   on(window,"keyup",e=>key(e.code,false));
   on(window,"blur",resetHeld);
@@ -247,7 +258,7 @@ export async function roam(canvas,signal,options,events) {
     return props.pick(ray);
   }
   on(canvas,"pointerdown",e=>{
-    if(options.current.paused || drag || !e.isPrimary)return;
+    if(options.current.paused || drag || e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,job:options.current.play};
     if(drag.job?.id==="stage" && drag.job.step>=3 && !drag.job.beat){
@@ -273,7 +284,8 @@ export async function roam(canvas,signal,options,events) {
     } else if(!drag.job && !options.current.play && drag.moved<8 && !options.current.paused && !focus && !ride)clickWalk(e.clientX,e.clientY);
     drag=null;
   });
-  on(canvas,"lostpointercapture",()=>{drag=null;});
+  for(const event of ["pointercancel","lostpointercapture"])
+    on(canvas,event,e=>{if(e.pointerId===drag?.id)drag=null;});
   on(canvas,"wheel",e=>{
     if(options.current.paused || ride || focus || options.current.play)return;
     e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,2.7,7.6);
@@ -284,9 +296,8 @@ export async function roam(canvas,signal,options,events) {
   function step(dt) {
     if(options.current.paused){resetHeld();return 0;}
     if(options.current.play){greeting=null;keys.clear();pad.x=pad.y=0;return 0;}
-    const f=held("KeyW","ArrowUp")-held("KeyS","ArrowDown")+pad.y;
-    const s=held("KeyD")-held("KeyA")+pad.x;
-    const spin=held("ArrowRight","KeyE")-held("ArrowLeft","KeyQ");
+    const {forward:f,right:s,turn:roamTurn}=walkAxes(held,pad.x,pad.y);
+    const spin=ride?held("ArrowRight","KeyE")-held("ArrowLeft","KeyQ"):roamTurn;
     if(ride) {
       const last=ride.target, strokes=ride.strokes;
       advance(ride,{steer:clamp(spin+s,-1,1),push:f>.25 || held("Space"),brake:f<-.19},dt);
@@ -436,6 +447,7 @@ export async function roam(canvas,signal,options,events) {
     const light=climate.update(cam,pos,time,dt,conf,indoor);
     flock.update(cam,pos,time,conf.still,focus==="lens",conf.track?.site==="bridge");
     view(pos,light,time,conf.progress);
+    trailLights(cam,conf.still?0:time,light.darkness,!conf.play&&!ride&&!focus&&!greeting);
     const job=conf.play;
     if(gesture!==job){gesture=job;elapsed=0;impact=false;completed=null;}
     const beat=job?.beat;

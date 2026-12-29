@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, CircleX, Footprints, Lightbulb, LocateFixed, Pause, RotateCcw } from "lucide-react";
 import { Tea, Rubbing } from "./pastimes";
@@ -234,7 +235,7 @@ export function Quest({game,zone,pose,api,apply,tr,go,going,commandRef}){
       return true;
     };
     const key=e=>{
-      if(e.repeat||e.metaKey||e.altKey||e.ctrlKey)return;
+      if(e.repeat||e.defaultPrevented||editableOrModified(e))return;
       const n=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if(!n)return;
       const i=Number(n[1])-1;
@@ -282,7 +283,7 @@ export function Quest({game,zone,pose,api,apply,tr,go,going,commandRef}){
     {focus&&q.stage==="rub"&&<div className="gz-print-game"><Rubbing tr={tr} api={api} ink={q.ink} brush={submit}/></div>}
     <div className={"gz-story"+(reading||"")}>
       <div className="gz-heading">
-        <LampMark q={q} tr={tr}/><strong><small className="gz-quest-kind">{tr("主线任务|Main quest")}</small>{title}</strong>
+        <LampMark q={q} tr={tr}/><strong>{title}</strong>
         <button aria-pressed={hint} aria-label={tr("线索提示|Hint")} onClick={()=>{say("");showHint(!hint);}}><Lightbulb/>{tr(hint?"线索|Clue":"提示|Hint")}</button>
         <button onClick={paused} aria-label={tr("暂停任务，自由逛街|Pause quest to explore")} title={tr("暂停任务，自由逛街|Explore freely")}><Pause/></button>
       </div>

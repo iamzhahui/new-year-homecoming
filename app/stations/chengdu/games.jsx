@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import React, {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Aperture,Camera,ArrowRight,ArrowUp,Undo2,Lightbulb,Check,
   Download,Eye,PersonStanding,Focus,Footprints,Hand,Play,RotateCcw,Volume2,VolumeX,X,ZoomIn,ZoomOut} from "lucide-react";
@@ -26,7 +27,7 @@ function useControls(api,{tick,down,up,cancel}){
   useEffect(()=>{
     const off=api.listen((dt,t)=>live.current.tick?.(dt,t));
     const press=e=>{
-      if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.defaultPrevented||api.suspended())return;
+      if(editableOrModified(e)||e.defaultPrevented||api.suspended())return;
       if(e.code==="Space"&&e.target?.closest?.("button:focus-visible"))return;
       if(!trigger(e.code)&&!digits.includes(e.code))return;
       e.preventDefault();
@@ -760,7 +761,9 @@ function River(p){
     function key(e){
       const side=["ArrowLeft","KeyA"].includes(e.code)?"left":["ArrowRight","KeyD"].includes(e.code)?"right":"";
       if(!side)return;
-      e.preventDefault();if(!e.repeat)steer(side,e.type==="keydown");
+      if(e.type==="keyup"){steer(side,false);return;}
+      if(e.defaultPrevented||editableOrModified(e)||api.suspended())return;
+      e.preventDefault();if(!e.repeat)steer(side,true);
     }
     window.addEventListener("keydown",key);window.addEventListener("keyup",key);
     return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("keyup",key);};

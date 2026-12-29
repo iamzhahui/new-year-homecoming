@@ -1,3 +1,4 @@
+import { editableOrModified } from "../../station-ui/travel-controls.mjs";
 import {useEffect,useLayoutEffect,useState} from "react";
 import {ArrowLeft,ArrowRight,Lightbulb,X} from "lucide-react";
 import {byId} from "./village.mjs";
@@ -53,7 +54,7 @@ export function FollowWater({t,task,api,walk,exit,sound,reduce}){
   }
   useEffect(()=>{
     const key=e=>{
-      if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+      if(e.repeat||e.defaultPrevented||editableOrModified(e))return;
       if(e.key==="Escape")exit();
       if(e.key==="ArrowLeft"||e.key==="ArrowRight")choose(Number(e.key==="ArrowRight"));
     };

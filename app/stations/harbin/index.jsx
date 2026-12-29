@@ -1,5 +1,6 @@
 "use client";
 
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { tour } from "./tour.mjs";
 import { bind } from "./input.mjs";
@@ -137,7 +138,9 @@ function Park({engine,data,options,update,en,onLanguage,onMute,onClose,clockOffs
     {id:"settings",run:()=>open("settings")}
   ];
   return <div className="hb-overlay" lang={en?"en":"zh-CN"} data-still={options.still}>
-    <StationHeader city="哈尔滨|Harbin" place={location} tr={tr} en={en} onLanguage={onLanguage} onBack={s||onClose?back:undefined} onTime={()=>open("clock")} replay={!!mode||s?.id==="moon"||s?.id==="finale"} replayTime={s?.id==="moon"||s?.id==="finale"?tr("灯夜|Night"):mode?tr(times[mode]):undefined} clockOffset={clockOffset} task={task} actions={actions}/>
+    <StationHeader lanterns={!s&&!panel&&lanternTrail("harbin",STOPS,data.near,go,{
+      jump,moving:!!data.destination,stop:()=>game.stop()})}
+      city="哈尔滨|Harbin" place={location} tr={tr} en={en} onLanguage={onLanguage} onBack={s||onClose?back:undefined} onTime={()=>open("clock")} replay={!!mode||s?.id==="moon"||s?.id==="finale"} replayTime={s?.id==="moon"||s?.id==="finale"?tr("灯夜|Night"):mode?tr(times[mode]):undefined} clockOffset={clockOffset} task={task} actions={actions}/>
     {!s ? <Walk {...{data,game,tr,plan,open,make}} start={game.begin} unifiedHeader/> :
       <Round key={s.id} {...{s,tr,shot,make,celebrate}} book={data.book} photos={data.photos} doIt={game.change}
         spray={()=>game.begin("frost")} again={()=>game.begin(s.id)} leave={game.leave}

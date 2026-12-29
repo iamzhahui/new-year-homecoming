@@ -1,4 +1,6 @@
 "use client";
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { travelAction } from "../../station-ui/travel-controls.mjs";
 import "../../station-ui/station-ui.css";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -250,21 +252,33 @@ export default function Hemu({
     if (!ready) return;
     api.current?.set({
       ...prefs,
-      paused: !!panel,
+      paused: !!panel || !entered || !!failure,
       parcels: book.parcels,
       lambs: book.lambs,
       snowman: book.snowman,
       lit: book.done.includes("east"),
     });
-  }, [ready, panel, prefs, book]);
+  }, [ready, panel, prefs, book, entered, failure]);
   useEffect(() => {
-    if (!panel) return;
     function escape(e) {
-      if (e.key === "Escape") open(null);
+      if (panel) {
+        travelAction(e, { back: close });
+        return;
+      }
+      if (!entered || !ready || failure) return;
+      travelAction(e, {
+        journal: () => open("book"), photo: download, view: toggleView,
+        back: () => {
+          if (status.guide) api.current?.halt();
+          else if (status.search) api.current?.endTrail();
+          else if (status.ride) api.current?.dismount();
+          else leave?.();
+        },
+      });
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [panel]);
+  }, [panel,entered,ready,status,english,failure,leave,toggleView]);
 
   function download() {
     const a = document.createElement("a");
@@ -281,8 +295,10 @@ export default function Hemu({
       {ready && entered && !failure && !panel && (
         <>
           <StationHeader city="禾木|Hemu" place={near?.name||"雪径|Snow trail"} tr={tr} en={english} onLanguage={language} onBack={leave} onTime={()=>open("light")} replay={prefs.light!=="live"} replayTime={status.time} clockOffset={clockOffset}
+            lanterns={!search&&lanternTrail("hemu",byId,status.near,id=>go(id,false),{
+              jump:id=>go(id,true),moving:status.guide,stop:()=>api.current.halt()})}
             task={{kind:search?"side":"main",title:search?(search.back?"送小羊回家|Walk the lamb home":"雪地寻羊|Find the lamb"):hint.action||hint.name,progress:search?`${book.lambs.length}/3`:`${book.stamps.length}/2`,onClick:()=>showMap(hint.id)}}
-            actions={[{id:"map",run:()=>showMap()},{id:"book",run:()=>open("book"),badge:book.stamps.length>0},{id:"photo",run:download},{id:prefs.mute?"mute":"sound",run:()=>setting({mute:!prefs.mute})},{id:"settings",run:()=>open("settings")}]}/>
+            actions={[{id:"map",run:()=>showMap()},{id:"book",run:()=>open("book"),badge:book.stamps.length>0},{id:"photo",run:download},{id:"view",active:prefs.firstPerson,run:toggleView},{id:prefs.mute?"mute":"sound",run:()=>setting({mute:!prefs.mute})},{id:"settings",run:()=>open("settings")}]}/>
           <button className="hem-map-toggle" aria-label={tr("雪村地图|Valley map")} onClick={() => showMap()}>
             <div>
               <Atlas status={status} selected={hint.id} tr={tr} mini />
@@ -356,7 +372,6 @@ export default function Hemu({
               </button>
             )}
           </div>
-          {viewSwitch}
           <Joystick {...{ api, tr }} />
           {search && (
             <div className="hem-interact">
@@ -553,7 +568,7 @@ export default function Hemu({
               )}
               <p>
                 {tr(
-                  "WASD 行走，方向键转身，E 互动，F 摸狗，M 打开地图，V 切换第一和第三视角。|WASD to walk, arrows to turn, E to interact, F for dogs, M for map, V to switch view.",
+                  "W/↑ 前进、S/↓ 后退、A/D 平移，左右键转身，E 互动，F 摸狗，M 地图，J 手账，P 拍照，V 切换视角，Esc 返回。|W/↑ forward, S/↓ back, A/D strafe, left/right turn, E interact, F for dogs, M map, J journal, P photo, V view, Esc back.",
                 )}
               </p>
             </Panel>

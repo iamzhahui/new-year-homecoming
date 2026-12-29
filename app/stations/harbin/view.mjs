@@ -1,3 +1,4 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import { chimes, spirits } from "./spirits.mjs";
 import { nightSky, paperFirework } from "./night.mjs";
 import * as T from "three";
@@ -68,6 +69,7 @@ export function initView(canvas,{model,plan},signal,game) {
   const layer=new T.Scene(), hold=handLamp(layer);
   const animate=props(scene,camera,plan,crowd.cast);
   const spray=frostPhoto(scene,crowd.cast);
+  const trailLights=lanternModels(scene,"harbin",{plan},game.options.low);
   const [cx,cy,h,r,a]=plan.wheel;
   const rim=model.getObjectByName("CrystalWheel"), base=model.getObjectByName("WheelBase");
   const axis=new T.Vector3(Math.sin(a),0,Math.cos(a));
@@ -137,6 +139,7 @@ export function initView(canvas,{model,plan},signal,game) {
     camera.updateMatrixWorld();
     const {horizon,day,warm,phase}=season.draw(camera,renderer,Date.now()+(game.options.clockOffset||0),elapsed,dt,game.options,s?.id==="finale",s?.id==="moon");
     ice.light(day,warm,horizon,eye,lights);
+    trailLights(camera,game.options.still?0:elapsed,1-day,!s&&!clean);
     const aboard=s?.id==="wheel";
     rim.visible=support.visible=!aboard;
     if (base) base.visible=!aboard;

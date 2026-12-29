@@ -1,3 +1,6 @@
+@import "./travel-stick.css";
+@import "./lantern-play.css";
+@import "./lantern-trail.css";
 /* Shared Hemu-inspired chrome: deep ink, gold keylines, warm paper, pale map. */
 .nyh-hud{position:absolute;inset:0;z-index:20;pointer-events:none;color:#fff3d8;font-family:inherit;line-height:1.25;--nyh-inset:clamp(10px,1.45vw,20px);--nyh-dark:rgba(27,43,49,.91);--nyh-gold:#e8c58e;--nyh-paper:#fff4d8}
 .nyh-hud :is(button){font-family:inherit;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;line-height:1.2;box-sizing:border-box}

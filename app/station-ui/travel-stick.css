@@ -1,0 +1,80 @@
+/* Hemu's translucent dial. Keep the stations' layout anchors clear of their
+   own action prompts and use one proportional thumb travel on all screens. */
+div.nyh-stick[role="group"] {
+  --stick-size: 126px;
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--stick-size);
+  height: var(--stick-size);
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #fff5dbdb;
+  color: #fff7e4;
+  background: radial-gradient(circle at center, #2f475c55 38%, #46667a66 40%, #29465b99 78%);
+  box-shadow: 0 0 0 5px #29465b27, 0 3px 10px #0e22332c;
+  backdrop-filter: blur(3px);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  pointer-events: auto;
+}
+.nyh-stick.hc-stick::before, .nyh-stick.hc-stick::after { content: none; }
+.nyh-stick > div { position: absolute; pointer-events: none; box-sizing: border-box; }
+.nyh-stick > .nyh-stick-arrow {
+  width: 8%;
+  height: 8%;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  border-radius: 2px 0 0;
+  filter: drop-shadow(0 1px 2px #2235447a);
+}
+.nyh-stick-arrow.up { left: 46%; top: 10%; transform: rotate(45deg); }
+.nyh-stick-arrow.right { right: 10%; top: 46%; transform: rotate(135deg); }
+.nyh-stick-arrow.down { left: 46%; bottom: 10%; transform: rotate(225deg); }
+.nyh-stick-arrow.left { left: 10%; top: 46%; transform: rotate(-45deg); }
+.nyh-stick > .nyh-stick-thumb {
+  width: 42%;
+  height: 42%;
+  left: 29%;
+  top: 29%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 44% 25%, #fffcf3eb, #f6efdbab);
+  border: 2px solid #ffffffe0;
+  box-shadow: 0 3px 14px #1629385c;
+  transform: translate(var(--stick-x, 0%), var(--stick-y, 0%));
+}
+div.nyh-stick[data-direction] { cursor: grabbing; border-color: #ffd380; }
+.nyh-stick[data-direction] .nyh-stick-thumb { border-color: #ffdfa2; background: radial-gradient(circle at 44% 25%, #fffaf0, #efc991d9); }
+.nyh-stick[data-direction~="up"] .up, .nyh-stick[data-direction~="right"] .right,
+.nyh-stick[data-direction~="down"] .down, .nyh-stick[data-direction~="left"] .left {
+  color: #ffd172;
+  scale: 1.28;
+  z-index: 1;
+  filter: drop-shadow(0 1px 2px #623623);
+}
+.nyh-stick.lakeStick, .nyh-stick.cd-stick, .nyh-stick.gz-stick {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(19px, env(safe-area-inset-bottom));
+}
+.lakeview:has(.lakeStick) .lakeMsg {
+  left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(23px, env(safe-area-inset-bottom));
+  transform: none; justify-content: flex-end; max-width: calc(100% - 190px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+.lakeview:has(.lakeStick) .lakeMsg small { white-space: normal; text-align: right; }
+@media (min-width: 741px) and (pointer: fine) {
+  .cd-world:has(.nyh-stick) .cd-walk-hints, .gz-station:has(.nyh-stick) .gz-help { display: none; }
+}
+@media (max-width: 740px), (max-height: 600px) {
+  div.nyh-stick[role="group"] { --stick-size: 98px; }
+  .nyh-stick.lakeStick, .nyh-stick.cd-stick, .nyh-stick.gz-stick { left: max(14px, env(safe-area-inset-left)); }
+  .lakeview:has(.lakeStick) .lakeMsg {
+    max-width: calc(100% - 145px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    white-space: normal; max-height: 36dvh; overflow: auto; touch-action: pan-y;
+  }
+}
+@media (max-width: 365px), (max-height: 420px) {
+  div.nyh-stick[role="group"] { --stick-size: 84px; }
+}

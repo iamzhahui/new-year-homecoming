@@ -1,3 +1,5 @@
+import { lanternModels } from "../../station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bridge, byId, heightAt, parade, spawn, waterTrail } from "./village.mjs";
@@ -184,6 +186,7 @@ export async function enter(canvas,signal,options,emit) {
   outdoors=landscape(scene,renderer,grain,low);
   patina(outdoors.ground.material,grain,field);
   const trail=routeMarks(scene),motes=fireflies(scene);
+  const trailLights=lanternModels(scene,"hongcun",{byId,heightAt},low);
   const keys=new Set();
   const lensTarget=new T.Vector3();
   let waveStart=-100,trip=null,river=null,previousRiver="",waterClock=0;
@@ -357,9 +360,9 @@ export async function enter(canvas,signal,options,emit) {
       }
     },
   };
-  const bindings=["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"];
+  const bindings=[...WALK_KEYS,"ShiftLeft","ShiftRight"];
   on(window,"keydown",e=>{
-    if(options.paused||encounter||state.photo||e.altKey||e.ctrlKey||e.metaKey||!bindings.includes(e.code))return;
+    if(options.paused||encounter||state.photo||e.defaultPrevented||editableOrModified(e)||!bindings.includes(e.code))return;
     e.preventDefault();
     if(trip){
       if(e.code==="KeyA"||e.code==="ArrowLeft")steer(trip,-1);
@@ -429,13 +432,12 @@ export async function enter(canvas,signal,options,emit) {
     }
     drag=null;
   });
-  on(canvas,"lostpointercapture",()=>{drag=null;});
+  for(const event of ["pointercancel","lostpointercapture"])
+    on(canvas,event,e=>{if(e.pointerId===drag?.id)drag=null;});
 
   function advance(dt) {
     const held=k=>Number(keys.has(k));
-    const side=stick[0]+held("KeyD")-held("KeyA");
-    const forward=stick[1]+(held("KeyW")||held("ArrowUp"))-(held("KeyS")||held("ArrowDown"));
-    const turn=held("ArrowRight")-held("ArrowLeft");
+    const {right:side,forward,turn}=walkAxes(held,stick[0],stick[1]);
     if(turn) {
       state.yaw+=dt*turn*2.34;
       lastMotion=elapsed;
@@ -661,6 +663,7 @@ export async function enter(canvas,signal,options,emit) {
     const night=trip||encounter?.id==="moon"||encounter?.id==="stars";
     const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),night?4:options.phase,options.still,state.serverTime);
     field.glow.value=.03+light.night*.96;
+    trailLights(camera,options.still?0:elapsed,light.night,!trip&&!encounter&&!state.photo&&!state.finale);
     for(const m of windows){
       m.emissive.setHex(0xff912b);
       m.emissiveIntensity=light.night*.89;

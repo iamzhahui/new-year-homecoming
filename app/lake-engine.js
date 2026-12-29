@@ -1,3 +1,5 @@
+import { lanternModels } from "./station-ui/lantern-models.mjs";
+import { walkAxes, editableOrModified, WALK_KEYS } from "./station-ui/travel-controls.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { sky, lake, PALETTES } from "./HangzhouView";
@@ -41,6 +43,7 @@ import {
   landing,
   ports,
   locations,
+  stops,
   onIsland,
   shopAt,
 } from "./lake-route.mjs";
@@ -346,6 +349,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     return l;
   });
   const cull = prepare();
+  const trailLights = lanternModels(scene, "hangzhou", { stops, height }, compact);
   const haloCanvas = document.createElement("canvas");
   haloCanvas.width = haloCanvas.height = 128;
   const ctx = haloCanvas.getContext("2d");
@@ -413,6 +417,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     displayViewpoint = null,
     clearing = -20;
   const presses = new Map();
+  const stick = { right: 0, forward: 0 };
   const keys = new Set(),
     sound = new Audio("/oar.wav");
   const effects = groundSounds(api, signal);
@@ -459,6 +464,10 @@ export async function explore(canvas, api, signal, update, still, low) {
   Object.assign(api, {
     board,
     stop,
+    stick(right, forward) {
+      stick.right = right;
+      stick.forward = forward;
+    },
     endRace() {
       if (race?.score) pitch = -0.083;
       race = null;
@@ -617,8 +626,7 @@ export async function explore(canvas, api, signal, update, still, low) {
   });
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal });
   on(window, "keydown", (e) => {
-    if (api.activity || paused() || api.workshop || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.target?.matches("input,textarea,select,[contenteditable]")) return;
+    if (api.activity || paused() || api.workshop || e.defaultPrevented || editableOrModified(e)) return;
     if (api.dance && e.code.startsWith("Arrow")) {
       e.preventDefault();
       if (!e.repeat) api.dance.key(e.code.slice(5));
@@ -631,34 +639,21 @@ export async function explore(canvas, api, signal, update, still, low) {
       board();
       return;
     }
-    if (
-      [
-        "ArrowLeft",
-        "ArrowRight",
-        "ArrowUp",
-        "ArrowDown",
-        "KeyW",
-        "KeyA",
-        "KeyS",
-        "KeyD",
-        "ShiftLeft",
-        "ShiftRight",
-      ].includes(e.code)
-    ) {
+    if (WALK_KEYS.includes(e.code) || e.code === "ShiftLeft" || e.code === "ShiftRight") {
       e.preventDefault();
       keys.add(e.code);
     }
   });
   on(window, "keyup", (e) => keys.delete(e.code));
-  on(window, "blur", () => {
+  function clearInput() {
     keys.clear();
     presses.clear();
-    drag = null;
-  });
+    stick.right = stick.forward = 0;
+    drag = tap = null;
+  }
+  on(window, "blur", clearInput);
   on(document, "visibilitychange", () => {
-    keys.clear();
-    presses.clear();
-    drag = null;
+    clearInput();
     sound.pause();
   });
   function trace(e, kind) {
@@ -671,15 +666,15 @@ export async function explore(canvas, api, signal, update, still, low) {
     );
   }
   on(canvas, "pointerdown", (e) => {
-    if (api.activity || api.workshop || paused()) return;
+    if (api.activity || api.workshop || paused() || drag || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     tap = [e.clientX, e.clientY];
-    drag = tap;
+    drag = [e.clientX, e.clientY, e.pointerId];
     stop();
     if (api.dance) trace(e, "start");
   });
   on(canvas, "pointermove", (e) => {
-    if (!drag) return;
+    if (!drag || drag[2] !== e.pointerId) return;
     if (api.dance) {
       trace(e, "move");
       return;
@@ -687,10 +682,10 @@ export async function explore(canvas, api, signal, update, still, low) {
     if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) > 7) tap = null;
     yaw += (drag[0] - e.clientX) * 0.005;
     pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -1.14, 1.27);
-    drag = [e.clientX, e.clientY];
+    drag = [e.clientX, e.clientY, e.pointerId];
   });
   on(canvas, "pointerup", (e) => {
-    if (race || !tap || !drag || api.activity || api.workshop || paused() || sitting) return;
+    if (race || !tap || !drag || drag[2] !== e.pointerId || api.activity || api.workshop || paused() || sitting) return;
     tap = null;
     if (api.dance) {
       trace(e, "end");
@@ -737,7 +732,8 @@ export async function explore(canvas, api, signal, update, still, low) {
         api.touchScene?.(5, q.x < -147 ? 0 : q.x < -145 ? 1 : 2, [q.x, q.z]);
     }
   });
-  on(canvas, "lostpointercapture", () => (drag = tap = null));
+  for (const event of ["pointercancel", "lostpointercapture"])
+    on(canvas, event, e => { if (drag?.[2] === e.pointerId) drag = tap = null; });
   let lastLight, realShade;
   function illuminate() {
     const date = new Date(Date.now()+(api.clockOffset||0)), solar = westLakeSolarTimes(date);
@@ -848,6 +844,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     dome.position.copy(cam.position);
     foliage.update(cam);
     cull(cam);
+    trailLights(cam, still ? 0 : last, dome.material.uniforms.night.value, !api.activity && !api.workshop && !race);
     render.render(scene, cam);
   }
   api.snapshot = () => {
@@ -904,7 +901,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     const t = ms * 0.001,
       dt = T.MathUtils.clamp(t - last, 0, 0.105);
     // Avoid paying the full rendering cost behind a map or on an idle phone.
-    const resting = !keys.size && !presses.size && !drag && goal === null;
+    const resting = !keys.size && !presses.size && !stick.right && !stick.forward && !drag && goal === null;
     const period = paused() ? 0.24 : compact || resting ? 0.03 : 0.015;
     if (t - last < period && !api.shown) return;
     last = t;
@@ -922,9 +919,7 @@ export async function explore(canvas, api, signal, update, still, low) {
     const journal = api.activity,
       locked = !!(journal || api.workshop || paused());
     if (locked) {
-      keys.clear();
-      presses.clear();
-      drag = null;
+      clearInput();
       if (!paused()) {
         stop();
         race = null;
@@ -937,9 +932,7 @@ export async function explore(canvas, api, signal, update, still, low) {
       else down.remaining -= dt;
     }
     const hit = (k) => +(keys.has(k) || presses.has(k));
-    const f = hit("KeyW") + hit("ArrowUp") - hit("KeyS") - hit("ArrowDown"),
-      r = hit("KeyD") - hit("KeyA"),
-      turn = hit("ArrowRight") - hit("ArrowLeft");
+    const {forward:f,right:r,turn}=walkAxes(hit, stick.right, stick.forward);
     if (f || r || turn) stop();
     if (f || r) stand();
     const prev = p;

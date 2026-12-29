@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useState} from 'react';
-import {ArrowLeft,ArrowRight,BookOpen,Camera,Clock3,Compass,Flag,Map as MapIcon,MapPin,Moon,Settings2,Sun,Sunrise,Sunset,Volume2,VolumeX,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,BookOpen,Camera,Clock3,Compass,Eye,PersonStanding,Flag,Map as MapIcon,MapPin,Moon,Settings2,Sun,Sunrise,Sunset,Volume2,VolumeX,X} from 'lucide-react';
+import {LanternTrail} from './LanternTrail.jsx';
 import {beijingClock} from './beijing-clock.mjs';
-export const STATION_ACTIONS={map:[MapIcon,'地图|Map'],book:[BookOpen,'手账|Journal'],photo:[Camera,'拍照|Photo'],settings:[Settings2,'设置|Settings'],sound:[Volume2,'声音|Sound'],mute:[VolumeX,'开启声音|Unmute'],task:[Flag,'任务|Quest']};
+export const STATION_ACTIONS={map:[MapIcon,'地图|Map'],book:[BookOpen,'手账|Journal'],photo:[Camera,'拍照|Photo'],settings:[Settings2,'设置|Settings'],sound:[Volume2,'静音|Mute'],mute:[VolumeX,'开启声音|Unmute'],task:[Flag,'任务|Quest']};
 const actionOrder=id=>({map:0,book:1,photo:2,task:3,view:4,sound:5,mute:5,settings:6}[id]??4);
 const phaseLabels={dawn:'日出|Dawn',day:'白昼|Day',dusk:'夕照|Sunset',night:'夜晚|Night'};
 const phaseIcons={dawn:Sunrise,day:Sun,dusk:Sunset,night:Moon};
@@ -17,17 +18,30 @@ export function useBeijingClock(offset=0){
  useEffect(()=>{const update=()=>setClock(beijingClock(Date.now()+(Number.isFinite(offset)?offset:0)));update();const id=setInterval(update,1000);return()=>clearInterval(id)},[offset]);return clock;
 }
 // Owns common visual position and controls, never gameplay state. Pass actual live place/task/callbacks.
-export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onLanguage,onBack,backLabel="返回九站|Back to China",onTime,replay=false,replayTime,clockOffset=0,task,actions=[],className=''}){
+export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onLanguage,onBack,backLabel="返回九站|Back to China",onTime,replay=false,replayTime,clockOffset=0,task,lanterns,actions=[],className=''}){
  const clock=useBeijingClock(clockOffset);const Phase=phaseIcons[clock.phase]||Clock3;
  return <div className={'nyh-hud '+className} data-station-hud="unified">
   <div className="nyh-hud-left"><div className="nyh-location">
    {onBack&&<button type="button" className="nyh-icon nyh-back" title={tr(backLabel)} aria-label={tr(backLabel)} onClick={onBack}><ArrowLeft/></button>}
    <MapPin className="nyh-map-pin" aria-hidden="true"/><div className="nyh-loc-text"><strong><span>{tr(city)}</span>{place&&<><i>·</i><span className="nyh-place-name">{tr(place)}</span></>}</strong>
    <button className="nyh-clock" type="button" onClick={onTime} disabled={!onTime} title={tr('时间与光影|Time and lighting')}><Phase size={14}/><span>{clock.time} {tr('北京时间|Beijing')}</span><span className="nyh-phase">{tr(phaseLabels[clock.phase])}</span>{replay&&<em>{tr('观景回放|Replay')}{replayTime?' '+replayTime:''}</em>}{onTime&&<ArrowRight size={12}/>}</button></div>
-  </div>{task?.title&&<button type="button" className="nyh-task" onClick={task.onClick} disabled={!task.onClick}><Flag size={15}/><span><small>{tr(task.kind==='side'?'支线任务|Side quest':'主线任务|Main quest')}{task.progress?' · '+task.progress:''}</small><b>{tr(task.title)}</b></span>{task.onClick&&<ArrowRight size={14}/>}</button>}</div>
-  <div className="nyh-toolbar" aria-label={tr('旅行工具|Travel tools')}>
+  </div><div className="nyh-quests">{task?.title&&<button type="button" className="nyh-task" title={tr(task.title)} onClick={task.onClick} disabled={!task.onClick}><Flag size={15}/><span><small>{tr(task.kind==='side'?'支线任务|Side quest':'主线任务|Main quest')}{task.progress?' · '+task.progress:''}</small><b>{tr(task.title)}</b></span>{task.onClick&&<ArrowRight size={14}/>}</button>}
+   {lanterns?.stops?.length>0&&<LanternTrail key={lanterns.city} trail={lanterns} en={en}/>}
+  </div></div>
+  <div className="nyh-toolbar" role="group" aria-label={tr('旅行工具|Travel tools')}>
   {onLanguage&&<button type="button" className="nyh-icon nyh-language" title={tr('切换语言|Switch language')} aria-label={tr('切换语言|Switch language')} onClick={()=>onLanguage(!en)}>{en?'中':'EN'}</button>}
-  {actions.filter(a=>a&&a.run).sort((a,b)=>actionOrder(a.id)-actionOrder(b.id)).map(a=>{const [Icon,label]=STATION_ACTIONS[a.id]||[a.icon,a.label];const labelText=tr(a.label||label||a.id);return <button className={'nyh-icon'+(a.active?' is-active':'')} type="button" key={a.id} title={labelText} aria-label={labelText} aria-pressed={a.active} disabled={a.disabled} onClick={a.run}>{Icon&&<Icon/>}{a.badge&&<i/>}</button>})}</div>
+  {actions.filter(a=>a&&a.run).sort((a,b)=>actionOrder(a.id)-actionOrder(b.id)).map(a=>{
+    const [Icon,label]=a.id==='view'
+      ? (a.active?[PersonStanding,'切换到第三人称|Third person']:[Eye,'切换到第一人称|First person'])
+      : STATION_ACTIONS[a.id]||[a.icon,a.label];
+    const labelText=tr(a.label||label||a.id);
+    const key={map:'M',book:'J',photo:'P',view:'V'}[a.id];
+    return <button className={'nyh-icon'+(a.active?' is-active':'')} type="button" key={a.id}
+      data-action={a.id} title={labelText+(key?' ('+key+')':'')} aria-label={labelText} aria-keyshortcuts={key}
+      aria-pressed={a.active} disabled={a.disabled} onClick={a.run}>
+      {Icon&&<Icon/>}{a.badge&&<i/>}
+    </button>;
+  })}</div>
  </div>;
 }
 // Reuse a real station's existing artwork. No generic stock scene, no fictional route.

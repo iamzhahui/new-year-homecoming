@@ -1,5 +1,8 @@
 "use client";
 
+import { lanternTrail } from "../../station-ui/lantern-trail.mjs";
+import { TravelStick } from "../../station-ui/TravelStick.jsx";
+import { travelAction } from "../../station-ui/travel-controls.mjs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, BookOpen, Camera, Check, ChevronRight, CircleX, Footprints,
@@ -23,7 +26,7 @@ import { Gift } from "./gift.jsx";
 import {Party,JointBouquet,JointScroll,useCompanion} from "./party";
 import "./guangzhou.css";
 import "./games.css";
-import { active, finished, guideTo } from "./lamp.mjs";
+import { active, finished, guideTo, petals } from "./lamp.mjs";
 import { wordsFor } from "./clues.mjs";
 import { LampMark, Quest } from "./quest";
 import "./quest.css";
@@ -63,26 +66,8 @@ function Sheet({kind,onClose,title,children,tr}) {
   </dialog>;
 }
 function Thumbstick({engine,tr}) {
-  const pointer=useRef(null),nub=useRef(null);
-  function update(e){
-    if(e.pointerId!==pointer.current)return;
-    const r=e.currentTarget.getBoundingClientRect();
-    const x=e.clientX-(r.x+r.width/2), y=e.clientY-(r.y+r.height/2);
-    const len=Math.hypot(x,y), limit=r.width*.31, factor=Math.max(len,limit);
-    engine.stick(len<5?0:x/factor,len<5?0:y/factor);
-    nub.current.style.transform=`translate(${x/factor*limit}px,${y/factor*limit}px)`;
-  }
-  function end(e){
-    if(e.pointerId!==pointer.current)return;
-    engine.stick(0,0); pointer.current=null; nub.current.style.transform="none";
-  }
-  return <div className="gz-stick" aria-label={tr("拖动摇杆行走|Drag joystick to walk")} role="group"
-    onPointerDown={e=>{
-      if(pointer.current!=null)return;
-      pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);update(e);
-    }} onPointerMove={update} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}>
-    <div className="gz-stick-nub" ref={nub}/>
-  </div>;
+  return <TravelStick className="gz-stick" tr={tr}
+    onMove={(right, forward) => engine.stick(right, forward)} />;
 }
 
 export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,onMute,close,still=false,low=false,roomEndpoint,visitor=false,invitation}) {
@@ -229,13 +214,22 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   },[generation,base,apply,announce,open,visitor,invitation,saveKey,optionsKey]);
   useEffect(()=>{
     const listener=e=>{
-      if(!zone||failed||panel||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
-      const shortcut={KeyM:"guide",KeyJ:"book",KeyP:"photo"}[e.code];
-      if(shortcut){e.preventDefault();open(shortcut);}
+      if(!zone||failed||panel||!entered)return;
+      travelAction(e,{
+        map:()=>open("guide"),journal:()=>open("book"),photo:()=>open("photo"),
+        interact:()=>api.current.interact(),
+        back:()=>{
+          if(pose.destination)api.current.cancelWalk();
+          else if(celebrating)celebrate(false);
+          else if(playing)apply({type:"lantern",action:"pause",step:game.lamp.stage});
+          else close?.();
+        },
+      });
     };
     addEventListener("keydown",listener);
     return ()=>removeEventListener("keydown",listener);
-  },[zone,failed,panel,open]);
+  },[zone,failed,panel,open,entered,pose.destination,celebrating,playing,apply,game.lamp.stage,close]);
+  const lampStops=useMemo(()=>Object.fromEntries((zone?.spots||[]).map(s=>[s.id,s])),[zone]);
   const target=id=>zone?.spots.find(p=>p.id===id)??TRAIL.find(p=>p.id===id);
   const p=target(pose.near),going=pose.destination==="companion"?{name:"会合中|Meeting up"}:pose.destination==="floor"?{name:"步行中|Walking"}:target(pose.destination),suggested=target(playing?guideTo(game.lamp):nextStop(game));
   const Sky=momentIcon[clock.phase];
@@ -255,7 +249,7 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
   const content={zone,pose,game,partner,team,visiting,visit,apply,go,open,tr,dismiss,announce,phase,replay,api:runtime,
     finish,store,cards,clock,id:panel,from:panel};
   return <div className={"gz-station"+(opt.still?" gz-still":"")} lang={english?"en":"zh-CN"}>
-    <canvas key={generation} className="gz-view" ref={canvas} aria-label={tr("越秀花市步行街，方向键或 WASD 行走|Yuexiu market. Walk with arrow keys or WASD")}/>
+    <canvas key={generation} className="gz-view" ref={canvas} aria-label={tr("越秀花市步行街，W/↑ 前进，S/↓ 后退，A/D 平移，左右键转身|Yuexiu market. W/up forward, S/down back, A/D strafe, left/right turn")}/>
     {!zone||failed?<StationArrival {...arrivals.guangzhou} tr={tr} onBack={close} progress={Math.floor(progress*100)}
       error={failed==="asset"?"未能载入，请检查网络。|Couldn’t load the street. Check your connection and retry.":failed?"花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.":null}
       onRetry={()=>{setFailed(false);setZone(null);setProgress(0);reload(v=>v+1);}}/>:<>
@@ -263,8 +257,14 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
       {!panel&&<StationHeader city="广州 · 越秀|Guangzhou · Yuexiu" place={p?.name||"迎春花市|Flower Market"}
         tr={tr} en={english} onLanguage={switchLanguage} onBack={close} onTime={()=>open("time")} clockOffset={clockOffset}
         replay={phase!==null} replayTime={phase!==null?tr(PHASES[phase]):null}
-        task={{kind:game.trail?"side":"main",title:game.trail?"寻找木棉花笺|Find kapok slips":suggested?.name||"继续行花街|Explore the market",
-          progress:game.trail?game.petals.length+"/3":game.seals.length+"/"+zone.spots.length,onClick:()=>open("guide")}}
+        lanterns={lanternTrail("guangzhou",lampStops,pose.near,
+          id=>{if(!api.current.go(id))announce("换个位置，再试一次|Move a step and try again");},
+          {moving:!!pose.destination,stop:()=>api.current.cancelWalk()})}
+        task={playing
+          ? {kind:"main",title:suggested?.name||"找回木棉灯瓣|Find the kapok petals",
+              progress:petals(game.lamp)+"/5",onClick:()=>open("guide")}
+          : {kind:game.trail?"side":"main",title:game.trail?"寻找木棉花笺|Find kapok slips":suggested?.name||"继续行花街|Explore the market",
+              progress:game.trail?game.petals.length+"/3":game.seals.length+"/"+zone.spots.length,onClick:()=>open("guide")}}
         actions={[
           {id:"map",run:()=>open("guide")},{id:"book",run:()=>open("book"),badge:game.seals.length>0},{id:"photo",run:()=>open("photo")},
           roomEndpoint?{id:"party",icon:UsersRound,label:"双人同游|Visit together",run:()=>open("party"),badge:!!team.room}:null,
@@ -328,7 +328,7 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
           <button aria-pressed={opt.low} onClick={()=>options({low:!opt.low})}>
             {tr("省电画质|Lower detail")} · {tr("切换时重新载入|Reload scene")}</button>
           <button aria-pressed={opt.still} onClick={()=>options({still:!opt.still})}>{tr("减少动态效果|Reduce motion")}</button>
-          <p>{tr("点地面或用 WASD 行走，拖动看四周。按 M 看图，E 互动，J 打开手账，P 拍照。|Tap the ground or use WASD. Drag to look. M map, E interact, J journal, P photo.")}</p>
+          <p>{tr("点地面行走，W/↑ 前进、S/↓ 后退、A/D 平移，左右键转身。拖动环顾，E 互动，M 地图，J 手账，P 拍照，Esc 返回。|Tap to walk. W/up forward, S/down back, A/D strafe, left/right turn. Drag to look. E interact, M map, J journal, P photo, Esc back.")}</p>
         </div>}
       </Sheet>}
       {notice&&<output role="status" className="gz-toast">{tr(notice)}</output>}

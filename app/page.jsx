@@ -357,6 +357,18 @@ export default function Page() {
     D(i);
     if (!mute) chime(3);
   }
+  useEffect(() => {
+    if (walking || hangzhouTour || city >= 0 || dest >= 0 || panel) return;
+    function startLake(event) {
+      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.isComposing ||
+          event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      go(0);
+    }
+    document.addEventListener("keydown", startLake);
+    return () => document.removeEventListener("keydown", startLake);
+  }, [walking, hangzhouTour, city, dest, panel, mute]);
   function invite(card) {
     const code = room || crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     if (!card && !room) {
@@ -389,7 +401,7 @@ export default function Page() {
       {hangzhouTour ? <Hangzhou clockOffset={offset.current} onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
-          {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} title={tr(headline)+" · "+tr(status)} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
+          {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} aria-keyshortcuts={i===0?"Enter":undefined} title={tr(headline)+" · "+tr(status)+(i===0?" · Enter":"")} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
           <MapPin size={16} fill="#b32816"/>{tr(name)}</button>)}
           {dest>=0&&<><Flight from={origin<0||origin===dest?[9,77]:points[origin]} to={points[dest]} still={still} done={()=>{setOrigin(dest);D(-1);launchStation(dest)}}/><div className="airlabel">{tr("飞往 |Flying to ")}{tr(newYearStops[dest].name)}</div></>}
         </div>
@@ -632,6 +644,8 @@ export default function Page() {
                     "九站按北京时间切换昼夜。「减少闪动」会关闭西湖烟花。|All cities follow Beijing time. Reduce motion disables West Lake fireworks.",
                   )}
                 </p>
+                <p>{tr("在首页按回车可直接前往杭州。|Press Enter on the main map to start in Hangzhou.")}</p>
+                <a href="/credits.txt" target="_blank" rel="noopener noreferrer">{tr("制作与开源致谢|Credits and licenses")}</a>
               </>
             )}
             {panel === "wish" && (

@@ -12,18 +12,19 @@
 
 - **一个人**　点击地图上的城市，打开左上角的寻灯任务。想去别处，点右上圆地图看路线。
 - **和朋友**　从首页「邀好友」进入「西湖双人同游」，把房间链接私发给朋友。想公开推荐游戏，用「分享九城试玩链接」，里面不含房间号。
-- **怎么走**　手机用左下圆摇杆移动，拖动画面环顾。电脑用 WASD 移动，左右方向键转身，E 互动，M 地图，J 手账，P 拍照。
+- **怎么走**　首页按回车可直接去杭州。手机用左下圆摇杆移动，拖动画面环顾。电脑用 WASD 移动，左右方向键转身，E 互动，M 地图，J 手账，P 拍照。
 - **保存进度**　寻灯进度保存在当前浏览器中。建议用支持 WebGL 2 的现代浏览器直接打开，尽量别用无痕模式。旧试玩域名的本地进度不会自动迁移，[原入口仍保留](https://new-year-homecoming.zhahui.workers.dev/)。
 
 **A Thousand New Year Lights** is a free bilingual 3D browser game about Lunar New Year in China. Start anywhere on the map. Row across West Lake, follow tracks in the snow in Hemu, or solve a lantern mystery at Guangzhou’s flower market. Find three lanterns in a town to earn its seal. There are 144 to find across nine stops.
 
-[Play in English](https://nian.iamzhahui.cn/?lang=en) on desktop or mobile. Use WASD or the round joystick, drag to look around, and press E to interact. Open the round map for directions. For two-player co-op, choose **Invite → Start West Lake co-op** and send the private room link to a friend. Other stops are solo or local experiences.
+[Play in English](https://nian.iamzhahui.cn/?lang=en) on desktop or mobile. Press Enter on the main map to start in Hangzhou. Use WASD or the round joystick, drag to look around, and press E to interact. Open the round map for directions. For two-player co-op, choose **Invite → Start West Lake co-op** and send the private room link to a friend. Other stops are solo or local experiences.
 
 如果愿意告诉我们第一盏灯是在哪找到的，或在哪一步迷了路，请在 [Issues](https://github.com/iamzhahui/new-year-homecoming/issues) 留下城市、设备和浏览器。请勿公开房间链接或个人资料。
 
 ## 九站与开发协作
 
 - [当前九站集成版本与联机能力](public/integration-stations.json)
+- [制作与开源致谢 / Credits and licenses](public/credits.txt)
 - [开发协作指南](CONTRIBUTING.md)
 
 九站： [杭州](docs/stations/hangzhou/integration.md) · [黄山宏村](docs/stations/hongcun/integration.md) · [北京什刹海](docs/stations/beijing/integration.md) · [阿勒泰禾木](docs/stations/hemu/integration.md) · [三亚](docs/stations/sanya/integration.md) · [哈尔滨](docs/stations/harbin/integration.md) · [汕头潮阳](docs/stations/chaoyang/integration.md) · [成都](docs/stations/chengdu/integration.md) · [广州](docs/stations/guangzhou/integration.md)。

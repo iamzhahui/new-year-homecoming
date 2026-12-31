@@ -2,6 +2,8 @@
 
 [**免费试玩**](https://nian.iamzhahui.cn/) · [**Play in English**](https://nian.iamzhahui.cn/?lang=en) · [反馈体验 / Send feedback](https://github.com/iamzhahui/new-year-homecoming/issues/new)
 
+[24 秒九城实机短片 / Watch the trailer](https://nian.iamzhahui.cn/nian-trailer.mp4) · [扫码海报 / Game poster](https://nian.iamzhahui.cn/nian-poster.jpg)
+
 西湖的第一盏水灯，离船头只有几桨。你会先去划船，还是沿着雪地里的脚印，去禾木找一只走散的羊？
 
 [![年到万家 · 宏村月沼鱼灯，点击开始游戏](public/places/hongcun/moon-letter.webp)](https://nian.iamzhahui.cn/)

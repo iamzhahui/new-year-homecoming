@@ -1,3 +1,94 @@
+.atlas-share h2 {
+  margin: 0 0 16px;
+  color: #8e261b;
+  font-size: clamp(23px, 6vw, 30px);
+}
+.atlas-share-media {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 4vw, 20px);
+  text-align: left;
+  margin-bottom: 18px;
+}
+.atlas-share-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #65211136;
+}
+.atlas-share-media p {
+  margin: 0 0 6px;
+  font: 600 clamp(14px, 4vw, 16px)/1.45 system-ui;
+  text-wrap: pretty;
+}
+.atlas-share-media div a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border-top: 1px solid #a961382e;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #21534a;
+}
+.atlas-share-media div a:hover {
+  text-decoration: underline;
+}
+.atlas-share-media svg {
+  flex-shrink: 0;
+  width: 17px;
+}
+.atlas-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.atlas-share-actions button {
+  flex: 1 0 auto;
+  padding-inline: 10px;
+  box-shadow: none;
+}
+.atlas-share-actions button:first-child {
+  color: #fff3d9;
+  background: #a82c1b;
+}
+.atlas-share small {
+  display: block;
+  color: #805138;
+  margin-top: 10px;
+}
+@media (min-width: 520px) and (max-height: 510px) {
+  .atlas-share-sheet {
+    width: min(96%, 610px);
+    padding: 18px;
+  }
+  .atlas-share {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+  }
+  .atlas-share h2 {
+    grid-column: 2;
+    font-size: 22px;
+    margin: 0 32px 6px 0;
+    text-align: left;
+  }
+  .atlas-share-media { display: contents; }
+  .atlas-share-media > a { grid-area: 1 / 1 / 6 / 2; }
+  .atlas-share-media div {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .atlas-share-media p { display: none; }
+  .atlas-share-media div a { gap: 4px; font-size: 13px; }
+  .atlas-share input { min-width: 0; margin-bottom: 8px; }
+  .atlas-share small { margin-top: 6px; }
+}
 .festival {
   position: absolute;
   inset: 0;

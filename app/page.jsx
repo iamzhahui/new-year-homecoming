@@ -13,6 +13,9 @@ import {
   Plane,
   PartyPopper,
   Copy,
+  Download,
+  Play,
+  Share2,
   MapPin,
 } from "lucide-react";
 import "./festival.css";
@@ -198,6 +201,74 @@ function Countdown({tr}){
  const sec=Math.max(0,Math.floor((Date.parse("2027-02-06T00:00:00+08:00")-now)/1000))
  return <div className="springtime">{!now?'丁未 · 2027':sec===0?tr("新春快乐|Happy New Year"): <>{tr("距春节 |New Year in ")}<b>{Math.floor(sec/86400)}</b>{tr(" 天 | days ")}{[sec/3600%24,sec/60%60,sec%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')}</>}</div>
 }
+// This panel only receives the public atlas URL, never the room or greeting link.
+function AtlasShare({ tr, url, close }) {
+  const field = useRef(null);
+  const heading = useRef(null);
+  const [notice, setNotice] = useState("");
+  const title = tr("年到万家|A Thousand New Year Lights");
+  const text = tr("九城有 144 盏灯。你想在哪儿点亮第一盏？|Nine stops, 144 lanterns. Where will you light the first one?");
+  useEffect(() => {
+    const previous = document.activeElement;
+    heading.current?.focus({ preventScroll: true });
+    const dismiss = event => {
+      if (event.key === "Escape") close("");
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [close]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(tr("试玩链接已复制|Game link copied"));
+    } catch {
+      field.current?.select();
+      setNotice(tr("请手动复制选中的链接|Copy the selected link manually"));
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ title, text, url });
+    } catch (error) {
+      if (error.name !== "AbortError") setNotice(tr("请使用复制链接分享|Use Copy link to share instead"));
+    }
+  }
+  return (
+    <div className="atlas-share">
+      <h2 ref={heading} tabIndex={-1}>{tr("一起去寻灯|Share the game")}</h2>
+      <div className="atlas-share-media">
+        <a href="/nian-poster.jpg" target="_blank" rel="noreferrer">
+          <img src="/nian-poster.jpg" width="1080" height="1440"
+            alt={tr("打开年到万家扫码海报|Open the game poster with QR code")} />
+        </a>
+        <div>
+          <p>{text}</p>
+          <a href="/nian-poster.jpg" download="nian-poster.jpg">
+            <Download />{tr("保存海报|Save poster")}
+          </a>
+          <a href="/nian-trailer.mp4" target="_blank" rel="noreferrer">
+            <Play />{tr("看 24 秒实机|24s trailer")}
+          </a>
+          <a href="/nian-trailer.mp4" download="nian-trailer.mp4">
+            <Download />{tr("保存短片|Save video")}
+          </a>
+        </div>
+      </div>
+      <input aria-label={tr("公开试玩链接|Public game link")} ref={field} readOnly value={url}
+        onFocus={event => event.target.select()} onClick={event => event.target.select()} />
+      <div className="atlas-share-actions">
+        <button onClick={copy}><Copy />{tr("复制链接|Copy link")}</button>
+        {typeof navigator.share === "function" &&
+          <button onClick={share}><Share2 />{tr("发给朋友|Share")}</button>}
+      </div>
+      <small role="status">{notice || tr("公开链接不含房间号和贺卡。|Room and card details stay private.")}</small>
+    </div>
+  );
+}
+
 export default function Page() {
   const [walking,walkTo]=useState(null)
   const [en, E] = useState(false),
@@ -570,14 +641,15 @@ export default function Page() {
       )}
       {panel && (
         <div className="veil" onClick={() => P("")}>
-          <section onClick={(e) => e.stopPropagation()}>
+          <section className={panel === "share" ? "atlas-share-sheet" : undefined}
+            onClick={(e) => e.stopPropagation()}>
             <aside>{button("关闭|Close", <X />, () => P(""))}</aside>
             {panel === "room" && (
               <>
                 <h2>{tr("一起过年|Travel together")}</h2>
                 {city < 0 && <>
-                  <button onClick={() => { U(atlasLink(location.href, en)); Y(false); P("link"); }}>
-                    <Copy />{tr("分享九城试玩链接|Share the game")}
+                  <button onClick={() => P("share")}>
+                    <Share2 />{tr("分享九城试玩链接|Share the game")}
                   </button>
                   <p>{tr("杭州·三潭印月：两位朋友分工划桨、挂灯、合影。进入西湖同游后复制邀请链接。|Hangzhou · Three Pools: two friends row, hang a lantern and take a photo. Open the lake room to copy your invite.")}</p>
                   <button onClick={inviteWestLake}>{tr("开启西湖双人同游|Start West Lake co-op")}</button>
@@ -670,6 +742,7 @@ export default function Page() {
                 <button onClick={() => P("")}>{tr("收下祝福|Accept")}</button>
               </>
             )}
+            {panel === "share" && <AtlasShare tr={tr} url={atlasLink(location.href, en)} close={P} />}
             {panel === "link" && (
               <>
                 <h2>{tr("分享链接|Share link")}</h2>

@@ -6,6 +6,9 @@ https://nian.iamzhahui.cn/
 The game includes AI-assisted art and sound. Production notes and asset credits
 https://github.com/iamzhahui/new-year-homecoming/tree/main/docs/stations
 
+宣传海报取自宏村站《月沼鱼灯》画面。九城短片为本项目游戏实录，配乐选自北京站《胡同应春》。
+The poster uses the game's Hongcun artwork. The trailer features gameplay from all nine stops and the Beijing track Hutong Spring.
+
 以下许可适用于对应的软件组件。
 The following notices apply to the named components.
 

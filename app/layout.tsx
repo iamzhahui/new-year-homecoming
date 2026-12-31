@@ -28,6 +28,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           name: "年到万家", alternateName: "A Thousand New Year Lights",
           url, description, image,
           inLanguage: ["zh-CN", "en"], gamePlatform: "Web browser",
+          trailer: {
+            "@type": "VideoObject", name: "年到万家 · 九城寻灯",
+            description: "从阿勒泰禾木的雪夜到杭州西湖，24 秒看遍九城新春游戏画面。",
+            thumbnailUrl: url + "nian-poster.jpg", contentUrl: url + "nian-trailer.mp4",
+            uploadDate: "2027-01-01", duration: "PT24S", inLanguage: "zh-CN",
+          },
           isAccessibleForFree: true,
           offers: { "@type": "Offer", price: "0", priceCurrency: "CNY", url },
         }) }} />

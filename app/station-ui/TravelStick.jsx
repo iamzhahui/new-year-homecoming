@@ -42,6 +42,7 @@ export function TravelStick({ className, tr, onStart, onMove }) {
   function start(e) {
     if (active.current || e.button !== 0) return;
     e.preventDefault();
+    e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     active.current = { id: e.pointerId, node: e.currentTarget, move: onMove };
     onStart?.();

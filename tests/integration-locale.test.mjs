@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readAtlasEnglish, writeAtlasEnglish } from "../app/integration-locale.mjs";
+import { atlasLink, landingEnglish, readAtlasEnglish, writeAtlasEnglish } from "../app/integration-locale.mjs";
 import { hangzhouRoomMessage, HANGZHOU_ROOM_MESSAGES } from "../app/hangzhou-room.mjs";
 
 const memory = () => {
@@ -27,4 +27,17 @@ test("Every West Lake room error has meaningful English and Chinese variants", (
     assert.doesNotMatch(hangzhouRoomMessage(key,true), /[\u3400-\u9fff]/);
   }
   assert.equal(hangzhouRoomMessage("unrecognized",true),hangzhouRoomMessage("unavailable",true));
+});
+
+test("public links omit room codes, cards and referrers and do not overwrite local language", () => {
+  const href = "https://nian.iamzhahui.cn/?westLakeRoom=private&utm_source=abc#room=private&wish=secret";
+  assert.equal(atlasLink(href, false), "https://nian.iamzhahui.cn/");
+  assert.equal(atlasLink(href, true), "https://nian.iamzhahui.cn/?lang=en");
+  const guest = memory();
+  assert.equal(landingEnglish("?lang=en", guest), true);
+  assert.equal(readAtlasEnglish(guest), false);
+  writeAtlasEnglish(true, guest);
+  assert.equal(landingEnglish("?lang=zh", guest), false);
+  assert.equal(landingEnglish("?lang=other", guest), true);
+  assert.equal(readAtlasEnglish(guest), true);
 });

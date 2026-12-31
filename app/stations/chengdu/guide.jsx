@@ -100,7 +100,7 @@ function FlowerBook({t,book,change,hide}){
   </div>;
 }
 
-function PaintedMap({area,points,t,book,player,choose,highlight,showFlowers,route,selected}){
+export function PaintedMap({mini,area,points,t,book,player,choose,highlight,showFlowers,route=[],selected}){
   const grove=area.id==="grove",main=area.id==="main";
   const [px,py]=project(area,player.pos);
   return <StationMapSurface className="cd-map-surface"><div className="cd-plan" data-area={area.id}>
@@ -202,7 +202,10 @@ function PaintedMap({area,points,t,book,player,choose,highlight,showFlowers,rout
         fill="none" points={route.map(p=>{const [x,y]=project(area,p);return [x*3.6,y*4.38].join(",");}).join(" ")}/>}
       <path d="M31 51L38 25 45 51 38 46Z" fill="#233f3a"/>
       <text x="38" y="20" fontSize="14" textAnchor="middle" fill="#29443b">N</text>
+      {mini&&routePoints(area,book).map(p=>{const [x,y]=project(area,p.pos);return <circle key={p.id} cx={x*3.6} cy={y*4.38} r="7" fill="#774831"/>;})}
+      {mini&&<circle cx={px*3.6} cy={py*4.38} r="13" fill="#c83a1b" stroke="white" strokeWidth="3"/>}
     </svg>
+    {!mini&&<>
     {main&&<button className="cd-embroidered" onClick={showFlowers} aria-label={t("寻芙蓉线索|Flower clues")}>
       <Hibiscus found={book.blooms}/>
       <b>{t("寻芙蓉|Blooms")} · {book.blooms.length}/5</b>
@@ -215,6 +218,7 @@ function PaintedMap({area,points,t,book,player,choose,highlight,showFlowers,rout
     })}
     {player.area===area.id&&<div className="cd-position" aria-label={t("我的位置|Here")}
       style={{left:u(px),top:u(py),transform:`translate(-50%,-50%) rotate(${player.yaw-45}deg)`}}><Navigation/></div>}
+    </>}
   </div></StationMapSurface>;
 }
 
@@ -371,6 +375,7 @@ export function Journal(props){
 export function TimePanel(props){
   const {t,book,change,hide}=props;
   return <Panel {...props} label={t("光景|Light & time")} style="cd-settings">
+    <button className="cd-transfer" onClick={props.help}>{t("怎么玩|How to play")}</button>
     <div className="cd-time-list">{modes.map(([id,name])=>{
       const Icon=skies[id];
       return <button key={id} aria-pressed={book.mode===id} onClick={()=>{change({...book,mode:id});hide();}}>

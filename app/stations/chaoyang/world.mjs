@@ -1,3 +1,4 @@
+import {nightShells} from "../../station-ui/night-shells.mjs";
 import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
@@ -122,7 +123,7 @@ export function frame(area, show, aspect) {
   return { camera, photo, lead, pose };
 }
 
-export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVisit) {
+export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVisit, firework) {
   const { root, area } = await load(signal);
   const nav = navigatorFor(area);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(68, 1, .065, 320);
@@ -139,6 +140,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
   counter(scene);
   const lamps = lanterns(scene);
   const trailLights = lanternModels(scene, "chaoyang", { area }, compact);
+  const showShells=nightShells(scene,firework);
   const strikeGong = gongStriker(scene);
   const actors = troupe(scene, area.route);
   const blooms = illuminations(scene);
@@ -315,6 +317,7 @@ export async function startWorld(canvas, signal, onHud, onProblem, onStep, onVis
     const sky = lights.update(cam, elapsed, show?.night ? 4 : mode, reduced, Date.now() + clockOffset, key);
     lamps(cam,show,reduced);
     trailLights(cam, reduced ? 0 : elapsed, sky.weights[3], !show && !practice);
+    showShells(cam, reduced ? 0 : elapsed, sky.weights[3], !show && !practice);
     strikeGong(show,reduced);
     if (!partner || !guest || reduced || distance(guest, partner) > 8) guest = partner;
     else {

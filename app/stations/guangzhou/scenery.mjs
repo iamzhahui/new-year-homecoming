@@ -1,3 +1,4 @@
+import {nightShells} from "../../station-ui/night-shells.mjs";
 import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -190,7 +191,7 @@ function illuminate(scene,zone,renderer,lamps,low,clock) {
   };
 }
 
-export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loadModel}) {
+export async function makeScenery({firework,canvas,zone,nav,signal,progress,low,clock,loadModel}) {
   const renderer = new T.WebGLRenderer({
     canvas, alpha:false, antialias:!low, powerPreference:"high-performance",
   });
@@ -217,6 +218,7 @@ export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loa
     const people=populate(scene,zone,low,nav);
     const decor=furnish(scene,zone,disposeTree);
     const trailLights=lanternModels(scene,"guangzhou",{zone,eyeHeight},low);
+    const showShells=nightShells(scene,firework);
     preview=turntable(renderer,disposeTree);
     const lighting=illuminate(scene,zone,renderer,finish.lamps,low,clock);
     let width=0,height=0,ratio=0;
@@ -250,6 +252,7 @@ export async function makeScenery({canvas,zone,nav,signal,progress,low,clock,loa
       const glow=lighting(camera,phase,now);
       decor.tick(glow,now,still);
       trailLights(camera,still?0:now*.001,glow,!view&&!fixed);
+      showShells(camera,still?0:now*.001,glow,!view&&!fixed);
       people.tick(camera,view,now,still);
       renderer.render(scene,camera);
     }

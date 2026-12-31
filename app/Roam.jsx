@@ -1,3 +1,4 @@
+import {TravelStick} from "./station-ui/TravelStick.jsx";
 import { useEffect, useRef, useState } from "react";
 import "./roam.css";
 const games = {
@@ -186,27 +187,13 @@ export default function Roam({ station: { id, name }, tr, close, mute }) {
               ))}
             </aside>
           )}
-          <footer>
-            {[
-              ["ArrowLeft", "↶"],
-              ["KeyA", "←"],
-              ["KeyW", "↑"],
-              ["KeyS", "↓"],
-              ["KeyD", "→"],
-              ["ArrowRight", "↷"],
-            ].map(([k, s]) => (
-              <button
-                key={k}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  api.current.keys.add(k);
-                }}
-                onLostPointerCapture={() => api.current.keys.delete(k)}
-              >
-                {s}
-              </button>
-            ))}
-          </footer>
+          {!game && <TravelStick className="nyh-activity-stick" tr={tr} onMove={(x,y)=>{
+            const held=api.current?.keys;
+            if(!held)return;
+            for(const [code,on] of [["KeyW",y>.25],["KeyS",y<-.25],["KeyA",x<-.25],["KeyD",x>.25]]){
+              if(on)held.add(code);else held.delete(code);
+            }
+          }}/>}
           {!game && (
             <section>
               {near ? (

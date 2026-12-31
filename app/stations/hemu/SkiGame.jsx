@@ -1,3 +1,4 @@
+import {TravelStick} from "../../station-ui/TravelStick.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -55,31 +56,6 @@ function History({ run, id, tr, previous }) {
         {previous && tr(" · 金线是此前最佳| · Gold is your previous best")}
       </small>
     </div>
-  );
-}
-
-function TouchKey({ session, action, label, children, className = "" }) {
-  function end() {
-    session.current?.hold(action, false);
-  }
-  return (
-    <button
-      className={className}
-      aria-label={label}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        session.current?.hold(action, true);
-      }}
-      onLostPointerCapture={end}
-      onPointerCancel={end}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") session.current?.hold(action, true);
-      }}
-      onKeyUp={end}
-      onBlur={end}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -359,29 +335,15 @@ function Run({ api, tr, initial, previous, complete, back, exit, again, viewSwit
             {right && !climb && <ArrowRight />}
             {!climb && <small>{Math.round(run.v * 3.6)} km/h</small>}
           </div>
-          {climb ? (
-            <div className="hem-ascend">
-              <p>
-                {tr("上推撑杖，松手后毛皮就会抓住雪面|Push up and hold to climb. The grain grips when you stop.")}
-              </p>
-              <TouchKey {...{ session }} action="pole" label={tr("撑杖|Push")}>
-                <MountainSnow />
-                {tr("按住撑杖 · W|Hold to climb · W")}
-              </TouchKey>
-            </div>
-          ) : (
-            <div className="hem-ski-pad">
-              <TouchKey session={session} action="left" label={tr("左转|Left")}>
-                <ArrowLeft /> A
-              </TouchKey>
-              <TouchKey session={session} action="brake" label={tr("刹车|Brake")}>
-                {tr("刹车|Brake")} S
-              </TouchKey>
-              <TouchKey session={session} action="right" label={tr("右转|Right")}>
-                D <ArrowRight />
-              </TouchKey>
-            </div>
-          )}
+          <TravelStick key={run.phase} className="nyh-activity-stick" tr={tr} onMove={(x,y)=>{
+            const game=session.current;
+            if(!game)return;
+            game.input.steer=climb?0:x;
+            game.input.dragBrake=!climb&&y<-.27;
+            const pole=climb&&y>.25;
+            if(pole&&!game.input.dragPole)game.push();
+            game.input.dragPole=pole;
+          }}/>
         </>
       )}
       {motion === "on" && (

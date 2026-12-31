@@ -1,3 +1,4 @@
+import {TravelStick} from "../../station-ui/TravelStick.jsx";
 import {ArrowLeft,ArrowRight,Flower2,Pause,Play,RotateCcw,X} from "lucide-react";
 import {prize,flowers} from "./river.mjs";
 import {FishArt} from "./Lantern";
@@ -8,7 +9,7 @@ export function RiverIntro({book,t,start,visit}){
     <h2>{t("鱼灯游水圳|River lights")}</h2>
     {book.lamp&&<div className="hc-artboard hc-night"><FishArt lamp={book.lamp} t={t} lit/></div>}
     <p>{t("入夜，灯上的鱼落进了倒影。跟它穿过石板，游到南湖画桥下。|At night, a fish slips into its reflection. Swim beneath the slabs all the way to the bridge.")}</p>
-    <p>{t("点屏幕左右两边，或按方向键，让灯影接住梅花。集满八朵，解锁拍照用的「梅影笺」。|Tap either side or use the arrow keys to catch blossoms. Eight unlock the Plum frame.")}</p>
+    <p>{t("左右推摇杆，或按方向键，让灯影接住梅花。集满八朵，解锁拍照用的「梅影笺」。|Move the stick sideways or use the arrow keys to catch blossoms. Eight unlock the Plum frame.")}</p>
     <div className="hc-row">
       {book.lamp?<><button className="hc-primary" onClick={()=>start(false)}><Play/>{t("顺流出发|Go with the flow")}</button>
         <button onClick={()=>start(true)}>{t("慢游 · 逐朵停靠|Wait at each flower")}</button>
@@ -28,16 +29,16 @@ export function RiverControls({river:r,t,api}){
     </div>
     <button className="hc-pause" onClick={()=>api.current?.pauseRiver()} aria-label={t(r.paused?"继续|Resume":"暂停|Pause")}>{r.paused?<Play/>:<Pause/>}</button>
     <div className="hc-steering">
-      <button onClick={()=>api.current?.steer(-1)} aria-pressed={r.aim===-1} aria-label={left} disabled={r.paused}><ArrowLeft/></button>
       <div className={r.approach?"is-close":""} role="status">{t(hint)}
         {r.approach&&<b>{r.turn===-1?<><ArrowLeft/>{left}</>:<>{right}<ArrowRight/></>}</b>}
       </div>
-      <button onClick={()=>api.current?.steer(1)} aria-pressed={r.aim===1} aria-label={right} disabled={r.paused}><ArrowRight/></button>
     </div>
+    {!r.paused&&<TravelStick className="nyh-activity-stick" tr={t}
+      onMove={x=>{if(Math.abs(x)>.25)api.current?.steer(Math.sign(x));}}/>}
     {r.paused&&<div className="hc-veil">
       <div className="hc-sheet" role="dialog" aria-modal="true">
         <h2>{t("歇在水边|A riverside break")}</h2>
-        <p>{t("点左或右就能换边，灯影会在石板下穿过去。|Tap left or right to switch sides. The fish glides beneath the stones.")}</p>
+        <p>{t("左右推摇杆就能换边，灯影会在石板下穿过去。|Steer left or right to switch sides. The fish glides beneath the stones.")}</p>
         <div className="hc-row">
           <button className="hc-primary" onClick={()=>api.current?.pauseRiver()}><Play/>{t("接着游|Resume swim")}</button>
           <button onClick={()=>api.current?.endRiver()}><X/>{t("结束这趟|End trip")}</button>

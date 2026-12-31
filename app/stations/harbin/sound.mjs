@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 // Original pentatonic motifs and filtered noise. Created by a user gesture.
 const pitch=[392,440,523.25,587.33,659.26,784,880];
 export function sound(options) {
@@ -100,5 +101,5 @@ export function sound(options) {
     if (!ctx || options.mute) return;
     notes.forEach((n,i)=>voice(pitch[n],1.06,.21,i*.48));
   }
-  return {resume,setLevels,hit,score,melody,close(){ctx?.close().catch(()=>{});}};
+  return {firework:()=>burstSound(ctx,fx),resume,setLevels,hit,score,melody,close(){ctx?.close().catch(()=>{});}};
 }

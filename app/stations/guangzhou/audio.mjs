@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 // All sound is synthesized locally. No media permissions, playback before a
 // gesture, external recordings, or ambient audio from the listener's device.
 const tune = [
@@ -89,6 +90,7 @@ export function streetAudio(signal,initial) {
     schedule();
   }
   function sound(type) {
+    if(type==="firework")return burstSound(ctx,fx);
     if(!ctx||ctx.state!=="running"||settings.mute||document.hidden)return;
     const t=ctx.currentTime;
     switch (type){

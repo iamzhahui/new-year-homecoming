@@ -110,19 +110,3 @@
  @keyframes lt-enter {from{opacity:0;translate:0 7px}}
  @keyframes lt-sway {0%{transform:rotate(-15deg) scale(.68)}50%{transform:rotate(9deg)}80%{transform:rotate(-4deg)}}
 }
-
-/* The larger shared joystick now occupies the old desktop flower-market map slot. */
-.gz-station:has(.nyh-hud) button.gz-mini,
-.cy-stage:has(.nyh-hud) button.cy-mini {
- top:calc(max(20px,env(safe-area-inset-top)) + 66px);bottom:auto;left:auto;
- right:max(18px,env(safe-area-inset-right));width:124px;height:124px;
-}
-@media(max-width:760px) {
- .cy-stage:has(.nyh-hud) button.cy-mini,.gz-station:has(.nyh-hud) button.gz-mini {
-  top:calc(max(8px,env(safe-area-inset-top)) + 100px);right:max(8px,env(safe-area-inset-right));
-  width:92px;height:92px;
- }
-}
-@media(max-height:440px){
- .cy-stage:has(.nyh-hud) button.cy-mini,.gz-station:has(.nyh-hud) button.gz-mini{display:none}
-}

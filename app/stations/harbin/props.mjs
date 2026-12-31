@@ -679,6 +679,7 @@ function crown(parent) {
 }
 
 function fireworks(parent) {
+  let previous=-1;
   const count=241;
   const rng=seeded(38);
   const geometry=new T.BufferGeometry();
@@ -695,11 +696,14 @@ function fireworks(parent) {
     vertexColors:true, size:.21,transparent:true,blending:T.AdditiveBlending,depthWrite:false
   })));
   sparks.frustumCulled=false;
-  return (s,still)=>{
+  return (s,still,fire)=>{
     const show=s?.id==="finale" && s.stage!=="choose";
     const age=show ? s.t%(showBeat*3) : s?.done ? s.t-s.finish:9;
     sparks.visible=(show || s?.id==="stage" && age<5.1) && !still;
-    if (!sparks.visible) return;
+    if (!sparks.visible) {previous=-1;return;}
+    const beat=Math.floor(age/(show?showBeat:.67));
+    if(beat!==previous&&beat<3)fire?.();
+    previous=beat;
     for (let i=0;i<count;i++) {
       const group=i%3;
       const a=Math.max(0,age-(show?showBeat:.67)*group);
@@ -780,7 +784,7 @@ export function props(scene,camera,plan,cast) {
     align(time,s,game.book);
     fish(s,camera.aspect,game.book);
     slid(s,time);dance(s,time);top(s,still);river(s,time,game.book);pear(s);stage(s,still);
-    portrait(s,time,camera.aspect,clean);fire(s,still);
+    portrait(s,time,camera.aspect,clean);fire(s,still,game.audio.firework);
     bloom(s,game.book,time,still);
   };
 }

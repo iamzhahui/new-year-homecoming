@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 // Short, locally synthesised cues. The AudioContext starts only on a gesture.
 export function soundscape() {
   let audio, master, buffer, breeze;
@@ -95,10 +96,7 @@ export function soundscape() {
         rustle(0.48, 0.22, 770);
         for (let i = 1; i < 6; i++) rustle(0.47, 0.075, 1700 + i * 212, audio.currentTime + i * 0.113);
       } else if (name === "bloom") {
-        rustle(0.98, 0.22, 93);
-        rustle(0.39, 0.115, 386);
-        tone(91, 0.67, 0.1, 0, 0.39);
-        for (let i = 0; i < 6; i++) rustle(0.12, 0.026, 1980 + i * 310, audio.currentTime + 0.21 + i * 0.058);
+        burstSound(audio,master);
       } else if (name === "throw" || name === "snow") rustle(0.3, 0.28, 1260);
       else
         (name === "win" ? [523, 659, 784, 1047] : name === "bell" ? [880, 1320] : [587, 784]).forEach((f, i) =>

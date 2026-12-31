@@ -11,7 +11,7 @@ import {bloomById} from "./blooms.mjs";
 import {encodeShot} from "./art.mjs";
 import {soundscape} from "./sound.mjs";
 import {arrivalAssets} from "./assets.mjs";
-import {Atlas,Help,Journal,TimePanel,skies} from "./guide.jsx";
+import {Atlas,PaintedMap,Help,Journal,TimePanel,skies} from "./guide.jsx";
 import {StationHeader,StationArrival,useStationLanguage} from "../../station-ui/StationUI.jsx";
 import "../../station-ui/station-ui.css";
 import "./station.css";
@@ -224,6 +224,7 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
     const {settings}=live.current;
     const volume=soundscape(live.current.muted);audio.current=volume;
     const callbacks={
+      firework:volume.firework,
       chime(event){volume.play(event==="finish"?"gong":"china",.341);},
       report,light(info){setLight(info);volume.shower(info.shower);},
       area(a,all){setZone(a);setZones(all);volume.room(a.id);report({...init,area:a.id,pos:a.spawn.slice(0,2)});},
@@ -264,7 +265,7 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
     <canvas ref={canvas} className="cd-scene" tabIndex={0} aria-label={t("成都街景，W/↑ 前进，S/↓ 后退，A/D 平移，左右键转身|Chengdu. W/up forward, S/down back, A/D strafe, left/right turn")}/>
     <div className="cd-shade" aria-hidden="true"/>
     {active&&<>
-      <StationHeader city="成都|Chengdu" place={near?.name||near?.title||near?.sign||districts[zone.id]} tr={t} en={en}
+      <StationHeader mapPreview={<PaintedMap mini area={zone} {...{player,book,t}}/>} city="成都|Chengdu" place={near?.name||near?.title||near?.sign||districts[zone.id]} tr={t} en={en}
         onLanguage={switchLanguage} onBack={onClose||close} onTime={()=>setPanel("sky")} clockOffset={clockOffset}
         replay={book.mode!=="local"||!!light?.replay} replayTime={light?.replay?t("晨景|Morning"):book.mode!=="local"?t(modes.find(m=>m[0]===book.mode)?.[1]):null}
         lanterns={lanternTrail("chengdu",byId,player.near,id=>choose(byId[id].area,id),{
@@ -273,7 +274,7 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
           progress:collect?book.prints.length+"/3":book.done.length+"/"+placesCount,onClick:collect?()=>guide(collect.id):()=>setPanel("map")}}
         actions={[
           {id:"map",run:()=>setPanel("map")},{id:"book",run:()=>setPanel("journal"),badge:book.done.length>0},
-          {id:"photo",run:()=>begin("photo")},{id:"settings",run:()=>setPanel("help")},
+          {id:"photo",run:()=>begin("photo")},
           {id:"view",active:!book.follow,run:toggleView},
           {id:muted?"mute":"sound",run:toggleSound}
         ]}/>
@@ -309,7 +310,7 @@ export default function ChengduStation({close,onClose,mute=false,onMute,low=fals
       leave={leave} journal={()=>{leave();setPanel("journal");}} award={award} school={()=>begin("school")} duet={()=>begin("duet")} capture={capture} retry={()=>begin(game)} guide={guide} next={next}/>}
     {ready&&panel==="map"&&<Atlas {...menu} initial={targetArea}/>}
     {ready&&(panel==="journal"||panel==="album")&&<Journal {...menu} field={field} photos={photos} album={panel==="album"} local={local}/>}
-    {ready&&panel==="sky"&&<TimePanel {...menu}/>}
+    {ready&&panel==="sky"&&<TimePanel {...menu} help={()=>setPanel("help")}/>}
     {ready&&panel==="help"&&<Help {...menu}/>}
     {toast&&<div role="status" className="cd-toast">{toast}</div>}
     {!ready&&<StationArrival city="成都|Chengdu" region="四川 · 成都|Chengdu, Sichuan" title={districts[status.id]||districts.main}

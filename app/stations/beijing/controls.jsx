@@ -77,18 +77,17 @@ export function GuidePage({t,title,children,close,kind}) {
   </section>;
 }
 
-export function Top({t,hud,settings,change,actions,exit,book,clockOffset,task,lanterns}) {
+export function Top({mapPreview,t,hud,settings,change,actions,exit,book,clockOffset,task,lanterns}) {
   const {phase,mute}=settings;
   return <StationHeader city="北京什刹海|Shichahai" place={hud.near?.name||"胡同街巷|Hutong lanes"} tr={t}
     en={settings.en} onLanguage={value=>change("en",value)}
-    onBack={exit} onTime={actions.clock} clockOffset={clockOffset}
+    onBack={exit} mapPreview={mapPreview} onTime={actions.settings} clockOffset={clockOffset}
     replay={!!phase} replayTime={phase?t(phases[phase]):undefined} task={task} lanterns={lanterns}
     actions={[
       {id:"map",run:actions.map},
       {id:"book",run:actions.book,badge:stampCount(book)>0},
       {id:"photo",run:actions.camera},
       {id:"view",active:settings.first,run:()=>change("first",!settings.first)},
-      {id:"settings",run:actions.settings},
       {id:mute?"mute":"sound",run:()=>change("mute",!mute),label:mute?"开启声音|Unmute":"静音|Mute"},
     ]}/>;
 }
@@ -130,11 +129,6 @@ export function Walking({t,hud,api,settings,change,interact,mission,book,cancel,
   </>;
 }
 
-function Hold({code,api,children}) {
-  return <button onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);api.current.key(code,true);}}
-    onLostPointerCapture={()=>api.current?.key(code,false)} onPointerCancel={()=>api.current?.key(code,false)}
-    onClick={e=>{if(e.detail===0){api.current.key(code,true);api.current.key(code,false);}}}>{children}</button>;
-}
 export function RideBar({t,hud:{riding:r},api,leave}) {
   if(!r)return null;
   return <>
@@ -145,11 +139,8 @@ export function RideBar({t,hud:{riding:r},api,leave}) {
       <button className="bj-sub" aria-pressed={r.assist} onClick={()=>api.current.toggleAssist()}>{r.assist&&<Check/>}{t("领滑|Assist")}</button>
     </div>
     <div className="bj-compass"><ArrowUp style={{transform:"rotate("+r.angle+"rad)"}}/></div>
-    <div className="bj-ridepad">
-      <div><Hold api={api} code="ArrowLeft"><ArrowLeft/>{t("左|Left")}</Hold><Hold code="ArrowRight" api={api}>{t("右|Right")}<ArrowRight/></Hold></div>
-      <div><Hold api={api} code="KeyS">{t("刹车|Brake")}</Hold><Hold code="KeyW" api={api}>{t("撑杆|Push")}</Hold></div>
-    </div>
-    <div className="bj-keytip">{t("W 撑杆　A / D 转向　S 刹车|W push · A / D steer · S brake")}</div>
+    <TravelStick className="nyh-activity-stick" tr={t} onMove={(x,y)=>api.current?.movePad(x,y)}/>
+    <div className="bj-keytip">{t("上推撑杆　左右转向　下拉刹车|Push up · Steer sideways · Pull back to brake")}</div>
   </>;
 }
 

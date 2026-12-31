@@ -1,3 +1,4 @@
+import {nightShells} from "../../station-ui/night-shells.mjs";
 import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import { walkAxes } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
@@ -279,6 +280,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
       next.cast=scenery(scene,zone,model,library,env,low,still);
       // Portals and temporary print clues have their own markers.
       next.trailLights=lanternModels(scene,"chengdu",{zone,byId,standingHeight},low);
+      next.showShells=nightShells(scene,callbacks.firework);
       ensureLive(signal);
       next.architecture=zone;
       world=next;area={...zone,blocks:[...zone.blocks,...next.cast.people]};
@@ -561,6 +563,7 @@ export async function walk(canvas,callbacks,signal,options,assets){
     const cheer=area.id==="main"&&(showUntil>elapsed||action.celebrate);
     world.env.frame(elapsed,!!cheer,action);
     world.trailLights(camera,still?0:elapsed,1-world.env.uniforms.day.value,!action.id);
+    world.showShells(camera,still?0:elapsed,1-world.env.uniforms.day.value,!action.id);
     world.cast.frame(elapsed,dt,action,camera,!!cheer,avatar);
     const trail=racing()?action.parade.trail:auto;
     route.draw(trail.length?[pos,...trail]:[],still?0:elapsed,area);

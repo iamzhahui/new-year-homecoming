@@ -52,7 +52,7 @@ export async function startMarket({canvas,signal,api,progress,onReady,onPose,onI
   let clockOffset=0,followed=null,role=null;
   const clock=()=>new Date(Date.now()+clockOffset);
   const loadModel=read=>requestMarket(zone.model+"?v=guangzhou-943b24c",signal,{read});
-  const world=await makeScenery({canvas,zone,nav,signal,progress,low,clock,loadModel});
+  const world=await makeScenery({firework:()=>api.sound?.("firework"),canvas,zone,nav,signal,progress,low,clock,loadModel});
   if(signal.aborted) return;
   const state={
     pos:zone.spawn.slice(0,2),yaw:dir(zone.spawn[2]),pitch:.17,

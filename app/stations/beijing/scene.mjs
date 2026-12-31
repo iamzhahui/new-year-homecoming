@@ -1,3 +1,4 @@
+import {nightShells} from "../../station-ui/night-shells.mjs";
 import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import { walkAxes, editableOrModified, travelAction, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
@@ -42,6 +43,7 @@ export async function roam(canvas,signal,options,events) {
   const climate=createWeather(scene,low);
   const view=street(scene,kit,low);
   const trailLights=lanternModels(scene,"beijing",{sites,height,roomAt},low);
+  const showShells=nightShells(scene,()=>events.cue("firework"));
   const cast=people(scene);
   const iceShow=rink(scene,cast,kit);
   const display=buildDisplays(scene,cast);
@@ -448,6 +450,7 @@ export async function roam(canvas,signal,options,events) {
     flock.update(cam,pos,time,conf.still,focus==="lens",conf.track?.site==="bridge");
     view(pos,light,time,conf.progress);
     trailLights(cam,conf.still?0:time,light.darkness,!conf.play&&!ride&&!focus&&!greeting);
+    showShells(cam,conf.still?0:time,light.darkness,!conf.play&&!ride&&!focus&&!greeting);
     const job=conf.play;
     if(gesture!==job){gesture=job;elapsed=0;impact=false;completed=null;}
     const beat=job?.beat;

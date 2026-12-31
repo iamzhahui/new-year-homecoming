@@ -64,7 +64,7 @@ export function initView(canvas,{model,plan},signal,game) {
   const ice=outfit(model,scene,renderer,plan);
   const season=winter(scene,plan);
   let grip;
-  const shells=nightSky(scene), personal=paperFirework(scene), motes=spirits(scene,camera), ring=chimes(camera);
+  const shells=nightSky(scene,game.audio.firework), personal=paperFirework(scene,game.audio.firework), motes=spirits(scene,camera), ring=chimes(camera);
   const crowd=people(scene,plan);
   const layer=new T.Scene(), hold=handLamp(layer);
   const animate=props(scene,camera,plan,crowd.cast);

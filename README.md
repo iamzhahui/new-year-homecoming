@@ -1,14 +1,32 @@
 # 年到万家 · A Thousand New Year Lights
 
-九站沉浸式 3D 新春漫游游戏：以地方民俗、真实地标为灵感，在城市里步行、做手作、集印记、留影，与朋友共同过年。2027 丁未羊年是第一季；年度装饰和年礼与城市资产分离，后续持续更新。
+[**免费试玩**](https://nian.iamzhahui.cn/) · [**Play in English**](https://nian.iamzhahui.cn/?lang=en) · [反馈体验 / Send feedback](https://github.com/iamzhahui/new-year-homecoming/issues/new)
 
-- [立即试玩（公开预览）](https://new-year-homecoming.zhahui.workers.dev/)
+西湖的第一盏水灯，离船头只有几桨。你会先去划船，还是沿着雪地里的脚印，去禾木找一只走散的羊？
+
+[![年到万家 · 宏村月沼鱼灯，点击开始游戏](public/places/hongcun/moon-letter.webp)](https://nian.iamzhahui.cn/)
+
+《年到万家》是一款中英文 3D 新春网页游戏。九座城藏着 144 盏灯，任选一座，找到三盏就能收下这座城的印记。手机和电脑都能玩，无需下载或注册。
+
+**第一趟怎么玩**
+
+- **一个人**　点击地图上的城市，打开左上角的寻灯任务。想去别处，点右上圆地图看路线。
+- **和朋友**　从首页「邀好友」进入「西湖双人同游」，把房间链接私发给朋友。想公开推荐游戏，用「分享九城试玩链接」，里面不含房间号。
+- **怎么走**　手机用左下圆摇杆移动，拖动画面环顾。电脑用 WASD 移动，左右方向键转身，E 互动，M 地图，J 手账，P 拍照。
+- **保存进度**　寻灯进度保存在当前浏览器中。建议用支持 WebGL 2 的现代浏览器直接打开，尽量别用无痕模式。旧试玩域名的本地进度不会自动迁移，[原入口仍保留](https://new-year-homecoming.zhahui.workers.dev/)。
+
+**A Thousand New Year Lights** is a free bilingual 3D browser game about Lunar New Year in China. Start anywhere on the map. Row across West Lake, follow tracks in the snow in Hemu, or solve a lantern mystery at Guangzhou’s flower market. Find three lanterns in a town to earn its seal. There are 144 to find across nine stops.
+
+[Play in English](https://nian.iamzhahui.cn/?lang=en) on desktop or mobile. Use WASD or the round joystick, drag to look around, and press E to interact. Open the round map for directions. For two-player co-op, choose **Invite → Start West Lake co-op** and send the private room link to a friend. Other stops are solo or local experiences.
+
+如果愿意告诉我们第一盏灯是在哪找到的，或在哪一步迷了路，请在 [Issues](https://github.com/iamzhahui/new-year-homecoming/issues) 留下城市、设备和浏览器。请勿公开房间链接或个人资料。
+
+## 九站与开发协作
+
 - [当前九站集成版本与联机能力](public/integration-stations.json)
 - [开发协作指南](CONTRIBUTING.md)
 
 九站： [杭州](docs/stations/hangzhou/integration.md) · [黄山宏村](docs/stations/hongcun/integration.md) · [北京什刹海](docs/stations/beijing/integration.md) · [阿勒泰禾木](docs/stations/hemu/integration.md) · [三亚](docs/stations/sanya/integration.md) · [哈尔滨](docs/stations/harbin/integration.md) · [汕头潮阳](docs/stations/chaoyang/integration.md) · [成都](docs/stations/chengdu/integration.md) · [广州](docs/stations/guangzhou/integration.md)。
-
-**第一次一起玩**：从首页地图选择杭州，打开西湖同游并复制真正的房间邀请链接。朋友从另一设备打开链接加入，轮流完成划桨、挂灯、合影与靠岸。杭州已验跨设备双人合作，其他城市的多人能力以当前清单和站点交付说明为准，不等于已开放线上联机。
 
 ## 本地开发
 

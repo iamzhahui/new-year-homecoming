@@ -37,14 +37,6 @@ import {StationHeader,StationArrival,StationMapSurface,translateStation} from ".
 import {Navigation,Footprints,X} from "lucide-react";
 
 const shape = (points) => points.map((p) => p.join(",")).join(" ");
-const keys = [
-  ["ArrowLeft", "↶", "左转", "Turn left"],
-  ["KeyA", "←", "左移", "Move left"],
-  ["KeyW", "↑", "前进", "Forward"],
-  ["KeyS", "↓", "后退", "Back"],
-  ["KeyD", "→", "右移", "Move right"],
-  ["ArrowRight", "↷", "右转", "Turn right"],
-];
 const greetings = [
   [
     "茶娘 · 过桥往西，湖边有龙井，也有新出炉的桂花糕。",
@@ -325,7 +317,7 @@ export default function Lake({
     return () => controller.abort();
   }, [still, low, attempt, onFail]);
   const race = state?.race;
-  const { p, local, port, boat, close: near, goal, shade, shop, west } = state || {};
+  const { p, local, port, boat, close: near, goal, shop, west } = state || {};
   const mapRoute=useMemo(()=>{if(!map||!p)return [];try{return itinerary(p,!!boat,mapFocus)}catch{return []}},[map,mapFocus,p?.[0],p?.[1],boat]);
   const mapDistance=mapRoute.reduce((sum,node,i)=>sum+dist(i?mapRoute[i-1].p:p,node.p),0);
 
@@ -530,12 +522,12 @@ export default function Lake({
   return (
     <div className={activity ? "lakeview inPools" : "lakeview"}>
       <canvas key={attempt} ref={canvas} aria-label={tr("杭州西湖漫游", "West Lake exploration")} />
-      {state&&!activity&&!error&&<StationHeader city="杭州|Hangzhou" place={west>=0?title(12+west):shop>=0?title(10+shop):near>=0?title(near):boat?"西湖船上|West Lake boat":"西湖环湖步道|Lakeside trail"} tr={t} en={en} onLanguage={onLanguage} onBack={close} clockOffset={clockOffset} onTime={()=>{book.open(null);show(false);openSettings(v=>!v)}} replay={replay!==null} replayTime={replay!==null?t(["日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][replay]):undefined}
+      {state&&!activity&&!error&&<StationHeader mapPreview={<Chart state={state} seals={seals}/>} city="杭州|Hangzhou" place={west>=0?title(12+west):shop>=0?title(10+shop):near>=0?title(near):boat?"西湖船上|West Lake boat":"西湖环湖步道|Lakeside trail"} tr={t} en={en} onLanguage={onLanguage} onBack={close} clockOffset={clockOffset} onTime={()=>{book.open(null);show(false);openSettings(v=>!v)}} replay={replay!==null} replayTime={replay!==null?t(["日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][replay]):undefined}
         lanterns={!race&&!order&&!outlook&&!journalOpen&&!map&&!settings&&!challenge&&!solo&&lanternTrail(
           "hangzhou", lampStops, west>=0?12+west:shop>=0?10+shop:near>=0?near:null,
           id=>guide(Number(id)), {moving:goal!==null, stop:()=>api.current.stop?.()})}
         task={race?{kind:"side",title:"五福行舟|Five blessings",progress:`${race.lit}/5`,onClick:()=>openBook(1)}:book.task?{kind:"main",title:book.task.title.join("|"),progress:book.log.replay!=null?t("重温|Replay"):`${book.log.step+1}/10`,onClick:()=>openBook(0)}:!book.log.days.includes(book.day)?{kind:"side",title:todayTask(book.day).title.join("|"),onClick:()=>openBook(1)}:{kind:"side",title:seals.length===10?"西湖十景已集齐|All ten scenes collected":title(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id)))),progress:`${seals.length}/10`,onClick:()=>{book.open(null);selectMap(Math.max(0,HANGZHOU_SCENES.findIndex(scene=>!seals.includes(scene.id))));show(true);openSettings(false)}}}
-        actions={[{id:"map",run:()=>{book.open(null);show(v=>!v);openSettings(false)},disabled:!!order||!!outlook},{id:"book",run:()=>openBook(0),disabled:!!order||!!outlook},{id:"photo",run:photo},{id:mute?"mute":"sound",run:setSound},{id:"settings",run:()=>{book.open(null);show(false);openSettings(v=>!v)}}]}/>}
+        actions={[{id:"map",run:()=>{book.open(null);show(v=>!v);openSettings(false)},disabled:!!order||!!outlook},{id:"book",run:()=>openBook(0),disabled:!!order||!!outlook},{id:"photo",run:photo},{id:mute?"mute":"sound",run:setSound}]}/>}
       {settings&&state&&!activity&&<section className="lakeUnifiedSettings" aria-label={t("旅行设置|Travel settings")}><header><strong>{t("旅行设置|Travel settings")}</strong><button onClick={()=>openSettings(false)} aria-label={t("关闭|Close")}><X size={19}/></button></header><p>{t("九站统一参考北京时间，观景回放不会改变真实时钟。|Beijing time guides every city; replay does not change the clock.")}</p><div className="lake-light-options">{[null,0,1,2,3].map((v,i)=><button key={i} aria-pressed={replay===v} onClick={()=>setReplay(v)}>{t(["实时|Live","日出|Dawn","白昼|Day","夕照|Sunset","夜晚|Night"][i])}</button>)}</div><button onClick={setSound}>{t(mute?"开启声音|Unmute":"静音|Mute")}</button></section>}
       {error||!state ? <StationArrival city="杭州|Hangzhou" region="浙江 · 杭州|Zhejiang · Hangzhou" title="西湖灯船迎岁|Lanterns on West Lake" subtitle="沿白堤开启西湖十景|Discover the ten scenes on Bai Causeway" art="/places/hangzhou/arrival.webp" tr={t} onBack={close} error={error?"湖景未能打开|Lake unavailable":null} onRetry={reload}/> : (
         !activity && (
@@ -640,28 +632,7 @@ export default function Lake({
                 en={en}
                 still={still}
               />
-            ) : (
-              <button
-                className="lakeMini"
-                aria-label={tr("打开环湖导览", "Open lake map")}
-                onClick={() => show(true)}
-              >
-                <Chart state={state} seals={seals} />
-                <small>
-                  {
-                    (en ? ["Dawn", "Day", "Sunset", "Night"] : ["朝阳", "晴昼", "晚霞", "夜晚"])[
-                      shade
-                    ]
-                  }{" "}
-                  ·{" "}
-                  {book.light !== null
-                    ? tr("借景", "Preview")
-                    : boat
-                      ? tr("舟上", "Afloat")
-                      : tr("步行", "Walking")}
-                </small>
-              </button>
-            )}
+            ) : null}
             {message && !book.notice && !challenge && !solo && !map && !order && (
               <div className="greeting" role="status">
                 {message}
@@ -843,33 +814,9 @@ export default function Lake({
                     hitRef={hitRef}
                   />
                 ) : null}
-                {!solo && !race && !challenge && !journalOpen && (
+                {!solo && !journalOpen && (
                   <TravelStick className="lakeStick" tr={t}
                     onMove={(right, forward) => api.current.stick?.(right, forward)} />
-                )}
-                {!solo && (race || challenge) && !journalOpen && (
-                  <div className="lakeKeys">
-                    {keys.map(([code, s, name, english]) => (
-                      <button
-                        key={code}
-                        aria-label={tr(name, english)}
-                        onPointerDown={(e) => {
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                          api.current.press?.(code);
-                        }}
-                        onLostPointerCapture={() => api.current.release?.(code)}
-                        onPointerCancel={() => api.current.release?.(code, true)}
-                        onClick={(e) => {
-                          if (e.detail === 0) {
-                            api.current.press?.(code);
-                            api.current.release?.(code);
-                          }
-                        }}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
                 )}
               </>
             )}

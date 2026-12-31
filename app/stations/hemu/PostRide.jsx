@@ -1,3 +1,4 @@
+import {TravelStick} from "../../station-ui/TravelStick.jsx";
 import { useEffect, useRef, useState } from "react";
 import { BellRing, ChevronsRight, Pause, Play, X } from "lucide-react";
 import { deliveries } from "./post.mjs";
@@ -43,17 +44,8 @@ export default function PostRide({ api, tr, book, save, close, viewSwitch }) {
         {ride.paused ? tr("停在雪道边|Paused") : tr(byId[stop.place].name)} <small>{ride.remain} m</small>
       </div>
       <div className="hem-post-drive">
-        <div className="hem-post-directions">
-          {[
-            ["左看|Left", 0.96],
-            ["向前|Front", 0],
-            ["右看|Right", -0.96],
-          ].map(([label, v]) => (
-            <button key={v} aria-pressed={ride.orbit === v} onClick={() => act("view", v)}>
-              {tr(label)}
-            </button>
-          ))}
-        </div>
+        <TravelStick className="nyh-activity-stick" tr={tr}
+          onMove={x=>api.current?.postAction("view",Math.abs(x)<.25?0:-Math.sign(x)*.96)}/>
         <div className="hem-ski-pad">
           <button onClick={() => act("pause")}>
             {ride.paused ? <Play /> : <Pause />}

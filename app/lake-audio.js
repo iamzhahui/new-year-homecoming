@@ -1,3 +1,4 @@
+import {burstSound} from "./station-ui/firework-sound.mjs";
 // Short, gesture-unlocked effects. Only one noise buffer for all contacts.
 // No continuous noise bed so the spring soundtrack and the bell stay distinct.
 export function groundSounds(api, signal) {
@@ -205,8 +206,7 @@ export function groundSounds(api, signal) {
     } else if (kind === "cat") {
       pet();
     } else if (kind === "boom") {
-      tone(t, 0.96, 133, 36, 0.085);
-      for (let j = 0; j < 6; j++) brush(t + 0.062 * j, 420 + j * 316, 0.15 / (1 + j));
+      burstSound(ctx,master);
     } else if (kind === "silk") {
       brush(t, 1180, 0.048);
     } else if (kind === "dance" || kind === "zither") {

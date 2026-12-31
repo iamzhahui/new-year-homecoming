@@ -87,7 +87,7 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
     const signal = controller.signal;
     import("./world.mjs").then(({ startWorld }) => {
       if (signal.aborted) return;
-      return startWorld(host.current, signal, setHud, () => setFailed(true), () => sound.voice("walk"), setPanel);
+      return startWorld(host.current, signal, setHud, () => setFailed(true), () => sound.voice("walk"), setPanel, ()=>sound.voice("firework"));
     }).then(world => {
       if (!world || signal.aborted) return;
       api.current = world;
@@ -287,7 +287,7 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
     {(!hud || !area || failed || panel === "arrival") ? <Arrival t={t} run={run} ready={!!hud && !!area}
       failed={failed} retry={()=>{setFailed(false);setEngine(null);setHud(null);setPanel("arrival");setAttempt(n=>n+1);}}
       {...{ begin, roam, close, silent, toggle }}/> : !panel ? <>
-      <StationHeader city="汕头潮阳|Chaoyang" place={hud.place} tr={t} en={en} onLanguage={switchLanguage}
+      <StationHeader mapPreview={<MiniMap {...{task,companion,area,hud,t}}/>} city="汕头潮阳|Chaoyang" place={hud.place} tr={t} en={en} onLanguage={switchLanguage}
         onBack={back} onTime={()=>setPanel("settings")} clockOffset={clockOffset} replay={mode!==0} replayTime={mode?hud.clock:null}
         lanterns={lanternTrail("chaoyang",area.stops,hud.near,id=>{
           if(!engine.guide(id)) setPanel("map");
@@ -296,7 +296,7 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
           progress:(run?.step||0)+"/"+errands.length,onClick:openPocket}}
         actions={[
           {id:"map",run:()=>setPanel("map")},{id:"book",run:openBook,badge:book.gifts.length>0},{id:"photo",run:()=>setPanel("camera")},
-          {id:silent?"mute":"sound",run:toggle},{id:"settings",run:()=>setPanel("settings")}
+          {id:silent?"mute":"sound",run:toggle}
         ]}/>
       {pairEnabled&&(duet.snapshot || duet.invitation || duet.problem) && <button className="cy-friend" onClick={meetUp}>
         <UsersRound/>{request ? t("朋友相邀 · |Join at ") + t(area.stops[request].label) :
@@ -317,10 +317,9 @@ export default function Chaoyang({ close, tr, en:parentEnglish,onLanguage,clockO
         </button>
           : offerHere ? <button className="cy-action" title={t("互动 E|Interact E")} onClick={() => setPanel(near.id)}>{t(near.id===task?.place ? task.title : near.action)}<ChevronRight/></button>
           : task ? <button className="cy-action" onClick={()=>follow(true)}>{t("去|To ")}{t(area.stops[task.place].label)}<ChevronRight/></button>
-          : <button className="cy-action" onClick={() => setPanel("map")}>{t("看看地图|Find a place")}<Map/></button>}
+          : null}
         <div className="cy-hint">{t(hud.guiding ? "摇杆或方向键可接手|Move to take over" : "拖动环顾　·　点地面行走　·　WASD|Drag to look · Tap the ground or use WASD")}</div>
       </div>
-      <MiniMap task={task} companion={companion} area={area} hud={hud} t={t} open={() => setPanel("map")}/>
     </> : story ? (["call","echo","lights","give","homecoming","encore"].includes(story) ?
       <Parade key={story} {...mission}/> : <StorySheet key={story} {...mission}/>) :
       visibleStage ? <ScenePlay key={panel} {...props} engine={engine} id={panel} hud={hud}

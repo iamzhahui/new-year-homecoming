@@ -86,10 +86,10 @@ const groves = {
   ],
 };
 const seaLines = [contour(1.65), contour(3.45)];
-function Chart({ region, points, which, select, where, tr, current, book, api }) {
+export function Chart({ mini, region, points, which, select, where, tr, current, book, api }) {
   const [line, draw] = useState(null);
   useEffect(() => {
-    if (!current || !where) return;
+    if (mini || !current || !where) return;
     const frame = requestAnimationFrame(() => {
       const path = api.current.pathTo?.(which);
       if (path)
@@ -188,7 +188,10 @@ function Chart({ region, points, which, select, where, tr, current, book, api })
             />
           </>
         )}
+        {mini&&points.map(p=>{const [x,y]=toMap(region,p.x,p.z);return <circle key={p.id} cx={x} cy={y} r="1.75" fill="#754c39"/>;})}
+        {mini&&where&&<circle cx={px} cy={py} r="3.5" fill="#cc381a" stroke="white"/>}
       </svg>
+      {!mini&&<>
       <b className="sy-north">
         N<Navigation size={15} fill="currentColor" />
       </b>
@@ -214,6 +217,7 @@ function Chart({ region, points, which, select, where, tr, current, book, api })
           style={{ left: px + '%', top: py + '%', transform: 'rotate(' + where.yaw + 'rad)' }}
         />
       )}
+      </>}
     </div>
   );
 }

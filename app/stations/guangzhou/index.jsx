@@ -254,8 +254,8 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
       error={failed==="asset"?"未能载入，请检查网络。|Couldn’t load the street. Check your connection and retry.":failed?"花街没能打开，请确认浏览器已启用 WebGL 2。|Could not open the street. Check WebGL 2.":null}
       onRetry={()=>{setFailed(false);setZone(null);setProgress(0);reload(v=>v+1);}}/>:<>
       <div className="gz-shade"/>
-      {!panel&&<StationHeader city="广州 · 越秀|Guangzhou · Yuexiu" place={p?.name||"迎春花市|Flower Market"}
-        tr={tr} en={english} onLanguage={switchLanguage} onBack={close} onTime={()=>open("time")} clockOffset={clockOffset}
+      {!panel&&<StationHeader mapPreview={<StreetMap {...content} small route={pose.route} selected={pose.destination}/>} city="广州 · 越秀|Guangzhou · Yuexiu" place={p?.name||"迎春花市|Flower Market"}
+        tr={tr} en={english} onLanguage={switchLanguage} onBack={close} onTime={()=>open("settings")} clockOffset={clockOffset}
         replay={phase!==null} replayTime={phase!==null?tr(PHASES[phase]):null}
         lanterns={lanternTrail("guangzhou",lampStops,pose.near,
           id=>{if(!api.current.go(id))announce("换个位置，再试一次|Move a step and try again");},
@@ -268,12 +268,9 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
         actions={[
           {id:"map",run:()=>open("guide")},{id:"book",run:()=>open("book"),badge:game.seals.length>0},{id:"photo",run:()=>open("photo")},
           roomEndpoint?{id:"party",icon:UsersRound,label:"双人同游|Visit together",run:()=>open("party"),badge:!!team.room}:null,
-          {id:opt.mute?"mute":"sound",run:()=>options({mute:!opt.mute})},{id:"settings",run:()=>open("settings")}
+          {id:opt.mute?"mute":"sound",run:()=>options({mute:!opt.mute})}
         ]}/>}
       {!panel&&<>
-        <button className="gz-mini" aria-label={tr("查看地图|View map")} onClick={()=>open("guide")}>
-          <StreetMap {...content} small route={pose.route} selected={pose.destination}/><span>N</span>
-        </button>
         <div className="gz-help"><span>W A S D</span>{tr("行走|Walk")}<i/> <Hand/>{tr("拖动环顾|Drag to look")}</div>
         <Thumbstick engine={runtime} tr={tr}/>
         {team.room&&!going&&<button className="gz-with gz-glass" onClick={()=>open("party")}>
@@ -306,15 +303,12 @@ export default function Guangzhou({en=false,onLanguage,clockOffset=0,mute=false,
       {panel&&<Sheet key={panel} kind={panel} title={tr(labels[panel]??target(panel)?.name)} onClose={dismiss} tr={tr}>
         {panel==="guide"&&<Guide {...content}/>}
         {Activity&&<Activity {...content}/>}
-        {panel==="time"&&<div className="gz-controls">
+        {panel==="settings"&&<div className="gz-controls">
           <button aria-pressed={phase===null} onClick={()=>replay(null)}>{tr("跟随北京时间|Beijing time")} · {clock.clock}</button>
           <div className="gz-choices">{PHASES.map((label,i)=>{
             const Icon=momentIcon[i];
             return <button key={label} aria-pressed={phase===i} onClick={()=>replay(i)}><Icon/>{tr(label)}</button>;
           })}</div>
-          <button className="gz-solid" onClick={dismiss}>{tr("回到花街|Back to the street")}</button>
-        </div>}
-        {panel==="settings"&&<div className="gz-controls">
           {roomEndpoint&&<button onClick={()=>open("party")}><UsersRound/>{tr("双人同游|Visit together")}</button>}
           <button onClick={()=>switchLanguage(!english)}>{english?"简体中文":"English"}</button>
           <button aria-pressed={!opt.mute} onClick={()=>options({mute:!opt.mute})}>{opt.mute?<VolumeX/>:<Volume2/>}{tr("声音|Sound")} · {opt.mute?tr("关|Off"):tr("开|On")}</button>

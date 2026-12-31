@@ -18,19 +18,22 @@ export function useBeijingClock(offset=0){
  useEffect(()=>{const update=()=>setClock(beijingClock(Date.now()+(Number.isFinite(offset)?offset:0)));update();const id=setInterval(update,1000);return()=>clearInterval(id)},[offset]);return clock;
 }
 // Owns common visual position and controls, never gameplay state. Pass actual live place/task/callbacks.
-export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onLanguage,onBack,backLabel="返回九站|Back to China",onTime,replay=false,replayTime,clockOffset=0,task,lanterns,actions=[],className=''}){
- const clock=useBeijingClock(clockOffset);const Phase=phaseIcons[clock.phase]||Clock3;
+export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onLanguage,onBack,backLabel="返回九站|Back to China",onTime,replay=false,replayTime,clockOffset=0,task,mapPreview,lanterns,actions=[],className=''}){
+ const map=actions.find(a=>a?.id==="map"&&a.run);
+ const clock=useBeijingClock(clockOffset);const Phase=replay?Clock3:phaseIcons[clock.phase]||Clock3;
  return <div className={'nyh-hud '+className} data-station-hud="unified">
   <div className="nyh-hud-left"><div className="nyh-location">
    {onBack&&<button type="button" className="nyh-icon nyh-back" title={tr(backLabel)} aria-label={tr(backLabel)} onClick={onBack}><ArrowLeft/></button>}
-   <MapPin className="nyh-map-pin" aria-hidden="true"/><div className="nyh-loc-text"><strong><span>{tr(city)}</span>{place&&<><i>·</i><span className="nyh-place-name">{tr(place)}</span></>}</strong>
-   <button className="nyh-clock" type="button" onClick={onTime} disabled={!onTime} title={tr('时间与光影|Time and lighting')}><Phase size={14}/><span>{clock.time} {tr('北京时间|Beijing')}</span><span className="nyh-phase">{tr(phaseLabels[clock.phase])}</span>{replay&&<em>{tr('观景回放|Replay')}{replayTime?' '+replayTime:''}</em>}{onTime&&<ArrowRight size={12}/>}</button></div>
+   <button className="nyh-visit" type="button" onClick={onTime} disabled={!onTime} title={tr('时间与设置|Time and settings')}>
+    <MapPin className="nyh-map-pin" aria-hidden="true"/><span className="nyh-loc-text"><strong><span>{tr(city)}</span>{place&&<><i>·</i><span className="nyh-place-name">{tr(place)}</span></>}</strong>
+    <span className="nyh-clock"><Phase size={14}/><span>{clock.time} {tr('北京时间|Beijing')}</span>{!replay&&<span className="nyh-phase">{tr(phaseLabels[clock.phase])}</span>}{replay&&<em>{tr('观景回放|Replay')}{replayTime?' '+replayTime:''}</em>}{onTime&&<Settings2 size={13}/>}</span></span>
+   </button>
   </div><div className="nyh-quests">{task?.title&&<button type="button" className="nyh-task" title={tr(task.title)} onClick={task.onClick} disabled={!task.onClick}><Flag size={15}/><span><small>{tr(task.kind==='side'?'支线任务|Side quest':'主线任务|Main quest')}{task.progress?' · '+task.progress:''}</small><b>{tr(task.title)}</b></span>{task.onClick&&<ArrowRight size={14}/>}</button>}
    {lanterns?.stops?.length>0&&<LanternTrail key={lanterns.city} trail={lanterns} en={en}/>}
   </div></div>
   <div className="nyh-toolbar" role="group" aria-label={tr('旅行工具|Travel tools')}>
   {onLanguage&&<button type="button" className="nyh-icon nyh-language" title={tr('切换语言|Switch language')} aria-label={tr('切换语言|Switch language')} onClick={()=>onLanguage(!en)}>{en?'中':'EN'}</button>}
-  {actions.filter(a=>a&&a.run).sort((a,b)=>actionOrder(a.id)-actionOrder(b.id)).map(a=>{
+  {actions.filter(a=>a&&a.run&&a!==map&&a.id!=="settings").sort((a,b)=>actionOrder(a.id)-actionOrder(b.id)).map(a=>{
     const [Icon,label]=a.id==='view'
       ? (a.active?[PersonStanding,'切换到第三人称|Third person']:[Eye,'切换到第一人称|First person'])
       : STATION_ACTIONS[a.id]||[a.icon,a.label];
@@ -41,7 +44,12 @@ export function StationHeader({city,place,tr=t=>translateStation(t),en=false,onL
       aria-pressed={a.active} disabled={a.disabled} onClick={a.run}>
       {Icon&&<Icon/>}{a.badge&&<i/>}
     </button>;
-  })}</div>
+  })}
+  {map&&<button className="nyh-radar" type="button" aria-label={tr('地图|Map')} title={tr('地图|Map')+' (M)'}
+    aria-keyshortcuts="M" data-action="map" onClick={map.run} disabled={map.disabled}>
+    <span className="nyh-dial" aria-hidden="true">{mapPreview||<Compass/>}</span><b aria-hidden="true">N</b>
+  </button>}
+  </div>
  </div>;
 }
 // Reuse a real station's existing artwork. No generic stock scene, no fictional route.

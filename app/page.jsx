@@ -24,7 +24,7 @@ import {StationArrival} from "./station-ui/StationUI.jsx";
 import {arrivals} from "./station-ui/arrivals.mjs";
 import "./hangzhou.css";
 import { createHangzhouRoomCode, HANGZHOU_ROOM_QUERY } from "./hangzhou-room.mjs";
-import { readAtlasEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
+import { atlasLink, landingEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
 import { newYearStops } from "./new-year-stops.mjs";
 import { WEST_STEPS, WEST_MASK, westSegment, westWarmth } from "./west-lake.mjs";
 // Only fully integrated station branches enter this registry; other cities
@@ -225,9 +225,12 @@ export default function Page() {
   const clickGate = useRef(false);
   const points=vertical?[[72,66],[76,53],[51,42],[21,35],[42,94],[80,34],[75,81],[25,57],[24,77]]:[[83,57],[58,60],[60,38],[20,36],[29,93],[83,29],[75,82],[33,63],[48,84]];
   useEffect(() => {
-    E(readAtlasEnglish());
+    E(landingEnglish(location.search));
     if (/^(?:d-)?[0-9a-f]{32}$/.test(new URLSearchParams(location.search).get("westLakeRoom") || "")) setHangzhouTour(true);
   }, []);
+  useEffect(() => {
+    document.documentElement.lang = en ? "en" : "zh-CN";
+  }, [en]);
   useEffect(() => {
     function resize() {
       V(innerWidth <= innerHeight);
@@ -248,7 +251,7 @@ export default function Page() {
   useEffect(() => {
     const p = new URLSearchParams(location.hash.slice(1)),
       c = Number(p.get("city"));
-    K(Number(localStorage.lights || 0));
+    try { K(Number(localStorage.lights || 0)); } catch { /* Embedded play may block storage. */ }
     S(matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (/^[a-f0-9]{12}$/.test(p.get("room"))) R(p.get("room"));
     if (p.has("city") && stops[c]) {
@@ -296,7 +299,7 @@ export default function Page() {
     if (local === 3) {
       const v = book | (1 << city);
       K(v);
-      localStorage.lights = v;
+      try { localStorage.lights = v; } catch { /* Keep session progress in memory. */ }
       F(Date.now());
       if (!mute) chime(6);
     }
@@ -331,6 +334,11 @@ export default function Page() {
   function chooseLanguage(next) {
     E(next);
     writeAtlasEnglish(next);
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.set("lang", next ? "en" : "zh");
+      history.replaceState(history.state, "", url);
+    }
   }
   function inviteWestLake() {
     const url = new URL(location.href);
@@ -556,6 +564,9 @@ export default function Page() {
               <>
                 <h2>{tr("一起过年|Travel together")}</h2>
                 {city < 0 && <>
+                  <button onClick={() => { U(atlasLink(location.href, en)); Y(false); P("link"); }}>
+                    <Copy />{tr("分享九城试玩链接|Share the game")}
+                  </button>
                   <p>{tr("杭州·三潭印月：两位朋友分工划桨、挂灯、合影。进入西湖同游后复制邀请链接。|Hangzhou · Three Pools: two friends row, hang a lantern and take a photo. Open the lake room to copy your invite.")}</p>
                   <button onClick={inviteWestLake}>{tr("开启西湖双人同游|Start West Lake co-op")}</button>
                   <p>{tr("其他城市目前支持单人或同屏试玩。旧版同行房间仍可使用。|Other stations are currently solo or shared-screen previews. The original travel room remains available.")}</p>

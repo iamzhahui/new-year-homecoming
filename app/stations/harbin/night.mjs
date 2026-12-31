@@ -11,7 +11,8 @@ const sites=[
 const palette=[0xffc458,0xff6473,0x61dfff,0xff9850,0xd79cff,0xffe6aa].map(c=>new T.Color(c));
 const period=7.8;
 
-export function nightSky(scene) {
+export function nightSky(scene,fire=()=>{}) {
+  let previous;
   const count=84, tail=9;
   const geometry=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(sites.length*count*tail*3),3);
@@ -46,12 +47,14 @@ export function nightSky(scene) {
   });
   return (phase,time,options,round,height)=>{
     stars.visible=phase===4 && !options.still && !["finale","stage","house","gift","moon"].includes(round);
-    if(!stars.visible)return;
+    if(!stars.visible){previous=null;return;}
+    const dt=previous==null?0:Math.min(.25,time-previous);previous=time;
     stars.material.uniforms.pixels.value=height*.87;
     let n=0;
     for(let j=0;j<sites.length;j++) {
       const tick=time+1.8+(j%3)*period/3+Math.floor(j/3)*.61;
       const age=tick%period-.87;
+      if(age>=0&&age<dt)fire();
       if(age>3.44)continue;
       const [x,y,z]=sites[j];
       const cycle=Math.floor(tick/period);
@@ -80,7 +83,8 @@ export function nightSky(scene) {
 
 // Sample the very same cutout the player stuck onto the lamp. Dark ink becomes
 // negative space. Each ember has an outward velocity, drag and a falling tail.
-export function paperFirework(scene) {
+export function paperFirework(scene,fire=()=>{}) {
+  let sounded;
   const n=60, distance=35;
   const geo=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(n*n*3),3);
@@ -152,6 +156,7 @@ export function paperFirework(scene) {
     const size=.57*Math.min(1,camera.aspect);
     const span=2*distance*Math.tan(camera.fov*Math.PI/360)*size;
     const age=still?1.08:time-shell.t-.81;
+    if(!still&&age>=0&&age<.35&&sounded!==shell){sounded=shell;fire();}
     group.rotation.set(pitch,-yaw,0,"YXZ");
     group.position.set(x,1.8,-y).add(new T.Vector3(0,span*.05,-distance).applyQuaternion(group.quaternion));
     group.scale.setScalar(span);

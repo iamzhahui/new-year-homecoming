@@ -129,7 +129,7 @@ function Land({uid}) {
   </>;
 }
 
-function Chart({tr,selected,onPick,data,plan}) {
+export function Chart({mini,tr,selected,onPick,data,plan}) {
   const uid=useId().replace(/[^a-z0-9]/gi,"");
   const [x,y]=xy([data.x,data.y]);
   const roads=useMemo(()=>trails(plan),[plan]);
@@ -141,6 +141,7 @@ function Chart({tr,selected,onPick,data,plan}) {
     {ids.map((id,index)=>{
       const [a,b]=marks[id], active=id===selected, done=data.book.done.includes(id);
       const [dx,dy]=xy(plan.stops[id][0]);
+      if(mini)return <circle key={id} cx={dx} cy={dy} r="14" fill={red} stroke={cream} strokeWidth="4"/>;
       const name=tr(pathNames[id]),w=Math.max(74,name.length*(/^[a-z]/i.test(name)?13:22)+18)+(done?21:0);
       return <g key={id} transform={`translate(${a},${b})`} onClick={()=>onPick(id)} role="button" tabIndex={0} aria-label={name} aria-pressed={active} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onPick(id);}}} className="hb-print">
         {active && <><path d={`M0 0L${dx-a} ${dy-b}`} stroke={red} strokeDasharray="4 3" strokeWidth="2.2"/>

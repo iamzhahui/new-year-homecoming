@@ -13,7 +13,7 @@ import { StationHeader, StationArrival } from "../../station-ui/StationUI.jsx";
 import { objective, recovered, threads } from "./quest.mjs";
 import { STOPS } from "./stops.mjs";
 import { Walk, Sheet, Clock, Help } from "./Controls.jsx";
-import { Atlas } from "./Atlas.jsx";
+import { Atlas, Chart } from "./Atlas.jsx";
 import { Journal } from "./Journal.jsx";
 import { Round } from "./Round.jsx";
 import "../../station-ui/station-ui.css";
@@ -135,12 +135,11 @@ function Park({engine,data,options,update,en,onLanguage,onMute,onClose,clockOffs
     {id:"book",run:()=>open("book"),badge:data.book.done.length>0},
     !s&&{id:"photo",run:shot},
     {id:options.mute?"mute":"sound",run:()=>set("mute",!options.mute)},
-    {id:"settings",run:()=>open("settings")}
   ];
   return <div className="hb-overlay" lang={en?"en":"zh-CN"} data-still={options.still}>
-    <StationHeader lanterns={!s&&!panel&&lanternTrail("harbin",STOPS,data.near,go,{
+    <StationHeader mapPreview={<Chart mini {...{tr,data,plan}}/>} lanterns={!s&&!panel&&lanternTrail("harbin",STOPS,data.near,go,{
       jump,moving:!!data.destination,stop:()=>game.stop()})}
-      city="哈尔滨|Harbin" place={location} tr={tr} en={en} onLanguage={onLanguage} onBack={s||onClose?back:undefined} onTime={()=>open("clock")} replay={!!mode||s?.id==="moon"||s?.id==="finale"} replayTime={s?.id==="moon"||s?.id==="finale"?tr("灯夜|Night"):mode?tr(times[mode]):undefined} clockOffset={clockOffset} task={task} actions={actions}/>
+      city="哈尔滨|Harbin" place={location} tr={tr} en={en} onLanguage={onLanguage} onBack={s||onClose?back:undefined} onTime={()=>open("settings")} replay={!!mode||s?.id==="moon"||s?.id==="finale"} replayTime={s?.id==="moon"||s?.id==="finale"?tr("灯夜|Night"):mode?tr(times[mode]):undefined} clockOffset={clockOffset} task={task} actions={actions}/>
     {!s ? <Walk {...{data,game,tr,plan,open,make}} start={game.begin} unifiedHeader/> :
       <Round key={s.id} {...{s,tr,shot,make,celebrate}} book={data.book} photos={data.photos} doIt={game.change}
         spray={()=>game.begin("frost")} again={()=>game.begin(s.id)} leave={game.leave}
@@ -152,12 +151,13 @@ function Park({engine,data,options,update,en,onLanguage,onMute,onClose,clockOffs
     {panel && <Sheet {...{panel,tr,close}}>
       {panel==="clock" && <Clock {...{tr,mode,set}} time={time.time}/>}
       {panel==="settings" && <div className="hb-phases">
+        <Clock {...{tr,mode,set}} time={time.time}/>
         <p>{tr("声音与光影|Sound and lighting")}</p>
         <div className="hb-row">
           <button aria-pressed={options.mute} onClick={()=>set("mute",!options.mute)}><Icon name={options.mute?"check":"audio"}/>{tr("静音|Mute")}</button>
           <button aria-pressed={options.still} onClick={()=>set("still",!options.still)}>{tr("减弱动态|Reduce motion")}</button>
           <button aria-pressed={options.low} onClick={()=>set("low",!options.low)}>{tr("轻量画质|Light graphics")}</button>
-          <button onClick={()=>show("clock")}>{tr("切换光影|Change lighting")}</button>
+
         </div>
         {["effects","music"].map((key,i)=><label key={key}>{tr(i?"音乐|Music":"环境声|Ambience")}<input type="range" min="0" max="1" step=".05" value={options[key]} onChange={e=>set(key,Number(e.target.value))}/></label>)}
         <Help tr={tr}/>

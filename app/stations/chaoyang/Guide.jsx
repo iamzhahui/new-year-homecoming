@@ -85,16 +85,16 @@ function You({ hud, small, companion, path = hud.path }) {
   </g>;
 }
 
-export function MiniMap({ area, hud, t, open, companion, task }) {
+export function MiniMap({ area, hud, t, companion, task }) {
   const background = useMemo(() => <Plan area={area} small t={t}/>, [area, t]);
-  return <button className="cy-mini" aria-label={t("街区导览|Open street map")} onClick={open}>
+  return (
     <svg viewBox={`${hud.pos[0] - 25} ${-hud.pos[1] - 25} 50 50`} aria-hidden="true">
       {background}
       {ORDER.map(id => <circle key={id} cx={area.stops[id].pos[0]} cy={-area.stops[id].pos[1]}
         r={task?.place===id?2.98:1.52} fill={task?.place===id?"#ce2c18":"#8d5441"} stroke={task?.place===id?"#ffcc55":"#fff1c9"} strokeWidth={task?.place===id?1.1:.62}/>)}
       <You hud={hud} companion={companion} small/>
-    </svg><i>N</i>
-  </button>;
+    </svg>
+  );
 }
 
 export function Guide({ area, hud, t, visit, done, next, companion, meet, findPath, task }) {

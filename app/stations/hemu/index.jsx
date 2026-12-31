@@ -294,20 +294,11 @@ export default function Hemu({
       {(!entered || failure) && <StationArrival city="阿勒泰禾木|Hemu" region="新疆 · 阿勒泰|Xinjiang · Altay" title="雪落禾木|Snow over Hemu" subtitle={tr(ready?"奶盖来接你啦|Welcome to the village":"沿着雪道进村|Following the snow trail")} art="/places/hemu/welcome.webp" progress={percent} ready={ready&&!failure} error={failure} onBack={leave} tr={tr} onRetry={()=>{loaded(false);fail(null);progress(0);enter(false);restart(retry+1)}}>{ready&&!failure&&<button className="nyh-arrival-cta" onClick={()=>enter(true)}>{tr("进入雪村|Enter village")}</button>}</StationArrival>}
       {ready && entered && !failure && !panel && (
         <>
-          <StationHeader city="禾木|Hemu" place={near?.name||"雪径|Snow trail"} tr={tr} en={english} onLanguage={language} onBack={leave} onTime={()=>open("light")} replay={prefs.light!=="live"} replayTime={status.time} clockOffset={clockOffset}
+          <StationHeader mapPreview={<Atlas status={status} selected={hint.id} tr={tr} mini/>} city="禾木|Hemu" place={near?.name||"雪径|Snow trail"} tr={tr} en={english} onLanguage={language} onBack={leave} onTime={()=>open("settings")} replay={prefs.light!=="live"} replayTime={status.time} clockOffset={clockOffset}
             lanterns={!search&&lanternTrail("hemu",byId,status.near,id=>go(id,false),{
               jump:id=>go(id,true),moving:status.guide,stop:()=>api.current.halt()})}
             task={{kind:search?"side":"main",title:search?(search.back?"送小羊回家|Walk the lamb home":"雪地寻羊|Find the lamb"):hint.action||hint.name,progress:search?`${book.lambs.length}/3`:`${book.stamps.length}/2`,onClick:()=>showMap(hint.id)}}
-            actions={[{id:"map",run:()=>showMap()},{id:"book",run:()=>open("book"),badge:book.stamps.length>0},{id:"photo",run:download},{id:"view",active:prefs.firstPerson,run:toggleView},{id:prefs.mute?"mute":"sound",run:()=>setting({mute:!prefs.mute})},{id:"settings",run:()=>open("settings")}]}/>
-          <button className="hem-map-toggle" aria-label={tr("雪村地图|Valley map")} onClick={() => showMap()}>
-            <div>
-              <Atlas status={status} selected={hint.id} tr={tr} mini />
-            </div>
-            <span>
-              <MapIcon size={14} />
-              {tr("地图|Map")}
-            </span>
-          </button>
+            actions={[{id:"map",run:()=>showMap()},{id:"book",run:()=>open("book"),badge:book.stamps.length>0},{id:"photo",run:download},{id:"view",active:prefs.firstPerson,run:toggleView},{id:prefs.mute?"mute":"sound",run:()=>setting({mute:!prefs.mute})}]}/>
           <div className="hem-way">
             {search ? (
               <>
@@ -507,8 +498,8 @@ export default function Hemu({
             />
           )}
           {panel === "post" && <PostRide {...{ api, book, tr, save, close, viewSwitch }} />}
-          {panel === "light" && (
-            <Panel title={tr("山谷光影|Valley light")} {...{ tr, close }}>
+          {panel === "settings" && (
+            <Panel title={tr("旅行设置|Travel settings")} {...{ tr, close }}>
               <p>{tr("九站统一参考北京日照，或选一段光影回看。|Follow Beijing daylight or replay a time of day.")}</p>
               <div className="hem-options">
                 {lights.map(([id, label]) => {
@@ -528,10 +519,6 @@ export default function Hemu({
                   );
                 })}
               </div>
-            </Panel>
-          )}
-          {panel === "settings" && (
-            <Panel title={tr("旅行设置|Travel settings")} {...{ tr, close }}>
               <div className="hem-settings">
                 <button onClick={() => setting({ mute: !prefs.mute })}>
                   {prefs.mute ? <VolumeX /> : <Volume2 />}

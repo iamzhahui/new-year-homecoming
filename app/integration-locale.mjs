@@ -8,3 +8,16 @@ export function writeAtlasEnglish(english, storage) {
   try { (storage ?? globalThis.localStorage).setItem(ATLAS_LANGUAGE_KEY, english ? "en" : "zh"); return true; }
   catch { return false; }
 }
+
+// A shared link chooses the initial language only. It never changes a visitor's saved preference.
+export function landingEnglish(search, storage) {
+  const lang = new URLSearchParams(search).get("lang");
+  return lang === "en" || (lang !== "zh" && readAtlasEnglish(storage));
+}
+
+// Share the atlas, not the current room, card text or campaign parameters.
+export function atlasLink(href, english) {
+  const url = new URL("/", href);
+  if (english) url.searchParams.set("lang", "en");
+  return url.href;
+}

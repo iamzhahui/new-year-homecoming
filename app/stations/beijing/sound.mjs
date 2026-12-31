@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 import { distance, bearing, turn,clamp } from "./plan.mjs";
 import { randomStream } from "./season.mjs";
 
@@ -72,6 +73,7 @@ export function soundscape(standalone=true) {
     src.start(t);src.stop(t+duration+.02);
   }
   function hit(kind,delay=0,pan=0,level=1) {
+    if(kind==="firework")return burstSound(audio,fx);
     const sound=(f,g,d,a,type,t=0)=>note(f,g,d,a*level,type,t+delay,pan);
     switch(kind) {
       case "drum":

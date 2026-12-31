@@ -548,15 +548,18 @@ test('firework synthesis is gesture gated and respects both mute and ambience', 
     },
     stop() {},
   });
+  let clock = 10;
   class Audio {
-    sampleRate = 100;
-    currentTime = 10;
+    state = 'running';
+    sampleRate = 48000;
+    get currentTime() { return clock; }
     createGain = source;
     createBufferSource = source;
     createBiquadFilter = source;
     createOscillator = source;
-    createBuffer() {
-      return { getChannelData: () => new Float32Array(300) };
+    createBuffer(_, length) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
     }
   }
   const sound = soundscape({ mute: false });
@@ -567,19 +570,26 @@ test('firework synthesis is gesture gated and respects both mute and ambience', 
     sound.firework('rise');
     assert.equal(starts.length, 0);
     sound.unlock();
+    const initial = starts.length;
     sound.firework('rise');
+    assert.equal(starts.length, initial);
     sound.firework('boom');
-    assert.ok(starts.length > 14 && starts.some((t) => t > 10.1));
+    // The main report and its crackle are baked into one shared sample.
+    assert.equal(starts.length, initial + 1);
     const beforeRide = starts.length;
     for (const cue of ['lock', 'tick', 'release', 'splash']) sound.cue(cue);
     assert.ok(starts.length >= beforeRide + 7);
     const count = starts.length;
+    clock++;
     sound.settings(true, 0.8, 0.4);
     sound.cue('release');
     sound.firework('boom');
     sound.settings(false, 0, 0.4);
-    sound.firework('rise');
+    sound.firework('boom');
     assert.equal(starts.length, count);
+    sound.settings(false, 0.8, 0.4);
+    sound.firework('boom');
+    assert.equal(starts.length, count + 1);
   } finally {
     [globalThis.window, globalThis.AudioContext] = before;
   }

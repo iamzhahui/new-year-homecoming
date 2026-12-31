@@ -1023,8 +1023,8 @@ export function Regatta({ en, state, best, retry, end }) {
       </div>
       <p>
         {say([
-          "拖动转向，按 ↑ 划入金圈。长按可连划。",
-          "Drag to steer. Hold ↑ to enter the gold ring.",
+          "拖动转向，推摇杆或按住 ↑ 连划，穿过金圈。",
+          "Drag to turn. Push the stick or hold ↑ to row through the ring.",
         ])}
       </p>
     </section>

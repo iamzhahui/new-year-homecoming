@@ -14,7 +14,7 @@ import {LanternStudio} from "./Lantern";
 import {Workshop,crafts} from "./Workshop";
 import {Pair} from "./Pair";
 import {pairClient} from "./room-client.mjs";
-import {Guide} from "./Guide";
+import {Guide,VillageMap} from "./Guide";
 import {FollowWater} from "./Observe";
 import {Activity} from "./Activities";
 import {Viewfinder} from "./Camera";
@@ -270,6 +270,7 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
       }
       if(type==="lost"||type==="error"){if(d)console.error(d);fail(true);}
       if(type==="blocked")message("这边被挡住了，换个落脚点吧。|Try a different spot.");
+      if(type==="firework")sound("firework");
       if(type==="drum")sound("stepDrum");
       if(type==="footstep")sound(d.parade?"stepDrum":"foot");
       if(type==="checkpoint"&&d.kind==="parade")count(d);
@@ -385,8 +386,8 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
     {field&&field.id!=="upstream"&&<CloseUp key={field.id} {...{api,t,sound,quest,guide,board,quiet,temporary,book,setup}} album={()=>{exitField();show("album");}} task={field}
       exit={exitField} finish={target=>setBook(b=>target.id==="drum"?mark(b,"corner"):complete(b,target.id))}/>}
     {!photo&&!panel&&!river&&!field&&<>
-      <StationHeader city="黄山宏村|Hongcun" place={near?.name||"村中小径|Village lanes"} tr={t}
-        en={english} onLanguage={setEnglish} onBack={leave} onTime={()=>show("clock")} clockOffset={clockOffset}
+      <StationHeader mapPreview={<VillageMap mini t={t} status={status}/>} city="黄山宏村|Hongcun" place={near?.name||"村中小径|Village lanes"} tr={t}
+        en={english} onLanguage={setEnglish} onBack={leave} onTime={()=>show("settings")} clockOffset={clockOffset}
         replay={!!phase} replayTime={phase?t(phases[phase]):undefined}
         lanterns={!inParade&&lanternTrail("hongcun",byId,status.near,id=>visit(id),{
           jump:id=>visit(id,true),moving:status.walking,stop:()=>api.current.stop(true)})}
@@ -400,7 +401,6 @@ function Village({en=false,mute=false,low=false,still=false,onClose,close,onMute
           pairEnabled&&{id:"friends",icon:UsersRound,label:"同游|Friends",run:()=>show("pair"),badge:!!room?.partner&&!room.partner.away},
           {id:"photo",run:()=>snapshot(inParade?"parade":"free")},
           {id:quiet?"mute":"sound",run:toggleSound},
-          {id:"settings",run:()=>show("settings")},
           {id:"view",icon:first?Eye:PersonStanding,label:first?"切换到第三人称|Third person":"切换到第一人称|First person",run:()=>setFirst(v=>!v),active:first},
         ]}/>
       {inParade&&progress&&<div className="hc-parade">

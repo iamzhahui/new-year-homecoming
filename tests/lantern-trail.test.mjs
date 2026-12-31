@@ -78,7 +78,9 @@ test('shared toolbar renders during a crossing, interlude, route and free explor
   for(const en of [false,true])for(const lanterns of [false,undefined,null,lanternTrail('sanya',sanya,'supper',()=>{})]){
     const html=renderToStaticMarkup(createElement(StationHeader,{city:'三亚|Sanya',en,tr:s=>translateStation(s,en),lanterns,
       actions:['settings','sound','view','photo','book','map'].map(id=>({id,run:()=>{}}))}));
+    assert.equal(html.match(/class="nyh-radar"/g)?.length,1);
+    assert.equal(html.match(/class="nyh-visit"/g)?.length,1);
     assert.equal(html.includes('data-lantern-city="sanya"'),!!lanterns);
-    assert.deepEqual([...html.matchAll(/data-action="(.*?)"/g)].map(m=>m[1]),['map','book','photo','view','sound','settings']);
+    assert.deepEqual([...html.matchAll(/data-action="(.*?)"/g)].map(m=>m[1]),['book','photo','view','sound','map']);
   }
 });

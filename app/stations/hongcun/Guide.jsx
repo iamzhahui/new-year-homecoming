@@ -66,13 +66,14 @@ function Grounds({t}){
   </g>;
 }
 
-export function VillageMap({t,status,book,chosen,onChoose,path,peers=[],target}) {
+export function VillageMap({mini,t,status,book,chosen,onChoose,path,peers=[],target}) {
   const [x,y]=point(status.pos);
   return <svg className="hc-plan" viewBox="0 0 560 560" role="group" aria-label={t("宏村游览图，北上南下|Hongcun map, north up")}>
     <Grounds t={t}/>
     {path&&<polyline points={polyline([status.pos,...path])} stroke="#b9502e" strokeWidth="4" strokeDasharray="5 8" strokeLinecap="round" fill="none"/>}
     {places.map(p=>{
       const [a,b]=point([p.x,p.y]),[u,v]=layout[p.id];
+      if(mini)return <circle key={p.id} cx={a} cy={b} r="8" fill="#794b30" stroke="#fff2c9" strokeWidth="2"/>;
       const picked=chosen===p.id, done=book.done.includes(p.id);
       const text=t(short[p.id]);
       return <g key={p.id} role="button" tabIndex="0" aria-label={t(p.name)} aria-pressed={picked}

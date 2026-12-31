@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { BY_ID, REGIONS, TIMES, transfers } from './atlas.mjs';
 import { JOURNAL_KEY, PREF_KEY, loadLocal, persist, readJournal, readSettings, record } from './journal.mjs';
-import Map from './Map.jsx';
+import Map,{Chart} from './Map.jsx';
 import { JOURNEYS, advance, destination } from './journeys.mjs';
 import { Souvenir, Album, Print } from './Keepsakes.jsx';
 import { StationHeader, StationArrival } from '../../station-ui/StationUI.jsx';
@@ -367,7 +367,7 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
     visiting&&{id:"photo",run:snap},
     visiting&&{id:"view",active:prefs.first,run:()=>settings({first:!prefs.first})},
     {id:prefs.mute?"mute":"sound",run:()=>settings({mute:!prefs.mute})},
-    visiting?{id:"settings",run:()=>show("settings")}:{id:"pause",icon:Pause,label:"暂停|Pause",run:()=>show("pause")}
+    !visiting&&{id:"pause",icon:Pause,label:"暂停|Pause",run:()=>show("pause")}
   ];
   const titles = {
     map: '三亚游览图|Map of Sanya',
@@ -397,7 +397,7 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
       )}
       {ready && !error && (
         <>
-          <StationHeader city="三亚|Sanya" place={location} tr={tr} en={english}
+          <StationHeader mapPreview={visiting&&<Chart mini region={state.region} points={Object.values(BY_ID).filter(p=>p.region===state.region)} where={state.where} tr={tr}/>} city="三亚|Sanya" place={location} tr={tr} en={english}
             onLanguage={value=>onLanguage?onLanguage(value):settings({en:value})} onBack={visiting?close:undefined}
             onTime={()=>show("settings")} replay={phase!=="live"} replayTime={phase!=="live"?state.time:undefined}
             lanterns={visiting&&!panel&&lanternTrail("sanya",BY_ID,state.near,id=>go(id,true),{
@@ -446,12 +446,7 @@ export default function Sanya({ en, onLanguage, clockOffset=0, still = false, lo
                 </button>
               ) : at ? (
                 <Approach p={at} {...{ tr, prefs, launch, interact }} />
-              ) : (
-                <button className="sy-route sy-dark" onClick={() => show('map')}>
-                  <Compass />
-                  {tr('想去哪儿？|Where to?')}
-                </button>
-              )}
+              ) : null}
               <div className="sy-controls">
                 {tr('WASD 移动　拖动环顾　M 地图|WASD move　Drag to look　M map')}
               </div>

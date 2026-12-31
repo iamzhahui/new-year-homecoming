@@ -1,3 +1,4 @@
+import {nightShells} from "../../station-ui/night-shells.mjs";
 import { lanternModels } from "../../station-ui/lantern-models.mjs";
 import { walkAxes, editableOrModified, WALK_KEYS } from "../../station-ui/travel-controls.mjs";
 import * as T from "three";
@@ -187,6 +188,7 @@ export async function enter(canvas,signal,options,emit) {
   patina(outdoors.ground.material,grain,field);
   const trail=routeMarks(scene),motes=fireflies(scene);
   const trailLights=lanternModels(scene,"hongcun",{byId,heightAt},low);
+  const showShells=nightShells(scene,()=>emit("firework"));
   const keys=new Set();
   const lensTarget=new T.Vector3();
   let waveStart=-100,trip=null,river=null,previousRiver="",waterClock=0;
@@ -664,6 +666,7 @@ export async function enter(canvas,signal,options,emit) {
     const light=outdoors.animate(elapsed,trip?camera.position:vec(...state.pos,0),night?4:options.phase,options.still,state.serverTime);
     field.glow.value=.03+light.night*.96;
     trailLights(camera,options.still?0:elapsed,light.night,!trip&&!encounter&&!state.photo&&!state.finale);
+    showShells(camera,options.still?0:elapsed,light.night,!trip&&!encounter&&!state.photo&&!state.finale);
     for(const m of windows){
       m.emissive.setHex(0xff912b);
       m.emissiveIntensity=light.night*.89;

@@ -1,3 +1,4 @@
+import {TravelStick} from "../../station-ui/TravelStick.jsx";
 "use client";
 import {Bird,ChevronLeft,ChevronRight,Navigation2} from "lucide-react";
 import {cueFor} from "./encounters.mjs";
@@ -46,11 +47,10 @@ export function LensBar({t,hud,api,close,shot}) {
       t(Math.abs(delta)<.22?hud.tilt<-.056?"抬高镜头|Tilt up":"压低镜头|Tilt down":delta>0?"往左转 · 西北|Pan left · NW":"往右转 · 西北|Pan right · NW")}</span>
     <button className="bj-watch" disabled={hud.watch} onClick={()=>api.current.waitBirds()}>
       <Bird/>{t(hud.watch?"鸽哨过海|Flock passing":"等鸽哨|Watch for pigeons")}</button>
+    <TravelStick className="nyh-activity-stick" tr={t} onMove={(x,y)=>api.current?.rotate(x*.04,y*.025)}/>
     <div className="bj-photo-actions">
       <button onClick={close}>{t("收起|Back")}</button>
-      <button onClick={()=>api.current.rotate(-.16,0)} aria-label={t("左转|Left")}><ChevronLeft/></button>
       <button className="bj-shutter" onClick={shot} aria-label={t("拍下西山|Capture hills")} disabled={!aim}/>
-      <button onClick={()=>api.current.rotate(.16,0)} aria-label={t("右转|Right")}><ChevronRight/></button>
       <button onClick={()=>api.current.aim()}><Navigation2/>{t("对准|Aim")}</button>
     </div>
   </div>;

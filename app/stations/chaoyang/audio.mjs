@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 import { DRUM, STEP, timing } from "./score.mjs";
 
 export function createSound() {
@@ -56,6 +57,7 @@ export function createSound() {
     pending.add(source); source.onended = () => pending.delete(source);
   }
   function voice(name, delay = 0, volume = 1, dest) {
+    if(name==="firework")return burstSound(ctx,effects);
     if (!ctx || prefs.silent || ctx.state !== "running") return;
     const at = ctx.currentTime + Math.max(0, delay);
     const target = dest || (["walk", "bird"].includes(name) ? ambient : effects);

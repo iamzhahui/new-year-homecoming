@@ -1,3 +1,4 @@
+import {burstSound} from "../../station-ui/firework-sound.mjs";
 // Original short pentatonic phrases and environmental cues, synthesised locally.
 // Audio is initialised only by a gesture. The same cues have text/visual clues.
 export function soundscape(){
@@ -76,6 +77,7 @@ export function soundscape(){
     if(ctx.state==="suspended")ctx.resume().catch(()=>{});
   }
   function play(kind,pan=0){
+    if(kind==="firework")return burstSound(ctx,effects);
     if(!ctx)return;
     if(kind==="bell"){
       const f=pan<0?531:pan>0?867:692;

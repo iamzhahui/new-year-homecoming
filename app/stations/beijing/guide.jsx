@@ -23,7 +23,7 @@ const districts=[
 ];
 // Keep the adjacent courtyard gates distinct on a phone. Lines point back to the real door.
 const pinSpot=s=>["qiao","lu","yan"].includes(s.id)?[59.5,s.at[1]]:s.at;
-function AtlasArt({hud,path,selected,t}) {
+export function AtlasArt({hud,path,selected,t}) {
   const bearing=hud.yaw*180/PI;
   return <svg className="bj-illustration" viewBox="-46 -58 120 120" aria-hidden="true">
     <defs>
@@ -85,7 +85,7 @@ function AtlasArt({hud,path,selected,t}) {
     </g>
     {stops.filter(s=>s.id==="qiao"||s.id==="lu"||s.id==="yan").map(s=>
       <path key={s.id} d={"M"+s.at.join(" ")+" L"+pinSpot(s).join(" ")} stroke="#844923" strokeWidth=".67"/>)}
-    <circle cx={pinSpot(selected)[0]} cy={pinSpot(selected)[1]} r="5.16" fill="none" stroke="#a52d20" strokeWidth=".53"/>
+    {selected?<circle cx={pinSpot(selected)[0]} cy={pinSpot(selected)[1]} r="5.16" fill="none" stroke="#a52d20" strokeWidth=".53"/>:stops.map(p=><circle key={p.id} cx={p.at[0]} cy={p.at[1]} r="1.45" fill="#804832"/>)}
   </svg>;
 }
 

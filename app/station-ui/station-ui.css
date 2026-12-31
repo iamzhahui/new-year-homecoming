@@ -29,3 +29,62 @@
 @media(max-width:720px){.nyh-clock svg:last-child:not(:first-child){display:none}}
 
 @media(max-aspect-ratio:4/5){.nyh-arrival{background-image:var(--nyh-arrival-art-mobile,var(--nyh-arrival-art,none))}}
+
+/* One edge rhythm for the four in-world corners, including safe areas. */
+:root {--nyh-edge:20px;--nyh-left:max(var(--nyh-edge),env(safe-area-inset-left));--nyh-right:max(var(--nyh-edge),env(safe-area-inset-right));--nyh-bottom:max(var(--nyh-edge),env(safe-area-inset-bottom))}
+.nyh-hud[data-station-hud] {--nyh-inset:var(--nyh-edge);--dial:128px}
+.nyh-hud[data-station-hud] .nyh-location button.nyh-visit {
+ display:flex;align-items:center;gap:7px;justify-content:start;min-width:0;min-height:0;height:auto;
+ padding:0;margin:0;border:0;background:none;box-shadow:none;color:inherit;text-align:left;
+ white-space:normal;border-radius:5px;font:inherit;letter-spacing:normal
+}
+.nyh-hud[data-station-hud] .nyh-visit .nyh-clock{margin:0;min-height:0;gap:4px;justify-content:flex-start}
+.nyh-hud[data-station-hud] .nyh-visit .nyh-map-pin{flex:none;width:19px;height:19px}
+.nyh-hud[data-station-hud] .nyh-quests{width:100%}
+.nyh-hud[data-station-hud] .nyh-toolbar button.nyh-icon{border:1px solid #dfc493;background:#1e323be8;color:#fff3db}
+.nyh-hud[data-station-hud] .nyh-toolbar button.nyh-language{background:#fff0cd;color:#61331f;font:700 13px system-ui}
+.gz-station .nyh-hud[data-station-hud] .nyh-toolbar{position:relative;top:auto;right:auto}
+.nyh-hud[data-station-hud] .nyh-toolbar button.nyh-radar{
+ position:absolute;top:calc(100% + 12px);right:0;display:block;margin:0;
+ width:var(--dial);height:var(--dial);min-height:0;min-width:0;padding:4px;
+ background:#233940ed;box-shadow:0 3px 14px #10212d52,inset 0 0 0 1px #553825;
+ border:1.5px solid #f4d391;border-radius:50%;overflow:visible
+}
+.nyh-hud .nyh-radar .nyh-dial{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#f4e4b8;pointer-events:none}
+.nyh-hud[data-station-hud] .nyh-radar .nyh-dial :is(svg,.sy-chart,.cd-plan,.cd-map-surface){
+ display:block;position:static;inset:auto;transform:none;box-sizing:border-box;width:100%;height:100%;
+ max-width:none;max-height:none;min-height:0;padding:0;margin:0;box-shadow:none;border:none;pointer-events:none
+}
+.nyh-hud .nyh-radar>b{position:absolute;left:50%;top:-7px;transform:translateX(-50%);width:19px;height:19px;border-radius:50%;font:700 11px/19px system-ui;text-align:center;color:#fff0c5;background:#a83223;border:1px solid #ffdd99}
+.lakeview [data-station-hud] ~ .hzTrack.hzUnifiedPocket{left:var(--nyh-left)}
+.lakeview .lakeUnifiedSettings{left:var(--nyh-left);right:auto;top:max(84px,calc(env(safe-area-inset-top) + 66px));max-height:calc(100dvh - 100px);overflow:auto}
+.lakeview:has(.lakeStick) .hzPuzzle:not(.hzSilk){bottom:var(--nyh-bottom)}
+.lakeview:has(.lakeStick) .lakeMsg,.gz-station .gz-dock,.cy-stage .cy-prompt,.cd-world .cd-objective,.sy-root :is(.sy-route,.sy-talk),.bj .bj-action,.bj .bj-find,.bj .bj-route,.hb-overlay .hb-keepsake{
+ left:auto;right:var(--nyh-right);bottom:var(--nyh-bottom);translate:none;transform:none;text-align:right
+}
+.hc .hc-controls{padding-inline:var(--nyh-left) var(--nyh-right);padding-bottom:var(--nyh-bottom)}
+.bj .bj-walk,.hb-overlay .hb-steer,div.nyh-stick[role=group]:is(.lakeStick,.hem-stick,.cy-stick,.sy-stick,.cd-stick,.gz-stick,.nyh-activity-stick){
+ position:absolute;left:var(--nyh-left);bottom:var(--nyh-bottom);right:auto;transform:none;translate:none;margin:0
+}
+div.nyh-stick.nyh-activity-stick[role=group]{z-index:8;pointer-events:auto}
+.hc .hc-steering{justify-content:flex-end}
+.hb-overlay .hb-steer>span,.bj .bj-walk .bj-keys,.hc-controls .hc-hints,.cy-stage .cy-hint,.sy-root .sy-controls{display:none}
+@media(max-width:740px),(max-height:600px){
+ :root{--nyh-edge:10px}
+ .nyh-hud[data-station-hud]{--dial:91px}
+ .nyh-hud[data-station-hud] .nyh-toolbar{max-width:43vw;gap:2px}
+ .nyh-hud[data-station-hud] .nyh-toolbar button.nyh-radar{top:calc(100% + 10px)}
+ .nyh-hud[data-station-hud] .nyh-visit .nyh-clock{font-size:10px;gap:3px}
+ .lakeview:has(.lakeStick) .hzPuzzle:not(.hzSilk){bottom:calc(var(--nyh-bottom) + 109px)}
+ .cy-stage .cy-prompt,.cd-world .cd-objective,.gz-station .gz-dock,.sy-root :is(.sy-route,.sy-talk){max-width:calc(100vw - 138px)}
+}
+@media(max-height:480px){
+ .nyh-hud[data-station-hud]{--dial:72px}
+ .lakeview:has(.lakeStick) .hzPuzzle:not(.hzSilk){bottom:var(--nyh-bottom);left:auto;right:var(--nyh-right);transform:none;max-width:calc(100% - 130px)}
+}
+
+@media(max-width:740px){
+ .nyh-hud[data-station-hud] .nyh-toolbar button.nyh-icon{width:clamp(32px,10vw,42px);height:clamp(32px,10vw,42px)}
+ .nyh-hud[data-station-hud] .nyh-toolbar:has(>.nyh-icon:nth-child(5)){max-width:34vw}
+ .gz-station .nyh-hud[data-station-hud] .nyh-toolbar{margin-bottom:calc(var(--dial) + 14px)}
+}

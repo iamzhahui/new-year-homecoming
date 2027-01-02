@@ -19,9 +19,6 @@ import {
   MapPin,
 } from "lucide-react";
 import "./festival.css";
-import World from "./World";
-import Hangzhou from "./Hangzhou";
-import Roam from "./Roam";
 import {LanternAlbum} from "./station-ui/LanternTrail.jsx";
 import {StationArrival} from "./station-ui/StationUI.jsx";
 import {arrivals} from "./station-ui/arrivals.mjs";
@@ -30,6 +27,10 @@ import { createHangzhouRoomCode, HANGZHOU_ROOM_QUERY } from "./hangzhou-room.mjs
 import { atlasLink, landingEnglish, writeAtlasEnglish } from "./integration-locale.mjs";
 import { newYearStops } from "./new-year-stops.mjs";
 import { WEST_STEPS, WEST_MASK, westSegment, westWarmth } from "./west-lake.mjs";
+// Keep the first map interactive while the player has not selected a 3D scene.
+const World = lazy(() => import("./World"));
+const Hangzhou = lazy(() => import("./Hangzhou"));
+const Roam = lazy(() => import("./Roam"));
 // Only fully integrated station branches enter this registry; other cities
 // keep their previous playable preview until their committed releases pass QA.
 const stations = {
@@ -460,7 +461,7 @@ export default function Page() {
     const close=()=>walkTo(null);
     return Station ? <Suspense fallback={<StationArrival {...arrivals[walking.id]} tr={tr} onBack={close}/>}>
       <Station key={walking.id} {...{en,tr,mute,low,still,close}} onClose={close} onMute={M} onLanguage={chooseLanguage} pairEnabled={false} clockOffset={offset.current}/>
-    </Suspense> : <Roam station={walking} tr={tr} close={close} mute={mute}/>;
+    </Suspense> : <Suspense fallback={<StationArrival {...arrivals[walking.id]} tr={tr} onBack={close}/>}><Roam station={walking} tr={tr} close={close} mute={mute}/></Suspense>;
   }
   const button = (label, icon, action) => (
     <button title={tr(label)} aria-label={tr(label)} onClick={action}>
@@ -469,7 +470,7 @@ export default function Page() {
   );
   return (
     <main className={still ? "still" : ""}>
-      {hangzhouTour ? <Hangzhou clockOffset={offset.current} onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/> : city < 0 ? (
+      {hangzhouTour ? <Suspense fallback={<StationArrival {...arrivals.hangzhou} tr={tr} onBack={()=>setHangzhouTour(false)}/>}><Hangzhou clockOffset={offset.current} onLanguage={chooseLanguage} onMute={M} {...{en,still,mute,low}} onPier={()=>{setHangzhouTour(false);C(0);}} onClose={()=>setHangzhouTour(false)}/></Suspense> : city < 0 ? (
         <div className="festival">
           <header><h1>年到万家</h1><Countdown tr={tr}/></header>
           {newYearStops.map(({name,id,headline,status},i)=><button className="citySeal" key={id} aria-keyshortcuts={i===0?"Enter":undefined} title={tr(headline)+" · "+tr(status)+(i===0?" · Enter":"")} style={{left:points[i][0]+'%',top:points[i][1]+'%'}} disabled={dest>=0} onClick={()=>go(i)}>
@@ -478,10 +479,10 @@ export default function Page() {
         </div>
       ) : (
         <>
-          <World
+          <Suspense fallback={<div role="status" aria-live="polite">{tr("正在进入场景…|Entering the scene…")}</div>}><World
             key={city}
             {...{ city, offset, bits: local, low, still, phase, en, walk, seat, strokes }}
-          />
+          /></Suspense>
           <div className="place">
             <button
               onClick={() => {

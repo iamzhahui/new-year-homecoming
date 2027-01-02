@@ -57,11 +57,11 @@
 }
 
 /* Quest ledger. The page is edge-to-edge and scrollable on small screens. */
-.hc-quests{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:3vh 4vw;color:#fff5d9;background:linear-gradient(90deg,#082735fa,#0f3542c9),var(--art) 60% 48%/cover}
-.hc-scroll{width:min(100%,1000px);margin:auto}
-.hc-scroll>header{display:flex;align-items:center;gap:clamp(22px,5vw,82px);padding:0 0 clamp(18px,4vh,40px)}
-.hc-scroll h2{font-size:clamp(28px,4vw,54px);font-weight:600;letter-spacing:.12em;padding:0}
-.hc-scroll .hc-x{background:transparent;color:#ffedcd;border-radius:50%;min-width:46px;padding:8px;border:1px solid #ffebbb83;margin-left:auto}
+.hc .hc-quests{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;z-index:30;display:grid;place-items:center;overflow:auto;padding:3vh 4vw;color:#fff5d9;background:linear-gradient(90deg,#082735fa,#0f3542c9),var(--art) 60% 48%/cover}
+.hc-quest-ledger{width:min(100%,1000px);margin:auto}
+.hc-quest-ledger>header{display:flex;align-items:center;gap:clamp(22px,5vw,82px);padding:0 0 clamp(18px,4vh,40px)}
+.hc-quest-ledger h2{font-size:clamp(28px,4vw,54px);font-weight:600;letter-spacing:.12em;padding:0}
+.hc-quest-ledger .hc-x{background:transparent;color:#ffedcd;border-radius:50%;min-width:46px;padding:8px;border:1px solid #ffebbb83;margin-left:auto}
 .hc-rank{width:min(290px,40%);font-size:14px;color:#ffdfab}
 .hc-rank>div{display:flex;justify-content:space-between;margin-bottom:6px}
 .hc-rank small{display:block;margin-top:5px;color:#f5ecd9}
@@ -92,20 +92,20 @@
 .hc-quest-foot{margin-top:auto;display:grid;gap:12px}
 .hc-quest-foot span{display:flex;align-items:center;gap:6px;color:#596252;font-size:14px}
 .hc-quest-foot svg,.hc-ribbon svg{width:18px;height:18px}
-.hc-quest-foot>div,.hc-scroll>footer,.hc-scroll>footer>div,.hc-scroll>footer span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.hc-scroll>footer{justify-content:space-between;margin-top:clamp(13px,3vh,38px);gap:12px;font-size:13px}
-.hc-scroll>footer>div{gap:8px 19px}
-.hc-scroll>footer span{gap:4px;opacity:.74}
-.hc-scroll>footer .earned{color:#ffe1ac;opacity:1}
-.hc-scroll>footer svg{width:14px;height:14px}
-.hc-scroll>footer button{border-color:#ffe4bd80;border-radius:24px;color:#ffecd0;background:#092a31ab}
+.hc-quest-foot>div,.hc-quest-ledger>footer,.hc-quest-ledger>footer>div,.hc-quest-ledger>footer span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hc-quest-ledger>footer{justify-content:space-between;margin-top:clamp(13px,3vh,38px);gap:12px;font-size:13px}
+.hc-quest-ledger>footer>div{gap:8px 19px}
+.hc-quest-ledger>footer span{gap:4px;opacity:.74}
+.hc-quest-ledger>footer .earned{color:#ffe1ac;opacity:1}
+.hc-quest-ledger>footer svg{width:14px;height:14px}
+.hc-quest-ledger>footer button{border-color:#ffe4bd80;border-radius:24px;color:#ffecd0;background:#092a31ab}
 @media (max-width:730px) and (min-height:510px){
   .hc-quests{padding:var(--top) 15px var(--btm);align-items:start}
-  .hc-scroll{min-width:0}
-  .hc-scroll>header{gap:11px;padding-bottom:14px}
+  .hc-quest-ledger{min-width:0}
+  .hc-quest-ledger>header{gap:11px;padding-bottom:14px}
   .hc-rank{flex:1;max-width:240px;font-size:12px;width:auto}
   .hc-rank small{font-size:11px}
-  .hc-scroll h2{font-size:24px;letter-spacing:.04em}
+  .hc-quest-ledger h2{font-size:24px;letter-spacing:.04em}
   .hc-chapters{display:flex;flex-direction:column;gap:14px}
   .hc-chapters nav{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
   .hc-chapters nav button{padding:9px 4px;gap:4px;justify-content:center;font-size:clamp(14px,3.8vw,19px)}
@@ -114,15 +114,15 @@
   .hc-chapters nav button>svg,.hc-chapters nav button i{display:none}
   .hc-chapters article{gap:12px;padding:21px 17px;min-height:min(44vh,382px)}
   .hc-chapters h3{font-size:23px}
-  .hc-scroll>footer>div{font-size:12px;gap:6px 12px}
-  .hc-scroll>footer>button{margin-left:auto}
+  .hc-quest-ledger>footer>div{font-size:12px;gap:6px 12px}
+  .hc-quest-ledger>footer>button{margin-left:auto}
   .hc-quest-foot button{padding:8px 12px}
   .hc-chapters p{line-height:1.65}
 }
 @media (max-height:590px) and (min-aspect-ratio:1/1){
   .hc-quests{padding:12px 4vw}
-  .hc-scroll>header{padding-bottom:10px;gap:25px}
-  .hc-scroll h2{font-size:26px}
+  .hc-quest-ledger>header{padding-bottom:10px;gap:25px}
+  .hc-quest-ledger h2{font-size:26px}
   .hc-rank{font-size:12px}
   .hc-rank small{display:none}
   .hc-chapters nav button{font-size:15px;padding:3px 9px;gap:9px}
@@ -131,7 +131,7 @@
   .hc-chapters p{font-size:14px;line-height:1.47}
   .hc-chapters h3{font-size:21px}
   .hc-quest-foot{gap:5px}
-  .hc-scroll>footer{margin:4px 0}
+  .hc-quest-ledger>footer{margin:4px 0}
 }
 
 /* Hands-on activities are drawn over the live WebGL view. Hit targets are

@@ -75,6 +75,8 @@ export function person(variant=0) {
     }
     orb(0xf3ac78,0,-.047,.237,.022,.022,.017);
     orb(ink,0,.058,-.066,.262,.257,.231);
+    // Continuous crown bridges the rear hair and fringe without covering the face.
+    orb(ink,0,.185,.015,.242,.122,.218);
     orb(ink,-.088,.147,.166,.151,.069,.075,.35);
     orb(ink,.136,.12,.14,.111,.067,.071,-.57);
     if(variant%3===1){

@@ -86,3 +86,9 @@ node scripts/check-size.mjs public/places/hongcun
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python scripts/stations/hongcun/build.py
 ```
+
+## 任务簿与发型修复
+
+任务簿容器改用专属 hc-quest-ledger，避免与站内及集成样式的 hc-scroll 滚动容器重名，保留原任务与存档。人物在后发与刘海之间增加连续的自制头顶发片，覆盖露出的头皮。
+
+发布资产授权：新增发片为本站原创 Three.js 程序几何，随源码公开分发，无外部素材。

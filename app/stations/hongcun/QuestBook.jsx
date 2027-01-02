@@ -64,7 +64,7 @@ export function QuestBook({t,quest,book,guide,close,track,guided}){
   const goal=path.goal;
   const Symbol=icons[index];
   return <section className="hc-quests" style={{"--art":"url("+cover+")"}} aria-label={t("宏村任务簿|Hongcun quests")}>
-    <div className="hc-scroll">
+    <div className="hc-quest-ledger">
       <header>
         <h2>{t("任务簿|Quests")}</h2>
         <div className="hc-rank">
